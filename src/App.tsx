@@ -1,0 +1,125 @@
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useRegisterSW } from 'virtual:pwa-register/react'
+import { Button, Loading, Page } from './components/ui'
+import { getSettings, saveSettings, useSettings } from './lib/settings'
+import { setSound } from './lib/sound'
+
+const AnalysisBoard = lazy(() => import('./pages/AnalysisBoard'))
+const SettingsPage = lazy(() => import('./pages/Settings'))
+
+const NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/analyse', label: 'Analysebrett', icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
+  { to: '/einstellungen', label: 'Einstellungen', icon: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /> },
+]
+
+class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null })
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <Page title="Hier ist etwas schiefgelaufen" lead="Deine Daten sind gespeichert. Lade die Seite neu, dann geht es meist weiter.">
+        <p className="mb-4 break-words text-sm text-muted">{this.state.error.message}</p>
+        <Button variant="primary" onClick={() => location.reload()}>Neu laden</Button>
+      </Page>
+    )
+  }
+}
+
+function UpdateHint() {
+  const { needRefresh: [need, setNeed], updateServiceWorker } = useRegisterSW()
+  if (!need) return null
+  return (
+    <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg lg:bottom-6">
+      <span className="flex-1">Eine neue Version ist da.</span>
+      <Button variant="ghost" onClick={() => setNeed(false)}>Später</Button>
+      <Button variant="primary" onClick={() => void updateServiceWorker(true)}>Laden</Button>
+    </div>
+  )
+}
+
+function useApplySettings() {
+  const s = useSettings()
+  useEffect(() => {
+    void getSettings().then((x) => {
+      if (!x.installedAt) void saveSettings({ installedAt: Date.now() })
+    })
+    void navigator.storage?.persist?.()
+  }, [])
+  useEffect(() => {
+    if (!s) return
+    setSound(s.sound)
+    const root = document.documentElement
+    root.dataset.board = s.board
+    root.dataset.pieces = s.pieces
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      root.dataset.theme = s.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : s.theme
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [s])
+  return s
+}
+
+export default function App() {
+  const s = useApplySettings()
+  const loc = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0) // gibt in neuen Browsern ein Promise zurück – nicht an React weiterreichen
+  }, [loc.pathname])
+  if (!s) return <Loading />
+  return (
+    <div className="min-h-dvh bg-bg lg:pl-52">
+      <main className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <ErrorBoundary resetKey={loc.pathname}>
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/analyse" element={<AnalysisBoard />} />
+              <Route path="/einstellungen" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/analyse" replace />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+      <Nav />
+      <UpdateHint />
+    </div>
+  )
+}
+
+function Nav() {
+  return (
+    <nav
+      aria-label="Hauptmenü"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-r lg:border-t-0 lg:p-3"
+    >
+      <p className="hidden px-3 pb-6 pt-3 text-xl font-bold lg:block">Schach-Trainer</p>
+      <ul className="mx-auto flex max-w-lg lg:flex-col lg:gap-1">
+        {NAV.map((n) => (
+          <li key={n.to} className="flex-1">
+            <NavLink
+              to={n.to}
+              end={n.to === '/'}
+              className={({ isActive }) =>
+                `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-base ${isActive ? 'text-accent lg:bg-accent-soft [&_svg]:stroke-[2.6]' : 'text-muted hover:text-ink'}`
+              }
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                {n.icon}
+              </svg>
+              {n.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

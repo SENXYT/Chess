@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test'
+
+test('Einstellungen bleiben nach Neuladen und Sicherung lässt sich laden', async ({ page }) => {
+  await page.goto('./#/analyse')
+  await page.goto('./#/einstellungen')
+  await page.getByRole('radio', { name: 'Holz' }).click()
+  await page.getByRole('radio', { name: '40 Min.' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-board', 'holz')
+  const dl = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Sicherung speichern' }).click()
+  const path = await (await dl).path()
+  await page.getByRole('radio', { name: 'Salbei' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-board', 'salbei')
+  await page.getByLabel('Sicherungsdatei').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: (await import('node:fs')).readFileSync(path) })
+  await page.getByRole('button', { name: 'Ersetzen' }).click()
+  await expect(page.getByText('Sicherung geladen')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-board', 'holz')
+  await page.getByLabel('Sicherungsdatei').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await page.getByRole('button', { name: 'Ersetzen' }).click()
+  await expect(page.getByText('keine Sicherung aus dieser App')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-board', 'holz')
+})
