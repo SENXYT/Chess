@@ -13,10 +13,14 @@ interface Props {
   reason?: string
   onDone: (s: RunSummary) => void
   onExit: () => void
+  /** Nach jeder gewerteten Aufgabe (für das Fortsetzen im Tagesplan) */
+  onItem?: () => void
+  /** Im Tagesplan: Block auslassen, wenn Aufgaben fehlen */
+  onSkip?: () => void
 }
 
 /** Spielt eine Liste von Aufgaben durch. Nicht gelöste kommen am Ende noch einmal (ohne Wertung). */
-export function PuzzleRun({ load, mode, title, reason, onDone, onExit }: Props) {
+export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, onSkip }: Props) {
   const [queue, setQueue] = useState<{ p: Puzzle; again: boolean }[] | null>(null)
   const [i, setI] = useState(0)
   const [error, setError] = useState('')
@@ -40,7 +44,10 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit }: Props) 
     return (
       <div className="space-y-3 p-4">
         <Note tone="warn" title="Aufgaben nicht verfügbar">{error}</Note>
-        <Button onClick={onExit}>Zurück</Button>
+        <div className="flex gap-2">
+          {onSkip && <Button variant="primary" onClick={onSkip}>Diesen Block auslassen</Button>}
+          <Button onClick={onExit}>Zurück</Button>
+        </div>
       </div>
     )
   if (!queue) return <Loading text="Aufgaben werden ausgesucht …" />
@@ -81,6 +88,7 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit }: Props) 
         if (item.again) return
         if (clean) stats.current.solved++
         else missed.current.push(item.p)
+        onItem?.()
         return recordAttempt(item.p, { ...r, mode })
       }}
     />

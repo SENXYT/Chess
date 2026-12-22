@@ -169,17 +169,34 @@ export async function recordAttempt(p: Puzzle, r: { correct: boolean; hints: num
 
 export const themeLabel = (p: Puzzle) => mainTheme(p.themes)?.name ?? 'Taktik'
 
-/** Speichert die Aufgabendateien rund um die Wertung für den Flugmodus (Service Worker legt sie im Cache ab). */
-export async function prefetchAround(rating: number, spread = 350): Promise<number> {
+/** Gleicher Name wie in vite.config.ts: der Service Worker liest daraus. */
+const CACHE = 'aufgaben-v1'
+/** Speichert Aufgabendateien rund um die Wertung für den Flugmodus. Ohne `rating` alle. */
+export async function prefetchPuzzles(rating?: number, spread = 350): Promise<{ stored: number; total: number }> {
   const m = await loadManifest()
-  const want = m.buckets.filter((b) => Math.abs(b.min + 50 - rating) <= spread)
-  let n = 0
+  const want = rating === undefined ? m.buckets : m.buckets.filter((b) => Math.abs(b.min + 50 - rating) <= spread)
+  if (typeof caches === 'undefined') return { stored: 0, total: want.length }
+  const cache = await caches.open(CACHE)
+  let stored = 0
   for (const b of want) {
     const url = new URL(`puzzles/${b.file}`, document.baseURI).href
-    if (await caches.match(url)) n++
-    else if ((await fetch(url)).ok) n++
+    if (await cache.match(url)) stored++
+    else {
+      const res = await fetch(url)
+      if (res.ok) {
+        await cache.put(url, res)
+        stored++
+      }
+    }
   }
-  return n
+  return { stored, total: want.length }
+}
+export async function storedPuzzles(): Promise<{ stored: number; total: number; count: number }> {
+  const m = await loadManifest()
+  const cache = typeof caches === 'undefined' ? null : await caches.open(CACHE)
+  let stored = 0
+  for (const b of m.buckets) if (await cache?.match(new URL(`puzzles/${b.file}`, document.baseURI).href)) stored++
+  return { stored, total: m.buckets.length, count: m.count }
 }
 
 /** Übungen ohne Aufgabenlösung (hängende Figuren finden): zählt für die Statistik, nicht für die Wertung. */

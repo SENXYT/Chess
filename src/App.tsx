@@ -2,6 +2,9 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
+import { autoResume } from './lib/analysis'
+import { prefetchPuzzles } from './lib/puzzles'
+import { currentRating } from './lib/rating'
 import { getSettings, saveSettings, useSettings } from './lib/settings'
 import { setSound } from './lib/sound'
 
@@ -16,16 +19,28 @@ const LineEditor = lazy(() => import('./pages/LineEditor'))
 const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
 const DrillPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.DrillPage })))
 const RealPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.RealPage })))
+const Today = lazy(() => import('./pages/Today'))
+const Training = lazy(() => import('./pages/Training'))
+const Start = lazy(() => import('./pages/Start'))
+const Games = lazy(() => import('./pages/Games'))
+const GameDetail = lazy(() => import('./pages/GameDetail'))
+const MistakeTraining = lazy(() => import('./pages/MistakeTraining'))
+const Computer = lazy(() => import('./pages/Computer'))
+const Endgames = lazy(() => import('./pages/Endgames'))
+const EndgamePage = lazy(() => import('./pages/Endgames').then((m) => ({ default: m.EndgamePage })))
+const Progress = lazy(() => import('./pages/Progress'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
 /** Auf Übungsseiten stört das Hauptmenü nur. */
-const FOCUS = /^\/(taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
+const FOCUS = /^\/(start|training|partien\/(computer|fehler)|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
 
-const NAV: { to: string; label: string; icon: ReactNode }[] = [
+const NAV: { to: string; label: string; icon: ReactNode; desktop?: boolean }[] = [
+  { to: '/', label: 'Heute', icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
   { to: '/eroeffnungen', label: 'Eröffnungen', icon: <path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13" /> },
   { to: '/taktik', label: 'Taktik', icon: <path d="M13 3 5 14h6l-1 7 8-11h-6z" /> },
-  { to: '/analyse', label: 'Analysebrett', icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
-  { to: '/einstellungen', label: 'Einstellungen', icon: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /> },
+  { to: '/partien', label: 'Partien', icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
+  { to: '/fortschritt', label: 'Fortschritt', icon: <path d="M4 20h16M4 16l5-5 4 3 7-8" /> },
+  { to: '/einstellungen', label: 'Einstellungen', desktop: true, icon: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /> },
 ]
 
 class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
@@ -66,7 +81,14 @@ function useApplySettings() {
       if (!x.installedAt) void saveSettings({ installedAt: Date.now() })
     })
     void navigator.storage?.persist?.()
+    void autoResume()
   }, [])
+  // Aufgaben passend zur Stärke für den Flugmodus vorhalten, sobald die App in Ruhe läuft
+  useEffect(() => {
+    if (!s?.onboarded) return
+    const t = setTimeout(() => void currentRating(s.startRating).then((r) => prefetchPuzzles(r.rating)).catch(() => {}), 4000)
+    return () => clearTimeout(t)
+  }, [s?.onboarded])
   useEffect(() => {
     if (!s) return
     setSound(s.sound)
@@ -98,6 +120,16 @@ export default function App() {
         <ErrorBoundary resetKey={loc.pathname}>
           <Suspense fallback={<Loading />}>
             <Routes>
+              <Route path="/" element={<Today />} />
+              <Route path="/start" element={<Start />} />
+              <Route path="/training" element={<Training />} />
+              <Route path="/partien" element={<Games />} />
+              <Route path="/partien/computer" element={<Computer key={loc.search} />} />
+              <Route path="/partien/fehler" element={<MistakeTraining />} />
+              <Route path="/partien/:id" element={<GameDetail />} />
+              <Route path="/endspiele" element={<Endgames />} />
+              <Route path="/endspiele/:id/:n" element={<EndgamePage />} />
+              <Route path="/fortschritt" element={<Progress />} />
               <Route path="/taktik" element={<Tactics />} />
               <Route path="/taktik/ueben" element={<TacticsTrain />} />
               <Route path="/taktik/zeit" element={<TimedTactics />} />
@@ -111,7 +143,7 @@ export default function App() {
               <Route path="/eroeffnungen/:id/bearbeiten/:line" element={<LineEditor />} />
               <Route path="/analyse" element={<AnalysisBoard />} />
               <Route path="/einstellungen" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/taktik" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>
@@ -131,7 +163,7 @@ function Nav() {
       <p className="hidden px-3 pb-6 pt-3 text-xl font-bold lg:block">Schach-Trainer</p>
       <ul className="mx-auto flex max-w-lg lg:flex-col lg:gap-1">
         {NAV.map((n) => (
-          <li key={n.to} className="flex-1">
+          <li key={n.to} className={`min-w-0 flex-1 ${n.desktop ? 'hidden lg:block' : ''}`}>
             <NavLink
               to={n.to}
               end={n.to === '/'}

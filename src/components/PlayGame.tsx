@@ -30,11 +30,13 @@ interface Props {
   onExit: () => void
   hint?: React.ReactNode
   canUndo?: boolean
+  /** Nach so vielen eigenen Zügen gilt ein ausgeglichenes Endspiel als gehalten */
+  drawAfter?: number
 }
 
 interface Warning { move: Move; text: string[]; reply: string }
 
-export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, title, book, onBookMove, onProgress, onOver, after, onExit, hint, canUndo = true }: Props) {
+export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, title, book, onBookMove, onProgress, onOver, after, onExit, hint, canUndo = true, drawAfter }: Props) {
   const [moves, setMoves] = useState<Move[]>(() => {
     const out: Move[] = []
     let f = startFen
@@ -47,6 +49,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
     return out
   })
   const [resigned, setResigned] = useState(false)
+  const [held, setHeld] = useState(false)
   const [confirmResign, setConfirmResign] = useState(false)
   const [pending, setPending] = useState<Move | null>(null)
   const [warning, setWarning] = useState<Warning | null>(null)
@@ -70,7 +73,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
     for (const m of moves) c.move(m.san)
     return c
   }, [moves, startFen])
-  const end = useMemo(() => endState(chess), [chess])
+  const end = useMemo(() => (held ? { over: true, result: '1/2-1/2' as const, reason: 'Remis gehalten' } : endState(chess)), [chess, held])
   const over = resigned || end.over
   const myTurn = !over && turnOf(fen) === myColor
   const bookHere = book?.get(posKey(fen))
@@ -106,6 +109,17 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
       ac.abort()
     }
   }, [fen, over, myTurn])
+
+  // Remis-Endspiel: nach genug Zügen prüft Stockfish, ob es wirklich hält
+  useEffect(() => {
+    if (!drawAfter || over || !myTurn || moves.length < drawAfter * 2) return
+    const ac = new AbortController()
+    engine.analyse({ fen, nodes: 400_000, signal: ac.signal }).then((r) => {
+      const l = r.lines[0]
+      if (l && l.mate === null && Math.abs(l.cp ?? 0) < 60) setHeld(true)
+    }).catch(() => {})
+    return () => ac.abort()
+  }, [fen, myTurn, over, drawAfter])
 
   // Coach rechnet schon, während ich überlege
   useEffect(() => {

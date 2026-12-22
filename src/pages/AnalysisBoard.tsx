@@ -5,12 +5,15 @@ import { EvalBar } from '../components/EvalBar'
 import { useEngineLines } from '../components/useEngineLines'
 import { useKeys } from '../components/useKeys'
 import { BackLink, BoardLayout, Button, inputCls, LinkButton, Note, Panel } from '../components/ui'
-import { Chess, endState, formatLine, START_FEN, toGerman, turnOf, type Color, type Move } from '../lib/chess'
+import { Chess, endState, formatLine, legalPosition, START_FEN, toGerman, turnOf, type Color, type Move } from '../lib/chess'
 import { describeScore, forColor, formatScore } from '../lib/eval'
 
 export default function AnalysisBoard() {
   const [params] = useSearchParams()
-  const [start, setStart] = useState(params.get('fen') ?? START_FEN)
+  const [start, setStart] = useState(() => {
+    const f = params.get('fen')
+    return f && legalPosition(f) ? f : START_FEN
+  })
   const [moves, setMoves] = useState<Move[]>([])
   const [ply, setPly] = useState(0)
   const [orientation, setOrientation] = useState<Color>(params.get('seite') === 'b' ? 'b' : 'w')
@@ -30,6 +33,7 @@ export default function AnalysisBoard() {
     try {
       if (!text) return
       if (/^([1-8pnbrqkPNBRQK]+\/){7}/.test(text)) {
+        if (!legalPosition(text)) throw new Error('unmöglich')
         const c = new Chess(text)
         setStart(c.fen())
         setMoves([])
@@ -45,7 +49,7 @@ export default function AnalysisBoard() {
       setInputError('')
       setInput('')
     } catch {
-      setInputError('Das konnte ich nicht lesen. Füge eine Stellung (FEN) oder eine Partie (PGN) ein.')
+      setInputError('Das konnte ich nicht lesen, oder die Stellung ist nicht möglich. Füge eine Stellung (FEN) oder eine Partie (PGN) ein.')
     }
   }
 

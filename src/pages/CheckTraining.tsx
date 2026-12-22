@@ -26,7 +26,7 @@ async function loadItems(kind: 'check' | 'hanging', count: number): Promise<Item
 }
 
 /** Auch als Baustein im Tagesplan nutzbar. */
-export function CheckRun({ kind, count, onDone, onExit }: { kind: 'check' | 'hanging'; count: number; onDone: (s: RunSummary) => void; onExit: () => void }) {
+export function CheckRun({ kind, count, onDone, onExit, onItem, onSkip }: { kind: 'check' | 'hanging'; count: number; onDone: (s: RunSummary) => void; onExit: () => void; onItem?: () => void; onSkip?: () => void }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState('')
   const [i, setI] = useState(0)
@@ -38,7 +38,7 @@ export function CheckRun({ kind, count, onDone, onExit }: { kind: 'check' | 'han
   useEffect(() => {
     t0.current = performance.now()
   }, [i, items])
-  if (error) return <div className="space-y-3 p-4"><Note tone="warn" title="Aufgaben nicht verfügbar">{error}</Note><Button onClick={onExit}>Zurück</Button></div>
+  if (error) return <div className="space-y-3 p-4"><Note tone="warn" title="Aufgaben nicht verfügbar">{error}</Note><div className="flex gap-2">{onSkip && <Button variant="primary" onClick={onSkip}>Diesen Block auslassen</Button>}<Button onClick={onExit}>Zurück</Button></div></div>
   if (!items) return <Loading text="Stellungen werden ausgesucht …" />
   const next = () => (i + 1 < items.length ? setI(i + 1) : onDone({ solved: solved.current, total: items.length }))
   if (!items.length) return <div className="space-y-3 p-4"><Note tone="info" title="Gerade keine passenden Stellungen" /><Button variant="primary" onClick={next}>Weiter</Button></div>
@@ -53,9 +53,9 @@ export function CheckRun({ kind, count, onDone, onExit }: { kind: 'check' | 'han
     </>
   )
   return kind === 'check' ? (
-    <BlunderCheck key={i} puzzle={it.p} top={top} onNext={next} onResult={(r) => { if (r.correct) solved.current++; void recordAttempt(it.p, { ...r, hints: 0, mode: 'check' }) }} />
+    <BlunderCheck key={i} puzzle={it.p} top={top} onNext={next} onResult={(r) => { onItem?.(); if (r.correct) solved.current++; void recordAttempt(it.p, { ...r, hints: 0, mode: 'check' }) }} />
   ) : (
-    <HangingDrill key={i} puzzle={it.p} side={it.side} top={top} onNext={next} onResult={(ok) => { if (ok) solved.current++; void recordHanging(it.p, ok, performance.now() - t0.current) }} />
+    <HangingDrill key={i} puzzle={it.p} side={it.side} top={top} onNext={next} onResult={(ok) => { onItem?.(); if (ok) solved.current++; void recordHanging(it.p, ok, performance.now() - t0.current) }} />
   )
 }
 

@@ -24,7 +24,7 @@ export default function Tactics() {
 
   return (
     <Page title="Taktik" lead={<>Deine Taktikwertung: <b className="text-ink tabular-nums">{Math.round(data.rating)}</b></>}>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           {data.due > 0 && (
             <Panel title={`${data.due} ${data.due === 1 ? 'Aufgabe' : 'Aufgaben'} zu wiederholen`}>
@@ -33,7 +33,7 @@ export default function Tactics() {
             </Panel>
           )}
           <Panel title="Aufgaben">
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <LinkButton to="/taktik/ueben" variant={data.due ? 'secondary' : 'primary'}>Gemischt, passend zu deiner Stärke</LinkButton>
               {weak.length > 0 ? (
                 <LinkButton to="/taktik/ueben?modus=schwaechen">Schwächentraining: {weak.slice(0, 2).map((w) => w.title).join(' und ')}</LinkButton>
@@ -48,7 +48,7 @@ export default function Tactics() {
           </Panel>
           <Panel title="Patzer-Check">
             <p className="mb-3 text-muted">Drei Fragen vor jedem Zug. Das ist die wichtigste Gewohnheit, um keine Figuren mehr einzustellen.</p>
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <LinkButton to="/taktik/patzer">Die drei Fragen üben</LinkButton>
               <LinkButton to="/taktik/haengend">Nur hängende Figuren finden</LinkButton>
             </div>

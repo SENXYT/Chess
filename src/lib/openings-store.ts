@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { OPENINGS, type OpeningDef } from '../data/openings'
 import { db, type LineState, type OpeningState, type SrsCard, type UserLine } from './db'
 import { cardId, drillItems, isOpeningUnlocked, openingLines, progress, type DrillItem, type Line, type LineProgress } from './repertoire'
+import type { Settings } from './settings'
 import { dueCards, ensureCard, isSolid, type Answer } from './srs'
 
 export interface Repertoire {
@@ -49,10 +50,16 @@ export async function finishLine(line: Line, missed: Set<string>, now = Date.now
 }
 
 /** Welche Variante ist als Nächstes neu dran? Start-Eröffnungen zuerst, reihum die am wenigsten gelernte. */
-export function nextNewLine(rep: Repertoire): LineProgress | undefined {
+const STYLE_ORDER: Record<Settings['style'], string[]> = {
+  ruhig: ['london', 'caro-kann', 'damengambit_abgelehnt', 'schottisch'],
+  angriff: ['schottisch', 'caro-kann', 'london', 'damengambit_abgelehnt'],
+  gemischt: ['schottisch', 'caro-kann', 'london', 'damengambit_abgelehnt'],
+}
+export function nextNewLine(rep: Repertoire, style: Settings['style'] = 'gemischt'): LineProgress | undefined {
+  const rank = (id: string) => (STYLE_ORDER[style].indexOf(id) + 10) % 10 // unbekannte (−1) ans Ende
   const open = rep.openings.filter((o) => o.unlocked && o.def.group !== 'bekannt')
   const learned = (l: LineProgress[]) => l.filter((x) => x.state === 'gelernt' || x.state === 'sicher').length
-  const sorted = [...open].sort((a, b) => learned(a.lines) - learned(b.lines))
+  const sorted = [...open].sort((a, b) => learned(a.lines) - learned(b.lines) || rank(a.def.id) - rank(b.def.id))
   for (const o of sorted) {
     const n = o.lines.find((l) => l.state === 'neu')
     if (n) return n

@@ -1,5 +1,6 @@
 import { db, type GameRow } from './db'
 import type { Color } from './chess'
+import { nameOpening } from './opening-names'
 import { getSettings } from './settings'
 
 export interface CurrentGame {
@@ -20,12 +21,14 @@ export async function loadCurrent(): Promise<CurrentGame | null> {
 export async function storeComputerGame(g: CurrentGame, result: GameRow['result']): Promise<string> {
   const id = `comp:${g.startedAt}`
   const auto = (await getSettings()).autoAnalyse
+  const o = await nameOpening(g.moves, g.startFen).catch(() => null)
   const bot = `Computer (${g.level})`
   await db.games.put({
     id, source: 'computer', at: g.startedAt, addedAt: Date.now(),
     white: g.myColor === 'w' ? 'Ich' : bot, black: g.myColor === 'b' ? 'Ich' : bot,
     ...(g.myColor === 'w' ? { blackElo: g.level } : { whiteElo: g.level }),
     myColor: g.myColor, result, startFen: g.startFen, moves: g.moves, state: auto ? 'running' : 'pending', evals: [],
+    ...(o ? { eco: o.eco, openingName: o.name } : {}),
   })
   return id
 }

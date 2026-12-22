@@ -51,24 +51,24 @@ export default function Openings() {
         </Panel>
         <section>
           <h2 className="mb-3 text-xl font-bold">Deine Start-Eröffnungen</h2>
-          <div className="grid gap-3 sm:grid-cols-2">{group('start').map(card)}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{group('start').map(card)}</div>
         </section>
         {group('spaeter').length > 0 && (
           <section>
             <h2 className="mb-3 text-xl font-bold">Freigeschaltet</h2>
-            <div className="grid gap-3 sm:grid-cols-2">{group('spaeter').map(card)}</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{group('spaeter').map(card)}</div>
           </section>
         )}
         <section>
           <h2 className="text-xl font-bold">Bekannt</h2>
           <p className="mb-3 text-muted">Diese kennst du schon. Hier reicht gelegentliches Auffrischen.</p>
-          <div className="grid gap-3 sm:grid-cols-2">{group('bekannt').map(card)}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{group('bekannt').map(card)}</div>
         </section>
         {group('spaeter', false).length > 0 && (
           <section>
             <h2 className="text-xl font-bold">Weitere Eröffnungen</h2>
             <p className="mb-3 max-w-prose text-muted">{ready ? 'Deine vier Start-Eröffnungen sitzen. Such dir eine neue aus.' : 'Am besten erst, wenn die Kernvarianten deiner vier Start-Eröffnungen sicher sitzen. Zu viele Eröffnungen auf einmal bringen dich nur durcheinander.'}</p>
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {group('spaeter', false).map((o) => (
                 <li key={o.def.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3">
                   <span><b>{o.def.name}</b><br /><span className="text-sm text-muted">{o.def.color === 'w' ? 'Weiß' : 'Schwarz'}, {o.def.short}</span></span>

@@ -1,0 +1,207 @@
+import { Chess, playMoves, posKey, START_FEN, turnOf, uciOf, type Move } from './chess'
+import { db, type GameReport, type GameRow, type MistakeData, type MoveClass, type PlyEval } from './db'
+import { engine, type EngineResult, type UciEngine } from './engine'
+import { classify, forColor, mean, moveAccuracy, scoreOf, winPercent, type Score } from './eval'
+import { explainMistake } from './explain'
+import { OPENINGS } from '../data/openings'
+import { openingLines, type Line } from './repertoire'
+import { ensureCard } from './srs'
+
+const NODES = 220_000
+
+export const gameMoves = (g: Pick<GameRow, 'moves' | 'startFen'>): Move[] => playMoves(g.startFen ?? START_FEN, g.moves)
+
+/** Engine-Ergebnis (Seite am Zug) in eine Bewertung aus Sicht von Weiß umrechnen. */
+export function toPlyEval(fen: string, r: EngineResult): PlyEval {
+  const c = turnOf(fen)
+  if (!r.lines.length) {
+    const g = new Chess(fen)
+    // Partie zu Ende: Matt = der Spieler am Zug hat verloren, sonst Remis
+    return { cp: g.isCheckmate() ? (c === 'w' ? -10_000 : 10_000) : 0, mate: null, best: null, pv: [], alts: [] }
+  }
+  const [top, ...rest] = r.lines
+  return {
+    ...forColor({ cp: top!.cp, mate: top!.mate }, c),
+    best: top!.pv[0] ?? r.best,
+    pv: top!.pv.slice(0, 12),
+    alts: rest.map((l) => ({ move: l.pv[0]!, ...forColor({ cp: l.cp, mate: l.mate }, c) })),
+  }
+}
+
+type Phase = 'opening' | 'middlegame' | 'endgame'
+export function phaseOf(fen: string, ply: number): Phase {
+  const pieces = fen.split(' ')[0]!.replace(/[^nbrqNBRQ]/g, '')
+  const weight = [...pieces.toLowerCase()].reduce((s, p) => s + ({ q: 9, r: 5, b: 3, n: 3 }[p] ?? 0), 0)
+  if (weight <= 26) return 'endgame'
+  return ply < 20 ? 'opening' : 'middlegame'
+}
+
+/** Wo endete mein Repertoire? Gibt den ersten eigenen Zug zurück, der abweicht. */
+export function repertoireCheck(g: Pick<GameRow, 'myColor'>, moves: Move[], lines: Line[]): { leftBookAt: number | null; bookExpected: string[]; openingId: string | null; bookPlies: number } {
+  const book = new Map<string, Map<string, Set<string>>>()
+  for (const l of lines) {
+    if (l.color !== g.myColor) continue
+    for (const s of l.steps) {
+      const m = book.get(s.key) ?? new Map<string, Set<string>>()
+      const set = m.get(s.san) ?? new Set<string>()
+      set.add(l.openingId)
+      m.set(s.san, set)
+      book.set(s.key, m)
+    }
+  }
+  let openingId: string | null = null
+  let candidates: Set<string> | null = null
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i]!
+    const here = book.get(posKey(m.before))
+    if (!here) return { leftBookAt: null, bookExpected: [], openingId, bookPlies: i }
+    const hit = here.get(m.san)
+    if (!hit) {
+      if (m.color !== g.myColor) return { leftBookAt: null, bookExpected: [], openingId, bookPlies: i }
+      // Nur Züge der Eröffnung erwarten, die gerade gespielt wird
+      const want = [...here].filter(([, ids]) => !candidates || [...ids].some((x) => candidates!.has(x))).map(([san]) => san)
+      return { leftBookAt: i, bookExpected: want.length ? want : [...here.keys()], openingId, bookPlies: i }
+    }
+    const nextC: Set<string> = candidates ? new Set([...hit].filter((x) => candidates!.has(x))) : new Set(hit)
+    candidates = nextC.size ? nextC : new Set(hit)
+    if (candidates.size === 1 && i >= 1) openingId = [...candidates][0]!
+  }
+  return { leftBookAt: null, bookExpected: [], openingId, bookPlies: moves.length }
+}
+
+export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[]): GameReport {
+  const rep = repertoireCheck(g, moves, lines)
+  const classes: MoveClass[] = []
+  const losses: number[] = []
+  const acc: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
+  const moments: GameReport['moments'] = []
+  moves.forEach((m, i) => {
+    const before = forColor(scoreOf(evals[i]!), m.color)
+    const after = forColor(scoreOf(evals[i + 1]!), m.color)
+    const isBest = evals[i]!.best === uciOf(m) || m.san.endsWith('#')
+    const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
+    const cls: MoveClass = i < rep.bookPlies && loss < 10 ? 'book' : classify(loss, isBest)
+    classes.push(cls)
+    losses.push(loss)
+    if (m.color !== g.myColor) return
+    acc[phaseOf(m.before, i)].push(moveAccuracy(loss))
+    if (cls === 'mistake' || cls === 'blunder') {
+      const x = explainMistake({ fen: m.before, played: uciOf(m), bestPv: evals[i]!.pv, replyPv: evals[i + 1]!.pv, before, after })
+      moments.push({ ply: i, cls, motifs: x.motifs, text: x.text })
+    }
+  })
+  const mine = classes.filter((_, i) => moves[i]!.color === g.myColor)
+  const all = [...acc.opening, ...acc.middlegame, ...acc.endgame]
+  const count = (c: MoveClass) => mine.filter((x) => x === c).length
+  const avg = (xs: number[]) => (xs.length >= 3 ? mean(xs) : null)
+  return {
+    classes, losses, accuracy: mean(all),
+    phaseAccuracy: { opening: avg(acc.opening), middlegame: avg(acc.middlegame), endgame: avg(acc.endgame) },
+    blunders: count('blunder'), mistakes: count('mistake'), inaccuracies: count('inaccuracy'),
+    moments, leftBookAt: rep.leftBookAt, bookExpected: rep.bookExpected, openingId: rep.openingId,
+  }
+}
+
+/** Übungen aus eigenen Fehlern: Stellung davor, bessere Züge, Begründung. */
+export function mistakesOf(g: GameRow, moves: Move[]): { id: string; data: MistakeData }[] {
+  if (!g.report) return []
+  return g.report.moments
+    .filter((mo) => g.evals[mo.ply]?.best)
+    .map((mo) => {
+      const m = moves[mo.ply]!
+      const e = g.evals[mo.ply]!
+      const best: Score = forColor(scoreOf(e), g.myColor)
+      const accepted = [e.best!, ...e.alts.filter((a) => winPercent(best) - winPercent(forColor(a, g.myColor)) < 4).map((a) => a.move)]
+      return {
+        id: `mi:${g.id}:${mo.ply}`,
+        data: {
+          gameId: g.id, ply: mo.ply, fen: m.before, played: m.san, best: e.best!, bestLine: e.pv, accepted, explanation: mo.text, motifs: mo.motifs,
+          label: `${g.white} – ${g.black}, Zug ${m.before.split(' ')[5]}`,
+        },
+      }
+    })
+}
+
+export async function repertoireLines(): Promise<Line[]> {
+  const user = await db.userLines.toArray()
+  const states = new Map((await db.openingStates.toArray()).map((s) => [s.id, s.unlocked]))
+  return OPENINGS.filter((o) => states.get(o.id) ?? o.group !== 'spaeter').flatMap((o) => openingLines(o, user))
+}
+
+/** Analysiert eine Partie Stellung für Stellung. Jeder Schritt wird gespeichert, damit man jederzeit unterbrechen kann. */
+export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine = engine): Promise<void> {
+  let g = await db.games.get(id)
+  if (!g) return
+  const moves = gameMoves(g)
+  const fens = [g.startFen ?? START_FEN, ...moves.map((m) => m.after)]
+  const evals = [...g.evals]
+  for (let i = evals.length; i < fens.length; i++) {
+    signal.throwIfAborted()
+    const fen = fens[i]!
+    const over = new Chess(fen).moves().length === 0
+    const r: EngineResult = over ? { best: null, lines: [] } : await e.analyse({ fen, nodes: NODES, multipv: 3, background: true, signal })
+    evals.push(toPlyEval(fen, r))
+    const n = await db.games.update(id, { evals: [...evals] })
+    if (!n && !(await db.games.get(id))) return // inzwischen gelöscht
+  }
+  g = (await db.games.get(id))!
+  const report = buildReport(g, moves, evals, await repertoireLines())
+  const done: GameRow = { ...g, evals, report, state: 'done' }
+  await db.games.put(done)
+  // Höchstens die fünf schlimmsten Fehler je Partie werden zu Übungen, sonst wird es zu viel.
+  const worst = mistakesOf(done, moves).sort((a, b) => report.losses[b.data.ply]! - report.losses[a.data.ply]!).slice(0, 5)
+  for (const x of worst) await ensureCard(x.id, 'mistake', { mistake: x.data })
+}
+
+// ---- Hintergrundlauf ----
+let running: AbortController | null = null
+const listeners = new Set<() => void>()
+export const isAnalysing = () => running !== null
+export function onAnalysis(cb: () => void): () => void {
+  listeners.add(cb)
+  return () => listeners.delete(cb)
+}
+const notify = () => listeners.forEach((f) => f())
+
+/** Arbeitet alle vorgemerkten Partien (state = running) ab, neueste zuerst. */
+export async function runQueue(): Promise<void> {
+  if (running) return
+  const ac = new AbortController()
+  running = ac
+  notify()
+  try {
+    for (;;) {
+      const next = (await db.games.where('state').equals('running').sortBy('at')).at(-1)
+      if (!next || ac.signal.aborted) break
+      await analyseGame(next.id, ac.signal)
+      notify()
+    }
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') console.error('Analyse unterbrochen', e)
+  } finally {
+    if (running === ac) running = null
+    notify()
+  }
+}
+/** Merkt eine Partie vor und startet den Lauf. */
+export async function queueGames(ids: string[]): Promise<void> {
+  await db.games.where('id').anyOf(ids).modify((g) => {
+    if (g.state === 'pending') g.state = 'running'
+  })
+  await db.kv.delete('analysis:paused')
+  void runQueue()
+}
+export async function pauseAnalysis(): Promise<void> {
+  await db.kv.put({ key: 'analysis:paused', value: true })
+  running?.abort()
+  running = null
+  notify()
+}
+export async function resumeAnalysis(): Promise<void> {
+  await db.kv.delete('analysis:paused')
+  void runQueue()
+}
+/** Beim Start der App weitermachen, falls nicht bewusst pausiert. */
+export async function autoResume(): Promise<void> {
+  if (!(await db.kv.get('analysis:paused'))) void runQueue()
+}

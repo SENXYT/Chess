@@ -106,3 +106,15 @@ export function endState(c: Chess): { over: boolean; result: '1-0' | '0-1' | '1/
 }
 
 export const SQUARES_ALL: Square[] = [...'87654321'].flatMap((r) => [...'abcdefgh'].map((f) => (f + r) as Square))
+
+/** Regelkonforme Stellung? Stockfish beendet sich bei unmöglichen Stellungen (z. B. Gegner im Schach, obwohl ich am Zug bin). */
+export function legalPosition(fen: string): boolean {
+  try {
+    const c = new Chess(fen)
+    const king = c.findPiece({ type: 'k', color: opposite(c.turn()) })[0]!
+    if (c.isAttacked(king, c.turn())) return false
+    return !/[pP]/.test(fen.split(' ')[0]!.split('/')[0]! + fen.split(' ')[0]!.split('/')[7]!)
+  } catch {
+    return false
+  }
+}

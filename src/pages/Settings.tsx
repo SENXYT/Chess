@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Board } from '../components/Board'
+import { OfflinePuzzles } from '../components/OfflinePuzzles'
 import { Button, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { importAll, saveBackupFile } from '../lib/backup'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -15,12 +16,16 @@ export default function SettingsPage() {
   if (!s) return <Loading />
 
   return (
-    <Page title="Einstellungen">
-      <div className="grid gap-4 lg:grid-cols-2">
+    <Page title="Einstellungen" back="/">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Training">
           <p className="mb-2 font-semibold">Zeit pro Tag</p>
           <Segmented label="Zeit pro Tag" value={s.minutes} onChange={(minutes) => void saveSettings({ minutes })} options={([10, 20, 40, 60] as const).map((v) => ({ value: v, label: `${v} Min.` }))} />
+          <p className="mb-2 mt-4 font-semibold">Spielstil</p>
+          <Segmented label="Spielstil" value={s.style} onChange={(style) => void saveSettings({ style })} options={[{ value: 'ruhig', label: 'Ruhig' }, { value: 'gemischt', label: 'Gemischt' }, { value: 'angriff', label: 'Angriff' }]} />
           <div className="mt-3">
+            <Toggle label="Coach" hint="Warnt in Computerpartien vor groben Patzern." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
+            <Toggle label="Neue Partien gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
             <Toggle label="Töne" checked={s.sound} onChange={(sound) => void saveSettings({ sound })} />
           </div>
         </Panel>
@@ -76,6 +81,10 @@ export default function SettingsPage() {
             </div>
           )}
           {msg && <div className="mt-3"><Note tone={msg.tone} title={msg.title}>{msg.text}</Note></div>}
+        </Panel>
+
+        <Panel title="Ohne Internet">
+          <OfflinePuzzles />
         </Panel>
 
         <Panel title="Über diese App">

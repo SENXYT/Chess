@@ -6,7 +6,7 @@ export interface Level { elo: number; name: string; note: string }
 /** Bis 1200 spielt das eigene Verfahren mit menschlichen Fehlern, darüber Stockfishs UCI_Elo (Untergrenze 1320). */
 export const LEVELS: Level[] = [
   { elo: 300, name: 'Einsteiger', note: 'übersieht viel' },
-  { elo: 500, name: 'Anfänger', note: 'etwa dein Niveau' },
+  { elo: 500, name: 'Anfänger', note: 'macht noch viele Fehler' },
   { elo: 700, name: 'Hobbyspieler', note: 'stellt noch Figuren ein' },
   { elo: 900, name: 'Fortgeschritten', note: 'sieht einfache Taktik' },
   { elo: 1100, name: 'Geübt', note: 'macht selten grobe Fehler' },
