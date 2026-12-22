@@ -3,10 +3,14 @@ import { useSearchParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { EvalBar } from '../components/EvalBar'
 import { Explorer } from '../components/Explorer'
+import { useLinePlayer } from '../components/LinePlayer'
+import { MoveList } from '../components/Moves'
 import { useEngineLines } from '../components/useEngineLines'
 import { useKeys } from '../components/useKeys'
 import { BackLink, BoardLayout, Button, inputCls, LinkButton, Note, Panel } from '../components/ui'
-import { Chess, endState, formatLine, legalPosition, START_FEN, toGerman, tryMove, turnOf, type Color, type Move } from '../lib/chess'
+import { Chess, endState, legalPosition, START_FEN, tryMove, turnOf, type Color, type Move } from '../lib/chess'
+import { explainGood } from '../lib/explain'
+import { moveWords } from '../lib/words'
 import { describeScore, forColor, formatScore } from '../lib/eval'
 
 export default function AnalysisBoard() {
@@ -26,6 +30,7 @@ export default function AnalysisBoard() {
   const { result, score, error } = useEngineLines(showEngine && !end.over ? fen : null, { multipv: 3 })
   const last = ply > 0 ? moves[ply - 1]! : null
 
+  const player = useLinePlayer(orientation, fen)
   const go = (n: number) => setPly(Math.max(0, Math.min(moves.length, n)))
   useKeys({ ArrowLeft: () => go(ply - 1), ArrowRight: () => go(ply + 1), Home: () => go(0), End: () => go(moves.length), f: () => setOrientation((o) => (o === 'w' ? 'b' : 'w')) })
 
@@ -74,7 +79,8 @@ export default function AnalysisBoard() {
           movable={end.over ? null : turnOf(fen)}
           lastMove={last ? [last.from, last.to] : null}
           onMove={push}
-          arrows={showEngine && result?.best ? [{ from: result.best.slice(0, 2), to: result.best.slice(2, 4), color: 'blue' }] : []}
+          arrows={showEngine ? (result?.lines ?? []).map((l, i) => ({ from: l.pv[0]!.slice(0, 2), to: l.pv[0]!.slice(2, 4), color: i ? 'blue' as const : 'green' as const, label: String(i + 1) })) : []}
+          {...player.board}
         />
       }
     >
@@ -87,13 +93,18 @@ export default function AnalysisBoard() {
         <Button aria-label="Zug vor" disabled={ply === moves.length} onClick={() => go(ply + 1)}>▶</Button>
         <Button aria-label="Zum Ende" disabled={ply === moves.length} onClick={() => go(moves.length)}>⏭</Button>
       </div>
-      {showEngine && !end.over && (
+      {player.panel}
+      {showEngine && !end.over && !player.active && (
         <Panel title="Beste Züge" aside={score ? describeScore(score) : 'Rechnet …'}>
           <ol className="space-y-2">
             {(result?.lines ?? []).map((l, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="w-16 shrink-0 font-bold tabular-nums">{formatScore(forColor(l, turnOf(fen)))}</span>
-                <span>{formatLine(fen, l.pv, 6)}</span>
+              <li key={i} className="flex items-start gap-2">
+                <span className="w-5 shrink-0 font-bold tabular-nums">{i + 1}.</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{moveWords(tryMove(fen, l.pv[0]!)!)} <span className="whitespace-nowrap text-sm font-normal text-muted tabular-nums">({formatScore(forColor(l, turnOf(fen)))})</span></p>
+                  {explainGood(fen, l.pv, l, orientation).slice(0, 1).map((t) => <p key={t} className="text-sm text-muted">{t}</p>)}
+                </div>
+                <Button className="shrink-0 !px-3" aria-label={`Zug ${i + 1} vorspielen`} onClick={() => player.start({ title: 'So könnte es weitergehen', fen, moves: l.pv })}>▶</Button>
               </li>
             ))}
           </ol>
@@ -101,14 +112,7 @@ export default function AnalysisBoard() {
       )}
       <Explorer fen={fen} onPlay={(san) => { const m = tryMove(fen, san); if (m) push(m) }} />
       {moves.length > 0 && (
-        <div className="flex flex-wrap gap-1" aria-label="Zugliste">
-          {moves.map((m, i) => (
-            <button key={i} onClick={() => go(i + 1)} aria-current={i + 1 === ply} className={`min-h-9 rounded-lg px-2 ${i + 1 === ply ? 'bg-accent text-accent-ink' : 'hover:bg-accent-soft'}`}>
-              {m.color === 'w' ? `${m.before.split(' ')[5]}. ` : ''}
-              {toGerman(m.san)}
-            </button>
-          ))}
-        </div>
+        <MoveList moves={moves} ply={ply} onSelect={go} />
       )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => setShowEngine(!showEngine)}>{showEngine ? 'Stockfish aus' : 'Stockfish an'}</Button>

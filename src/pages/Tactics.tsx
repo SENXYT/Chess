@@ -53,6 +53,10 @@ export default function Tactics() {
               <LinkButton to="/taktik/haengend">Nur hängende Figuren finden</LinkButton>
             </div>
           </Panel>
+          <Panel title="Felder finden">
+            <p className="mb-3 text-muted">Wo ist e5? Eine Minute, und du findest dich auf dem Brett schneller zurecht.</p>
+            <LinkButton to="/taktik/felder" className="w-full">Felder üben</LinkButton>
+          </Panel>
         </div>
         <div className="space-y-4">
           <Panel title="Deine Lernreihenfolge" aside={stage < LADDER.length ? `Stufe ${stage + 1} von ${LADDER.length}` : 'Geschafft'}>

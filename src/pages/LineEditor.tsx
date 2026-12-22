@@ -3,13 +3,15 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { EvalBar } from '../components/EvalBar'
 import { useEngineLines } from '../components/useEngineLines'
+import { MoveIcon } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
 import { BackLink, BoardLayout, Button, inputCls, Loading } from '../components/ui'
 import { openingById } from '../data/openings'
-import { START_FEN, toGerman, turnOf } from '../lib/chess'
+import { START_FEN, tryMove, turnOf } from '../lib/chess'
 import { describeScore } from '../lib/eval'
 import { db } from '../lib/db'
 import { useRepertoire } from '../lib/openings-store'
+import { moveWords } from '../lib/words'
 import { buildSteps, openingLines } from '../lib/repertoire'
 
 export default function LineEditor() {
@@ -77,19 +79,19 @@ export default function LineEditor() {
     >
       <EvalBar score={score} />
       {score && <p className="-mt-2 text-sm text-muted">{describeScore(score)}</p>}
-      <label className="block"><span className="font-semibold">Name</span><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Zum Beispiel: Gegen frühes Lg4" /></label>
+      <label className="block"><span className="font-semibold">Name</span><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Zum Beispiel: Gegen den frühen Läufer auf g4" /></label>
       <div className="flex flex-wrap gap-1" aria-label="Züge der Variante">
         <button onClick={() => setPly(0)} aria-current={ply === 0} className={`min-h-9 rounded-lg px-2 ${ply === 0 ? 'bg-accent text-accent-ink' : 'hover:bg-accent-soft'}`}>Start</button>
         {steps.map((s, i) => (
-          <button key={i} onClick={() => setPly(i + 1)} aria-current={i + 1 === ply} className={`min-h-9 rounded-lg px-2 ${i + 1 === ply ? 'bg-accent text-accent-ink' : 'hover:bg-accent-soft'} ${s.mine ? 'font-bold' : ''}`}>
-            {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}{toGerman(s.san)}
+          <button key={i} onClick={() => setPly(i + 1)} aria-current={i + 1 === ply} className={`min-h-9 rounded-lg px-2 ${i + 1 === ply ? 'bg-accent-soft ring-2 ring-accent' : 'hover:bg-accent-soft'} ${s.mine ? 'font-bold' : ''}`}>
+            {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}<MoveIcon m={tryMove(s.fenBefore, s.san)!} />
           </button>
         ))}
       </div>
       <p className="text-sm text-muted">Spiele die Züge auf dem Brett. Ein anderer Zug ersetzt alles, was danach kam.</p>
       {cur && (
         <label className="block">
-          <span className="font-semibold">Warum {toGerman(cur.san)}?</span>
+          <span className="font-semibold">Warum {moveWords(tryMove(cur.fenBefore, cur.san)!)}?</span>
           <textarea className={inputCls} rows={2} value={moves[ply - 1]!.why ?? ''} onChange={(e) => setMoves(moves.map((m, i) => (i === ply - 1 ? { ...m, why: e.target.value } : m)))} />
         </label>
       )}

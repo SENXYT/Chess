@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatLine, toGerman, tryMove, turnOf, uciOf, type Move } from '../lib/chess'
+import { tryMove, turnOf, uciOf, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { db, type SrsCard } from '../lib/db'
+import { explainGood } from '../lib/explain'
+import { judgeMove, verdictText, type Verdict } from '../lib/judge'
 import { play } from '../lib/sound'
 import { answerCard } from '../lib/srs'
+import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
-import { isGoodMove } from './OpeningDrill'
+import { useLinePlayer } from './LinePlayer'
+import { useRefutation } from './useRefutation'
 import type { RunSummary } from './PuzzleRun'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 
-type Fb = { kind: 'checking' } | { kind: 'wrong'; san: string; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
+type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
 
 /** Eigene Fehler: erst selbst suchen, dann auflösen. */
 export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[]; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
@@ -24,6 +28,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
   const ac = useRef<AbortController | null>(null)
   useEffect(() => {
     setFb(null)
+    ref.clear()
     setHint(false)
     graded.current = false
     t0.current = performance.now()
@@ -33,6 +38,9 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
   const d = cur.c.mistake!
   const me = turnOf(d.fen)
   const best = tryMove(d.fen, d.best)!
+  const old = tryMove(d.fen, d.played)!
+  const ref = useRefutation(me)
+  const player = useLinePlayer(me, `${i}:${fb?.kind ?? ''}`)
 
   const grade = (ok: boolean) => {
     if (graded.current) return
@@ -46,29 +54,38 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
   }
   const onMove = async (m: Move) => {
     let ok = d.accepted.includes(uciOf(m)) || m.san.endsWith('#')
+    let verdict: Verdict | undefined
     if (!ok && m.san !== d.played) {
       setFb({ kind: 'checking' })
       ac.current = new AbortController()
       try {
-        ok = await isGoodMove(d.fen, m, ac.current.signal)
+        verdict = await judgeMove(d.fen, m, me, ac.current.signal)
+        ok = verdict.good
       } catch (e) {
         if ((e as Error).name === 'AbortError') return
       }
     }
     play(ok ? 'good' : 'bad')
-    if (ok) {
-      grade(true)
-      setFb({ kind: 'right', move: m })
-    } else {
-      grade(false)
-      setFb({ kind: 'wrong', san: m.san, same: m.san === d.played })
+    grade(ok)
+    if (ok) setFb({ kind: 'right', move: m })
+    else {
+      setFb({ kind: 'wrong', move: m, same: m.san === d.played })
+      void ref.show(d.fen, m, verdict)
     }
+  }
+  const retry = () => {
+    ref.clear()
+    setFb(null)
   }
   const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: cards.length }))
   const over = fb?.kind === 'right' || fb?.kind === 'shown'
-  useKeys({ Enter: over ? next : undefined, Space: over ? next : undefined })
+  const wrong = fb?.kind === 'wrong'
+  useKeys({ Enter: over ? next : wrong ? retry : undefined, Space: over ? next : undefined })
   const shown = fb?.kind === 'right' ? fb.move : fb?.kind === 'shown' ? best : null
-  const arrows: Arrow[] = fb?.kind === 'shown' ? [{ from: best.from, to: best.to }] : []
+  // Am Anfang zeigt ein roter Pfeil den Zug aus der Partie, am Ende ein grüner den besten.
+  const arrows: Arrow[] = over ? [{ from: best.from, to: best.to }] : [{ from: old.from, to: old.to, color: 'red' }]
+  const same = fb?.kind === 'right' && uciOf(fb.move) === d.best
+  const good = explainGood(d.fen, d.bestLine)
   return (
     <BoardLayout
       top={
@@ -80,26 +97,61 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
           </div>
         </>
       }
-      board={<Board fen={shown ? shown.after : d.fen} orientation={me} movable={over || fb?.kind === 'checking' ? null : me} lastMove={shown ? [shown.from, shown.to] : null} onMove={(m) => void onMove(m)} arrows={arrows} marks={hint && !over ? { [best.from]: 'hint' } : undefined} />}
+      board={
+        <Board
+          fen={shown ? shown.after : d.fen}
+          orientation={me}
+          movable={fb === null ? me : null}
+          lastMove={shown ? [shown.from, shown.to] : null}
+          onMove={onMove}
+          arrows={arrows}
+          marks={hint && !over ? { [best.from]: 'hint' } : undefined}
+          {...(wrong ? ref.board : null)}
+          {...(player.board ? { ...player.board, marks: undefined } : null)}
+        />
+      }
     >
-      <div>
-        <p className="text-lg font-bold">Was ist hier besser als {toGerman(d.played)}?</p>
-        <p className="text-muted">Deine Partie: {d.label}. Such den besseren Zug selbst.</p>
-      </div>
+      {!over && !wrong && (
+        <div>
+          <p className="text-lg font-bold">Finde hier einen besseren Zug</p>
+          <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
+        </div>
+      )}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
-      {fb?.kind === 'wrong' && <Note tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `${toGerman(fb.san)} löst das Problem nicht`}><p>Versuche es noch einmal. Welche Schachs, Schlagzüge und Drohungen gibt es?</p></Note>}
-      {over && (
-        <Note tone={fb.kind === 'right' ? 'good' : 'info'} title={fb.kind === 'right' ? `${toGerman(fb.move.san)} ist gut` : `Am besten war ${toGerman(best.san)}`}>
-          {d.explanation.length > 0 && <p className="font-semibold">Zu {toGerman(d.played)} in der Partie:</p>}
-          {d.explanation.map((t) => <p key={t}>{t}</p>)}
-          <p>Beste Variante: {formatLine(d.fen, d.bestLine, 6)}</p>
+      {fb?.kind === 'wrong' && (
+        <Note tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`}>
+          {ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
+          {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
+          {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
         </Note>
+      )}
+      {over && !player.active && (
+        <>
+          <Note tone="good" title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`}>
+            {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
+            {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
+          </Note>
+          <Note tone="bad" title={`Dein Zug damals: ${moveWords(old)}`}>
+            {d.explanation.length > 0 ? d.explanation.map((t) => <p key={t}>{t}</p>) : <p>{d.drop ? `Deine Gewinnchance fiel von ${d.drop[0]} % auf ${d.drop[1]} %.` : 'Danach stehst du schlechter.'} Sieh dir an, wie es weitergeht.</p>}
+          </Note>
+        </>
+      )}
+      {player.panel}
+      {!player.active && over && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Button onClick={() => player.start({ title: 'Mit dem besseren Zug', fen: d.fen, moves: d.bestLine })}>▶ Besseren Zug zeigen</Button>
+          {(d.replyLine?.length ?? 0) > 0 && <Button onClick={() => player.start({ title: 'Mit deinem Zug von damals', fen: d.fen, moves: [d.played, ...d.replyLine!] })}>▶ Deinen Zug zeigen</Button>}
+        </div>
+      )}
+      {!player.active && wrong && (ref.state?.verdict?.reply.length ?? 0) > 1 && (
+        <Button onClick={() => player.start({ title: 'So geht es nach deinem Zug weiter', fen: fb.move.after, moves: ref.state!.verdict!.reply })}>▶ Zeigen, wie es weitergeht</Button>
       )}
       <div className="flex flex-wrap gap-2">
         {over ? <Button variant="primary" className="flex-1" onClick={next}>Weiter</Button> : (
           <>
-            {!hint && <Button onClick={() => setHint(true)}>Hinweis: Figur</Button>}
-            <Button variant="ghost" onClick={() => { grade(false); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
+            {wrong && <Button variant="primary" className="flex-1" onClick={retry}>Noch einmal versuchen</Button>}
+            {!hint && !wrong && <Button onClick={() => setHint(true)}>Hinweis: Figur</Button>}
+            <Button variant="ghost" onClick={() => { grade(false); ref.clear(); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
           </>
         )}
       </div>

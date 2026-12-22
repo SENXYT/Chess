@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Chess, colorName, PIECE, toGerman, uciOf, type Move, type Square } from '../lib/chess'
-import { forcingMoves, isCheckMove, undefended } from '../lib/facts'
+import { Chess, colorName, PIECE, tryMove, uciOf, type Move, type Square } from '../lib/chess'
+import { explainGood } from '../lib/explain'
+import { forcingMoves, undefended } from '../lib/facts'
+import { verdictText } from '../lib/judge'
+import { moveWords } from '../lib/words'
 import type { Puzzle } from '../lib/db'
 import { isSolution, puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
@@ -8,6 +11,9 @@ import { Board } from './Board'
 import { threats } from './HangingDrill'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
+import { useLinePlayer } from './LinePlayer'
+import { MoveIcon } from './Moves'
+import { useRefutation } from './useRefutation'
 
 /** Die drei Fragen vor jedem Zug – jede Antwort wird auf dem Brett gegeben und nachgerechnet. */
 export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle; top: React.ReactNode; onResult: (r: { correct: boolean; ms: number }) => void; onNext: () => void }) {
@@ -23,6 +29,8 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const [checked, setChecked] = useState(false)
   const [found, setFound] = useState<Move[]>([])
   const [final, setFinal] = useState<Move | null>(null)
+  const ref = useRefutation(me)
+  const player = useLinePlayer(me, step)
   const [t0] = useState(() => performance.now())
 
   const solution = step === 0 ? danger.map((d) => d.square) : loose
@@ -50,6 +58,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
       play(ok ? 'good' : 'bad')
       onResult({ correct: ok, ms: performance.now() - t0 })
       setStep(4)
+      if (!ok) void ref.show(fen, m)
     }
   }
   useKeys({ Enter: step === 4 ? onNext : step < 2 ? (checked ? advance : check) : step === 2 ? () => setStep(3) : undefined })
@@ -60,7 +69,8 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
     if (checked) for (const s of solution) marks[s] ??= 'hint'
   }
   const ok = final && isSolution(puzzle, 1, final)
-  const sol = puzzle.moves[1]!
+  const sol = tryMove(fen, puzzle.moves[1]!)!
+  const missedForcing = forcing.filter((m) => !found.some((x) => uciOf(x) === uciOf(m)))
   const Q = [
     { q: '1. Was droht der Gegner?', t: inCheck ? 'Du stehst im Schach. Tippe trotzdem alles an, was der Gegner sonst noch mit Gewinn schlagen könnte.' : 'Tippe alle deine Figuren und Bauern an, die der Gegner jetzt mit Gewinn schlagen könnte.' },
     { q: '2. Welche Figur ist ungedeckt?', t: 'Tippe alle gegnerischen Figuren an, die niemand deckt. Bauern und König zählen nicht. Solche Figuren sind die besten Ziele.' },
@@ -87,7 +97,9 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
                 }
               : undefined
           }
-          arrows={step === 2 ? found.map((m) => ({ from: m.from, to: m.to })) : []}
+          arrows={step === 2 ? found.map((m) => ({ from: m.from, to: m.to })) : step === 3 ? missedForcing.map((m) => ({ from: m.from, to: m.to, color: 'yellow' as const })) : []}
+          {...(step === 4 ? ref.board : null)}
+          {...player.board}
         />
       }
     >
@@ -106,20 +118,31 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
       {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : 'Keine'}</Button>)}
       {step === 2 && (
         <>
-          <p className="font-semibold">{found.length} von {forcing.length} gefunden{found.length > 0 && `: ${found.map((m) => toGerman(m.san)).join(', ')}`}</p>
+          <p className="font-semibold">{found.length} von {forcing.length} gefunden</p>
+          {found.length > 0 && <p className="flex flex-wrap gap-x-3">{found.map((m) => <MoveIcon key={uciOf(m)} m={m} />)}</p>}
           <Button variant="primary" onClick={() => setStep(3)}>{found.length === forcing.length ? 'Weiter' : 'Mehr sehe ich nicht'}</Button>
         </>
       )}
-      {step === 3 && forcing.length > found.length && (
+      {step === 3 && missedForcing.length > 0 && (
         <Note tone="warn" title="Das gab es auch noch">
-          <p>{forcing.filter((m) => !found.some((x) => uciOf(x) === uciOf(m))).map((m) => `${toGerman(m.san)} (${isCheckMove(m) ? 'Schach' : 'Schlagzug'})`).join(', ')}</p>
+<p>Die gelben Pfeile zeigen die Schachs und Schlagzüge, die du nicht genannt hast.</p>
         </Note>
       )}
       {step === 4 && (
         <>
-          <Note tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `${toGerman(final!.san)} ist nicht der beste Zug`}>
-            {!ok && <p>Besser: {toGerman(new Chess(fen).move({ from: sol.slice(0, 2), to: sol.slice(2, 4), promotion: sol[4] }).san)}. Die Aufgabe kommt morgen wieder.</p>}
+          <Note tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`}>
+            {ok && explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
+            {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
+            {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
           </Note>
+          {!ok && (
+            <Note tone="good" title={`Besser: ${moveWords(sol)}`}>
+              {explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
+              <p>Die Aufgabe kommt morgen wieder.</p>
+            </Note>
+          )}
+          {player.panel}
+          {!player.active && <Button onClick={() => player.start({ title: 'Die Lösung', fen, moves: puzzle.moves.slice(1), max: puzzle.moves.length })}>▶ Lösung Zug für Zug ansehen</Button>}
           <Button variant="primary" onClick={onNext}>Weiter</Button>
         </>
       )}

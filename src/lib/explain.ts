@@ -1,18 +1,21 @@
-import { Chess, formatLine, material, opposite, PIECE, playMoves, toGerman, tryMove, turnOf, type Color, type Move, type Square } from './chess'
+import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, type Color, type Move, type Square } from './chess'
 import type { Score } from './eval'
-import { captureGain, discoveredTarget, forkTargets, isBackRankMate, lineTactics } from './facts'
+import { captureGain, discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, mateInOne, winningCaptures, withTurn } from './facts'
+import { cap, inline, list, moveWords, pieceOf, pron, withPiece } from './words'
 
 export interface ExplainInput {
   fen: string
   /** gespielter Zug (SAN oder UCI) */
   played: string
-  /** beste Fortsetzung in der Stellung vor dem Zug, beginnend mit meinem besten Zug (UCI) */
+  /** beste Fortsetzung in der Stellung vor dem Zug, beginnend mit dem besten Zug (UCI) */
   bestPv: string[]
-  /** beste Antwort des Gegners nach dem gespielten Zug (UCI) */
+  /** beste Antwort nach dem gespielten Zug (UCI) */
   replyPv: string[]
-  /** Bewertungen aus meiner Sicht */
+  /** Bewertungen aus Sicht der Seite, die gezogen hat */
   before: Score
   after: Score
+  /** Wer liest die Erklärung? Standard: die Seite, die gezogen hat */
+  me?: Color
 }
 export interface Explanation { motifs: string[]; text: string[] }
 
@@ -27,103 +30,188 @@ export function lineSwing(fen: string, pv: string[], color: Color, min = 3, max 
   return material(end, color) - material(fen, color)
 }
 
-const NAMES = { pin: 'eine Fesselung', skewer: 'ein Spieß' }
-const pieceAt = (fen: string, sq: Square) => new Chess(fen, { skipValidation: true }).get(sq)!
-const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} und ${xs[xs.length - 1]}`)
+const board = (fen: string) => new Chess(fen, { skipValidation: true })
+const at = (fen: string, sq: Square) => board(fen).get(sq)!
+const kann = (c: Color, me: Color) => (c === me ? 'kannst du' : 'kann der Gegner')
+const pawns = (n: number) => (n === 1 ? 'einen Bauern' : `${n} Bauern`)
+/** Feld der geschlagenen Figur (beim Schlagen im Vorbeigehen nicht das Zielfeld) */
+const victim = (m: Move) => (m.isEnPassant() ? ((m.to[0]! + m.from[1]!) as Square) : m.to)
 
 interface Tactic { motif: string; text: string }
 
-/** Welche Taktik steckt nachweisbar in diesem Zug? `pv` beginnt mit dem Zug selbst. */
-function tacticOf(m: Move, pv: string[], mine: boolean): Tactic | null {
+/** Warum lohnt sich dieses Schlagen? */
+function captureReason(m: Move, me: Color): string {
+  const foe = opposite(m.color)
+  const taken = m.captured!
+  if (m.isEnPassant()) return ''
+  if (board(m.before).attackers(m.to, foe).length === 0) return ` ${cap(pron(taken, 'nom'))} ist nicht gedeckt.`
+  if (PIECE[taken].value > PIECE[m.piece].value) return ` ${cap(pieceOf(taken, foe, me, 'nom'))} ist mehr wert als ${PIECE[m.piece].nom}. Auch Zurückschlagen gleicht das nicht aus.`
+  return ' Auch wenn zurückgeschlagen wird, bleibt am Ende ein Vorteil.'
+}
+
+/** Welche Taktik steckt nachweisbar in diesem Zug? `pv` beginnt mit dem Zug selbst. `done` = der Zug wurde gespielt, sonst ist er nur möglich. */
+function tacticOf(m: Move, pv: string[], me: Color, done: boolean): Tactic | null {
   const swing = lineSwing(m.before, pv, m.color)
-  const who = mine ? 'deine' : 'die gegnerische'
-  const san = toGerman(m.san)
-  const gain = m.captured ? captureGain(m) : 0
-  if (m.captured && gain >= 1 && swing >= 1) {
-    const c = new Chess(m.before)
-    const target = m.isEnPassant() ? null : m.to
-    const undefended = target !== null && c.attackers(target, opposite(m.color)).length === 0
-    const p = PIECE[m.captured]
-    const pron = m.captured === 'q' ? 'Sie' : 'Er'
-    return {
-      motif: 'hangingPiece',
-      text: mine
-        ? `Mit ${san} konntest du ${p.akk} auf ${m.to} gewinnen. ${undefended ? `${pron} war nicht gedeckt.` : 'Der Tausch dort lohnt sich für dich.'}`
-        : `Der Gegner kann mit ${san} ${p.deinen} auf ${m.to} gewinnen. ${undefended ? `${pron} ist nicht gedeckt.` : 'Der Tausch dort lohnt sich für ihn.'}`,
-    }
-  }
-  if (swing < 1 && !m.san.endsWith('+')) return null
-  const next = playMoves(m.before, pv.slice(0, 3))[2]
-  const fork = forkTargets(m)
-  if (fork.length && next && fork.includes(next.to) && swing >= 1) {
-    const names = fork.map((sq) => PIECE[pieceAt(m.after, sq).type].akk)
-    return { motif: 'fork', text: `${san} ist eine Gabel: Der Zug greift ${list(names)} zugleich an.${mine ? ' Das konntest du spielen.' : ''}` }
+  const foe = opposite(m.color)
+  const what = done ? 'Der Zug' : inline(m)
+  if (m.captured && captureGain(m) >= 1 && swing >= 1) {
+    const it = `${pieceOf(m.captured, foe, me, 'akk')} auf ${victim(m)}`
+    return { motif: 'hangingPiece', text: `${done ? `Der Zug gewinnt ${it}.` : `${m.color === me ? 'Du kannst' : 'Der Gegner kann'} ${it} mit ${withPiece(m.piece)} schlagen${m.san.endsWith('+') ? ', mit Schach' : ''}.`}${captureReason(m, me)}` }
   }
   if (swing < 1) return null
+  const next = playMoves(m.before, pv.slice(0, 3))[2]
+  const fork = forkTargets(m)
+  if (fork.length && next && fork.includes(next.to))
+    return { motif: 'fork', text: `${what} ist eine Gabel: ${list(fork.map((sq) => pieceOf(at(m.after, sq).type, foe, me, 'nom')))} sind zugleich angegriffen. Nur eine Figur kann sich retten.` }
   const line = lineTactics(m.after, m.color).find((t) => t.by === m.to && next && (next.to === t.front || next.to === t.back))
   if (line) {
-    const f = PIECE[pieceAt(m.after, line.front).type]
-    const b = PIECE[pieceAt(m.after, line.back).type]
-    return { motif: line.kind, text: `${san} ist ${NAMES[line.kind]}: ${f.nom[0]!.toUpperCase()}${f.nom.slice(1)} auf ${line.front} steht vor ${b.name === 'Dame' ? 'der Dame' : `dem ${b.name === 'Bauer' ? 'Bauern' : b.name}`} auf ${line.back}.${mine ? ' Das konntest du spielen.' : ''}` }
+    const front = `${pieceOf(at(m.after, line.front).type, foe, me, 'nom')} auf ${line.front}`
+    return {
+      motif: line.kind,
+      text: line.kind === 'pin'
+        ? `${what} ist eine Fesselung: ${cap(front)} kann nicht weg, ohne ${pieceOf(at(m.after, line.back).type, foe, me, 'akk')} dahinter preiszugeben.`
+        : `${what} ist ein Spieß: ${cap(front)} muss weichen, und dahinter steht ${pieceOf(at(m.after, line.back).type, foe, me, 'nom')}.`,
+    }
   }
   const disc = discoveredTarget(m)
-  if (disc && next && next.from === disc.by && next.to === disc.target) {
-    const by = PIECE[pieceAt(m.after, disc.by).type]
-    return { motif: 'discoveredAttack', text: `${san} ist ein Abzug: Er öffnet die Linie für ${who} ${by.name === 'Dame' ? 'Dame' : `Figur`} auf ${disc.by}, die jetzt ${PIECE[pieceAt(m.after, disc.target).type].akk} auf ${disc.target} angreift.` }
-  }
+  if (disc && next && next.from === disc.by && next.to === disc.target)
+    return { motif: 'discoveredAttack', text: `${what} macht den Weg frei: Jetzt greift ${pieceOf(at(m.after, disc.by).type, m.color, me, 'nom')} von ${disc.by} aus ${pieceOf(at(m.after, disc.target).type, foe, me, 'akk')} auf ${disc.target} an.` }
   return null
 }
 
 const mateMotif = (n: number) => (n <= 4 ? [`mateIn${n}`] : [])
 
+/** Was hat der gespielte Zug damit zu tun, dass die Figur auf `sq` jetzt verloren geht? */
+function causeOf(played: Move, sq: Square, me: Color): string {
+  const p = at(played.after, sq)
+  if (!p) return ''
+  const she = pron(p.type, 'nom'), her = pron(p.type, 'akk')
+  const foe = opposite(played.color)
+  if (played.to === sq) return played.captured ? '' : hangingSquares(played.before, played.color)?.includes(played.from) ? `Auf ${played.from} war ${she} auch schon in Gefahr, aber ${sq} ist kein sicheres Feld.` : `Vorher auf ${played.from} stand ${she} sicher.`
+  const b = board(played.before), a = board(played.after)
+  if (b.attackers(sq, played.color).includes(played.from) && !a.attackers(sq, played.color).includes(played.to)) return `Vorher hat ${pieceOf(played.piece, played.color, me, 'nom')} auf ${played.from} ${her} gedeckt.`
+  if (hangingSquares(played.before, played.color)?.includes(sq)) return `${cap(she)} war schon vorher in Gefahr, und der Zug hat das nicht gelöst.`
+  if (a.attackers(sq, foe).length > b.attackers(sq, foe).length) return `Der Zug hat den Weg dorthin geöffnet.`
+  return ''
+}
+
 /** Begründet einen Fehler ausschließlich mit nachgerechneten Tatsachen. Leer = kein klarer Grund erkennbar. */
 export function explainMistake(x: ExplainInput): Explanation {
-  const me = turnOf(x.fen)
   const played = tryMove(x.fen, x.played)
+  if (!played) return { motifs: [], text: [] }
+  const mover = turnOf(x.fen)
+  const me = x.me ?? mover
+  const foe = opposite(mover)
   const motifs = new Set<string>()
   const text: string[] = []
-  if (!played) return { motifs: [], text: [] }
   const best = x.bestPv[0] ? tryMove(x.fen, x.bestPv[0]) : null
 
   // 1. Eigenes Matt verpasst
-  const missedMate = x.before.mate !== null && x.before.mate > 0 && !(x.after.mate !== null && x.after.mate > 0) && !played.san.endsWith('#')
-  if (missedMate && best) {
+  const missedMate = !!best && x.before.mate !== null && x.before.mate > 0 && !(x.after.mate !== null && x.after.mate > 0) && !played.san.endsWith('#')
+  if (missedMate) {
     const n = x.before.mate!
-    text.push(n === 1 ? `Du hattest Matt in einem Zug: ${toGerman(best.san)}.` : `Du hattest Matt in ${n} Zügen: ${formatLine(x.fen, x.bestPv, n * 2 - 1)}.`)
+    const line = playMoves(x.fen, x.bestPv.slice(0, n * 2 - 1))
+    text.push(`Hier gab es Matt in ${n === 1 ? 'einem Zug' : `${n} Zügen`}: ${moveWords(best)}${n === 1 ? '' : ' ist der Anfang'}.`)
     mateMotif(n).forEach((m) => motifs.add(m))
-    const last = playMoves(x.fen, x.bestPv.slice(0, n * 2 - 1)).at(-1)
-    if (last && isBackRankMate(last)) motifs.add('backRankMate')
+    if (line.at(-1) && isBackRankMate(line.at(-1)!)) motifs.add('backRankMate')
   }
 
   const reply = x.replyPv[0] ? tryMove(played.after, x.replyPv[0]) : null
   // 2. Gegner kann jetzt mattsetzen
   if (reply && x.after.mate !== null && x.after.mate < 0 && !(x.before.mate !== null && x.before.mate < 0)) {
     const n = -x.after.mate
-    text.push(n === 1 ? `Jetzt kann der Gegner in einem Zug mattsetzen: ${toGerman(reply.san)}.` : `Jetzt kann der Gegner in ${n} Zügen mattsetzen: ${formatLine(played.after, x.replyPv, n * 2 - 1)}.`)
+    text.push(`Danach ${kann(foe, me)} in ${n === 1 ? 'einem Zug' : `${n} Zügen`} mattsetzen: ${moveWords(reply)}${n === 1 ? '' : ' ist der Anfang'}.`)
     mateMotif(n).forEach((m) => motifs.add(m))
     const last = playMoves(played.after, x.replyPv.slice(0, n * 2 - 1)).at(-1)
     if (last && isBackRankMate(last)) motifs.add('backRankMate')
   } else if (reply && !missedMate) {
-    // 3. Was gewinnt der Gegner? Eigenes Schlagen davor wird gegengerechnet (Tausch ist kein Einstellen).
-    const wonBefore = played.captured ? PIECE[played.captured].value : 0
-    const net = lineSwing(played.after, x.replyPv, me, 1) + wonBefore
+    // 3. Was gewinnt die andere Seite? Eigenes Schlagen davor wird gegengerechnet (Tausch ist kein Einstellen).
+    const net = lineSwing(played.after, x.replyPv, mover, 1) + (played.captured ? PIECE[played.captured].value : 0)
     if (net <= -1) {
-      const t = tacticOf(reply, x.replyPv, false)
+      const t = tacticOf(reply, x.replyPv, me, false)
       if (t) {
         motifs.add(t.motif)
         text.push(t.text)
-      } else if (net <= -2) text.push(`Danach verlierst du Material im Wert von etwa ${-net} Bauern: ${formatLine(played.after, x.replyPv, 5)}.`)
+        const c = reply.captured ? causeOf(played, victim(reply), me) : ''
+        if (c) text.push(c)
+      } else if (net <= -2) text.push(`Danach ${mover === me ? 'verlierst du' : 'verliert der Gegner'} Material im Wert von etwa ${pawns(-net)}. Es beginnt mit: ${moveWords(reply)}.`)
     }
   }
 
   // 4. Verpasste Gelegenheit
-  if (best && !missedMate && best.san !== played.san && text.length < 2) {
-    const t = tacticOf(best, x.bestPv, true)
-    const already = played.captured && best.to === played.to
-    if (t && !already) {
+  if (best && !missedMate && best.san !== played.san && text.length === 0) {
+    const t = tacticOf(best, x.bestPv, me, false)
+    if (t && !(played.captured && best.to === played.to)) {
       motifs.add(t.motif)
-      text.push(t.text)
+      text.push(`Der Zug lässt eine Chance liegen. ${t.text.replace(/^Du kannst/, 'Du konntest').replace(/^Der Gegner kann/, 'Der Gegner konnte')}`)
     }
   }
+  // 5. Rochade verschenkt
+  if (text.length < 2 && played.piece === 'k' && !played.san.startsWith('O') && !played.captured && !board(played.before).isCheck()) {
+    const r = (fen: string) => fen.split(' ')[2]!.replace(mover === 'w' ? /[^KQ]/g : /[^kq]/g, '')
+    if (r(played.before) && !r(played.after)) text.push(`${mover === me ? 'Du darfst' : 'Der Gegner darf'} jetzt nicht mehr rochieren. Der König bleibt eher in der Mitte stehen, wo er leichter angegriffen wird.`)
+  }
+  // 6. Sonst: Was erreicht die andere Seite mit ihrer Antwort? Und was wäre am Ende mehr drin gewesen?
+  if (!text.length && reply && x.bestPv.length) {
+    const g = explainGood(played.after, x.replyPv, null, me, true)[0]
+    if (g) text.push(`${foe === me ? 'Du kannst antworten' : 'Der Gegner antwortet'}: ${moveWords(reply)}. ${g}`)
+    const diff = lineSwing(x.fen, x.bestPv, mover) - lineSwing(x.fen, [x.played, ...x.replyPv], mover, 4)
+    if (diff >= 1) text.push(`Mit dem besseren Zug ${mover === me ? 'hättest du' : 'hätte der Gegner'} einige Züge später ${diff === 1 ? 'einen Bauern' : `Material im Wert von etwa ${pawns(diff)}`} mehr.`)
+  }
   return { motifs: [...motifs], text }
+}
+
+/** Warum ist dieser Zug gut? Nur nachgerechnete Vorteile, wichtigste zuerst, höchstens drei. `strict` lässt allgemeine Regeln weg. */
+export function explainGood(fen: string, pv: string[], score: Score | null = null, meIn?: Color, strict = false): string[] {
+  const m = pv[0] ? tryMove(fen, pv[0]) : null
+  if (!m) return []
+  const mover = m.color, foe = opposite(mover), me = meIn ?? mover
+  if (m.san.endsWith('#')) return ['Das ist Schachmatt.']
+  const out: string[] = []
+  if (score?.mate && score.mate > 0) out.push(`Damit ${mover === me ? 'setzt du' : 'setzt der Gegner'} in ${score.mate} Zügen matt, egal was die andere Seite spielt.`)
+
+  const t = tacticOf(m, pv, me, true)
+  if (t) out.push(t.text)
+  else if (m.captured) {
+    const back = pv[1] ? tryMove(m.after, pv[1]) : null
+    if (captureGain(m) >= 1) out.push(`Der Zug gewinnt ${pieceOf(m.captured, foe, me, 'akk')} auf ${victim(m)}.`)
+    else if (!strict && back?.captured && back.to === m.to) out.push(`Hier wird getauscht: ${pieceOf(m.piece, mover, me, 'nom')} gegen ${pieceOf(m.captured, foe, me, 'akk')}.`)
+  }
+
+  // Matt verhindert?
+  const threat = withTurn(m.before, foe)
+  const mateThreat = threat ? mateInOne(threat) : null
+  if (mateThreat && !mateInOne(m.after)) out.push(`Der Zug verhindert Matt. ${mover === me ? 'Der Gegner drohte' : 'Du drohtest'}: ${moveWords(mateThreat)}.`)
+
+  // Eigene Figur gerettet?
+  const before = hangingSquares(m.before, mover) ?? []
+  const after = new Set(winningCaptures(m.after).map((w) => victim(w.move)))
+  const saved = before.filter((sq) => !after.has(sq === m.from ? m.to : sq) && at(m.before, sq).type !== 'p')
+  if (saved.length) {
+    const sq = saved.sort((a, b) => PIECE[at(m.before, b).type].value - PIECE[at(m.before, a).type].value)[0]!
+    const p = at(m.before, sq).type
+    const how = sq === m.from ? `Der Zug bringt ${pieceOf(p, mover, me, 'akk')} aus der Gefahr` : `Der Zug schützt ${pieceOf(p, mover, me, 'akk')} auf ${sq}`
+    out.push(`${how}. ${cap(pron(p, 'nom'))} konnte sonst geschlagen werden.`)
+  }
+
+  // Neue Drohung?
+  const again = withTurn(m.after, mover)
+  if (again && !m.san.endsWith('+')) {
+    const mate = mateInOne(again)
+    if (mate) out.push(`Als Nächstes droht Matt: ${moveWords(mate)}.`)
+    else if (!t) {
+      const old = new Set(winningCaptures(m.before).map((w) => victim(w.move)))
+      const w = winningCaptures(again).find((c) => !old.has(victim(c.move)) && c.gain >= 2)
+      if (w) out.push(`Der Zug droht, ${pieceOf(w.move.captured!, foe, me, 'akk')} auf ${victim(w.move)} zu schlagen.`)
+    }
+  }
+  if (m.san.startsWith('O-O')) out.push('Der König kommt in Sicherheit, und der Turm kommt ins Spiel.')
+  if (m.promotion) out.push(`Der Bauer wird zur neuen ${m.promotion === 'q' ? 'Dame' : 'Figur'}.`)
+  if (!strict && !out.length && Number(m.before.split(' ')[5]) <= 12) {
+    const home = mover === 'w' ? '1' : '8'
+    if ((m.piece === 'n' || m.piece === 'b') && m.from[1] === home) out.push(`Der Zug bringt ${pieceOf(m.piece, mover, me, 'akk')} ins Spiel. In der Eröffnung sollen alle Figuren schnell heraus.`)
+    else if (m.piece === 'p' && /^[de][45]$/.test(m.to)) out.push('Der Bauer nimmt Platz in der Mitte ein. Von dort kommen die Figuren leichter ins Spiel.')
+  }
+  if (!strict && !out.length && m.san.endsWith('+')) out.push('Der Zug gibt Schach. Die andere Seite muss sofort reagieren.')
+  return [...new Set(out)].slice(0, 3)
 }

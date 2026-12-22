@@ -1,13 +1,17 @@
 import { Chess, playMoves, posKey, START_FEN, turnOf, uciOf, type Move } from './chess'
 import { db, type GameReport, type GameRow, type MistakeData, type MoveClass, type PlyEval } from './db'
 import { engine, type EngineResult, type UciEngine } from './engine'
-import { classify, forColor, mean, moveAccuracy, scoreOf, winPercent, type Score } from './eval'
+import { accuracyOf, classify, forColor, isErrorClass, lichessAccuracy, scoreOf, winPercent, type Score } from './eval'
 import { explainMistake } from './explain'
 import { OPENINGS } from '../data/openings'
+import { loadNames } from './opening-names'
 import { openingLines, type Line } from './repertoire'
+import { specialClass } from './special'
 import { ensureCard } from './srs'
 
-const NODES = 220_000
+const NODES = 300_000
+/** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
+export const REPORT_VERSION = 2
 
 export const gameMoves = (g: Pick<GameRow, 'moves' | 'startFen'>): Move[] => playMoves(g.startFen ?? START_FEN, g.moves)
 
@@ -69,35 +73,53 @@ export function repertoireCheck(g: Pick<GameRow, 'myColor'>, moves: Move[], line
   return { leftBookAt: null, bookExpected: [], openingId, bookPlies: moves.length }
 }
 
-export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[]): GameReport {
+/** Bis zu welchem Halbzug ist die Partie bekannte Theorie? `known` prüft Stellungsschlüssel in der Eröffnungsliste. */
+export function theoryPlies(moves: Move[], known: (key: string) => boolean): number {
+  let n = 0
+  moves.slice(0, 40).forEach((m, i) => {
+    if (known(posKey(m.after))) n = i + 1
+  })
+  return n
+}
+
+export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false): GameReport {
   const rep = repertoireCheck(g, moves, lines)
+  const book = Math.max(rep.bookPlies, g.startFen && g.startFen !== START_FEN ? 0 : theoryPlies(moves, known))
   const classes: MoveClass[] = []
   const losses: number[] = []
-  const acc: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
+  const mine: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
+  const theirs: number[] = []
   const moments: GameReport['moments'] = []
   moves.forEach((m, i) => {
     const before = forColor(scoreOf(evals[i]!), m.color)
     const after = forColor(scoreOf(evals[i + 1]!), m.color)
     const isBest = evals[i]!.best === uciOf(m) || m.san.endsWith('#')
     const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
-    const cls: MoveClass = i < rep.bookPlies && loss < 10 ? 'book' : classify(loss, isBest)
+    const cls: MoveClass = i < book && loss < 10
+      ? 'book'
+      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0 }) ?? classify(loss, isBest))
     classes.push(cls)
     losses.push(loss)
-    if (m.color !== g.myColor) return
-    acc[phaseOf(m.before, i)].push(moveAccuracy(loss))
-    if (cls === 'mistake' || cls === 'blunder') {
+    const counted = cls === 'book' ? 0 : loss
+    if (m.color !== g.myColor) return theirs.push(counted)
+    mine[phaseOf(m.before, i)].push(counted)
+    if (isErrorClass(cls)) {
       const x = explainMistake({ fen: m.before, played: uciOf(m), bestPv: evals[i]!.pv, replyPv: evals[i + 1]!.pv, before, after })
       moments.push({ ply: i, cls, motifs: x.motifs, text: x.text })
     }
   })
-  const mine = classes.filter((_, i) => moves[i]!.color === g.myColor)
-  const all = [...acc.opening, ...acc.middlegame, ...acc.endgame]
-  const count = (c: MoveClass) => mine.filter((x) => x === c).length
-  const avg = (xs: number[]) => (xs.length >= 3 ? mean(xs) : null)
+  const own = classes.filter((_, i) => moves[i]!.color === g.myColor)
+  const count = (c: MoveClass) => own.filter((x) => x === c).length
+  const acc = (xs: number[]) => (xs.length >= 3 ? accuracyOf(xs) : null)
+  const li = lichessAccuracy(evals.map((e) => winPercent(scoreOf(e))), moves[0]?.color ?? 'w')
   return {
-    classes, losses, accuracy: mean(all),
-    phaseAccuracy: { opening: avg(acc.opening), middlegame: avg(acc.middlegame), endgame: avg(acc.endgame) },
-    blunders: count('blunder'), mistakes: count('mistake'), inaccuracies: count('inaccuracy'),
+    v: REPORT_VERSION,
+    classes, losses,
+    accuracy: accuracyOf([...mine.opening, ...mine.middlegame, ...mine.endgame]),
+    opponentAccuracy: acc(theirs),
+    lichess: { mine: li[g.myColor], opponent: li[g.myColor === 'w' ? 'b' : 'w'] },
+    phaseAccuracy: { opening: acc(mine.opening), middlegame: acc(mine.middlegame), endgame: acc(mine.endgame) },
+    blunders: count('blunder'), mistakes: count('mistake') + count('miss'), inaccuracies: count('inaccuracy'),
     moments, leftBookAt: rep.leftBookAt, bookExpected: rep.bookExpected, openingId: rep.openingId,
   }
 }
@@ -117,6 +139,8 @@ export function mistakesOf(g: GameRow, moves: Move[]): { id: string; data: Mista
         data: {
           gameId: g.id, ply: mo.ply, fen: m.before, played: m.san, best: e.best!, bestLine: e.pv, accepted, explanation: mo.text, motifs: mo.motifs,
           label: `${g.white} – ${g.black}, Zug ${m.before.split(' ')[5]}`,
+          replyLine: g.evals[mo.ply + 1]?.pv ?? [],
+          drop: [Math.round(winPercent(best)), Math.round(winPercent(forColor(scoreOf(g.evals[mo.ply + 1] ?? e), g.myColor)))],
         },
       }
     })
@@ -126,6 +150,38 @@ export async function repertoireLines(): Promise<Line[]> {
   const user = await db.userLines.toArray()
   const states = new Map((await db.openingStates.toArray()).map((s) => [s.id, s.unlocked]))
   return OPENINGS.filter((o) => states.get(o.id) ?? o.group !== 'spaeter').flatMap((o) => openingLines(o, user))
+}
+
+/** Benannte Eröffnungsstellungen. Fehlt die Liste (offline vor dem ersten Laden), zählt nur das eigene Repertoire. */
+async function knownTheory(): Promise<(key: string) => boolean> {
+  try {
+    const names = await loadNames()
+    return (k) => k in names
+  } catch {
+    return () => false
+  }
+}
+
+/** Baut Auswertungen älterer Fassungen neu, ohne noch einmal zu rechnen. Übungskarten bekommen die neuen Erklärungen. */
+export async function upgradeReports(): Promise<number> {
+  const old = await db.games.filter((g) => g.state === 'done' && !!g.report && g.report.v !== REPORT_VERSION).primaryKeys()
+  if (!old.length) return 0
+  const [lines, known] = [await repertoireLines(), await knownTheory()]
+  for (const id of old) {
+    const g = await db.games.get(id)
+    if (!g || g.evals.length !== g.moves.length + 1) continue
+    const moves = gameMoves(g)
+    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, lines, known) }
+    await db.transaction('rw', db.games, db.cards, async () => {
+      await db.games.update(id, { report: next.report })
+      const data = new Map(mistakesOf(next, moves).map((x) => [x.id, x.data]))
+      await db.cards.where('id').startsWith(`mi:${id}:`).modify((c) => {
+        const d = data.get(c.id)
+        if (d) c.mistake = d
+      })
+    })
+  }
+  return old.length
 }
 
 /** Analysiert eine Partie Stellung für Stellung. Jeder Schritt wird gespeichert, damit man jederzeit unterbrechen kann. */
@@ -145,7 +201,7 @@ export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine 
     if (!n && !(await db.games.get(id))) return // inzwischen gelöscht
   }
   g = (await db.games.get(id))!
-  const report = buildReport(g, moves, evals, await repertoireLines())
+  const report = buildReport(g, moves, evals, await repertoireLines(), await knownTheory())
   const done: GameRow = { ...g, evals, report, state: 'done' }
   await db.games.put(done)
   // Höchstens die fünf schlimmsten Fehler je Partie werden zu Übungen, sonst wird es zu viel.
@@ -203,5 +259,6 @@ export async function resumeAnalysis(): Promise<void> {
 }
 /** Beim Start der App weitermachen, falls nicht bewusst pausiert. */
 export async function autoResume(): Promise<void> {
+  await upgradeReports().catch((e) => console.error('Alte Auswertungen konnten nicht erneuert werden', e))
   if (!(await db.kv.get('analysis:paused'))) void runQueue()
 }

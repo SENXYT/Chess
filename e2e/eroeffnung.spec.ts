@@ -34,10 +34,10 @@ test('Variante lernen, abfragen, Fehler wird erneut gefragt', async ({ page }) =
   await expect(page.getByText('Auch gut, aber nicht in deinem Repertoire.')).toBeVisible({ timeout: 20_000 })
   // 1. g4 ist schlecht
   await move(page, 'g2g4')
-  await expect(page.getByText('g4 passt hier nicht')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Passt hier nicht: Bauer nach g4')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('1 / 9')).toBeVisible()
   await move(page, 'e2e4')
-  await expect(page.getByText('e4 ist richtig')).toBeVisible()
+  await expect(page.getByText('Richtig: Bauer nach e4')).toBeVisible()
 })
 
 test('eigene Variante anlegen und als PGN speichern', async ({ page }) => {
@@ -60,6 +60,6 @@ test('Ernstfall: Partie gegen den Computer beginnt mit Theorie', async ({ page }
   await page.goto('./#/eroeffnungen/schottisch/ernstfall')
   await expect(page.getByText('Ernstfall: Schottisch')).toBeVisible()
   await move(page, 'e2e4')
-  await expect(page.getByText('e4: Repertoire')).toBeVisible()
+  await expect(page.getByText('Gelernter Zug: Bauer nach e4')).toBeVisible()
   await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
 })

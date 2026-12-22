@@ -156,3 +156,14 @@ export function isBackRankMate(m: Move): boolean {
   const piece = m.promotion ?? m.piece
   return king[1] === rank && m.to[1] === rank && (piece === 'r' || piece === 'q')
 }
+
+/** Was droht der Gegner von `me`, wenn er jetzt ziehen dürfte? Matt in einem Zug zuerst, dann je Figur der beste Schlagzug. */
+export function threatMoves(fen: string, me: Color): Win[] {
+  const f = withTurn(fen, opposite(me))
+  if (!f) return []
+  const mate = mateInOne(f)
+  if (mate) return [{ move: mate, gain: 100 }]
+  const best = new Map<Square, Win>()
+  for (const w of winningCaptures(f)) if (!best.has(w.move.to)) best.set(w.move.to, w)
+  return [...best.values()]
+}

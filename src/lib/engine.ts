@@ -38,7 +38,8 @@ interface Pending {
   job: Job
   resolve: (r: EngineResult) => void
   reject: (e: unknown) => void
-  lines: EngineLine[]
+  /** Zwischenergebnisse je Suchtiefe */
+  depths: Map<number, EngineLine[]>
   requeue: boolean
   aborted: boolean
 }
@@ -63,6 +64,16 @@ export function parseInfo(line: string): (EngineLine & { index: number }) | null
     index: Number(/ multipv (\d+)/.exec(line)?.[1] ?? 1) - 1,
     pv: line.slice(line.indexOf(' pv ') + 4).trim().split(/\s+/),
   }
+}
+
+/**
+ * Tiefste Suchtiefe, die für alle Varianten fertig wurde. Bricht die Suche mittendrin ab, wären sonst Varianten
+ * verschiedener Tiefen gemischt und derselbe Zug käme doppelt vor.
+ */
+export function finalLines(depths: Map<number, EngineLine[]>): EngineLine[] {
+  const all = [...depths.entries()].sort((a, b) => b[0] - a[0]).map(([, l]) => l.filter(Boolean))
+  const full = Math.max(0, ...all.map((l) => l.length))
+  return all.find((l) => l.length === full) ?? []
 }
 
 export class UciEngine {
@@ -116,7 +127,7 @@ export class UciEngine {
   analyse(job: Job): Promise<EngineResult> {
     return new Promise((resolve, reject) => {
       if (job.signal?.aborted) return reject(new AbortedError())
-      const p: Pending = { job, resolve, reject, lines: [], requeue: false, aborted: false }
+      const p: Pending = { job, resolve, reject, depths: new Map(), requeue: false, aborted: false }
       job.signal?.addEventListener('abort', () => this.abort(p), { once: true })
       if (job.background) this.queue.push(p)
       else {
@@ -162,7 +173,7 @@ export class UciEngine {
       return
     }
     const { job } = p
-    p.lines = []
+    p.depths = new Map()
     this.setOption('MultiPV', String(job.multipv ?? 1))
     this.setOption('UCI_LimitStrength', job.elo ? 'true' : 'false')
     if (job.elo) this.setOption('UCI_Elo', String(job.elo))
@@ -186,7 +197,9 @@ export class UciEngine {
     const info = parseInfo(line)
     if (info) {
       const { index, ...rest } = info
-      this.current.lines[index] = rest
+      const at = this.current.depths.get(rest.depth) ?? []
+      at[index] = rest
+      this.current.depths.set(rest.depth, at)
     }
   }
 
@@ -200,7 +213,7 @@ export class UciEngine {
       const i = this.queue.findIndex((q) => q.job.background)
       if (i < 0) this.queue.push(p)
       else this.queue.splice(i, 0, p)
-    } else p.resolve({ best, lines: p.lines.filter(Boolean) })
+    } else p.resolve({ best, lines: finalLines(p.depths) })
     void this.next()
   }
 

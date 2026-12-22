@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { START_FEN, toGerman, type Move } from '../lib/chess'
+import { START_FEN, tryMove, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { finishLine } from '../lib/openings-store'
 import { cardId, type Line } from '../lib/repertoire'
 import { play } from '../lib/sound'
+import { moveWords } from '../lib/words'
 import { Board } from './Board'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
@@ -19,6 +20,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
   const step = steps[i]
   const fen = step ? step.fenBefore : steps.length ? steps[steps.length - 1]!.fenAfter : START_FEN
   const last = i > 0 ? steps[i - 1]! : null
+  const words = step ? moveWords(tryMove(step.fenBefore, step.san)!) : ''
   const lastMine = useMemo(() => [...steps.slice(0, i)].reverse().find((s) => s.mine), [i, steps])
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
     const t = setTimeout(() => {
       play('move')
       setI(i + 1)
-    }, round === 1 ? 700 : 400)
+    }, round === 1 ? 1300 : 600)
     return () => clearTimeout(t)
   }, [i, round, step])
 
@@ -49,7 +51,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       setI(i + 1)
     } else {
       play('bad')
-      setWrong(m.san)
+      setWrong(moveWords(m))
       if (round === 2) missed.current.add(cardId(line.color, step.key, step.san))
     }
   }
@@ -59,7 +61,8 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
     setWrong(null)
   }
   useKeys({ Enter: !step ? (round === 1 ? startRecall : onDone) : undefined })
-  const showArrow = step?.mine && (round === 1 || wrong !== null)
+  // Mein Zug grün, der Zug des Gegners rot
+  const showArrow = step && (step.mine ? round === 1 || wrong !== null : true)
 
   return (
     <BoardLayout
@@ -79,27 +82,27 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
           movable={step?.mine ? line.color : null}
           lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : null}
           onMove={onMove}
-          arrows={showArrow && step ? [{ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4) }] : []}
+          arrows={showArrow && step ? [{ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), color: step.mine ? 'green' : 'red' }] : []}
         />
       }
     >
       {round === 1 && i === 0 && <p className="text-muted">{line.when}</p>}
       {step?.mine && (
         <div>
-          <p className="text-lg font-bold">{round === 1 ? `Spiele ${toGerman(step.san)}` : 'Welcher Zug kommt jetzt?'}</p>
+          <p className="text-lg font-bold">{round === 1 ? `Spiele: ${words}` : 'Welcher Zug kommt jetzt?'}</p>
           {round === 1 && <p className="mt-1 text-lg">{step.why}</p>}
         </div>
       )}
       {step && !step.mine && (
         <div>
-          <p className="text-lg font-bold">Gegner spielt {toGerman(step.san)}</p>
+          <p className="text-lg font-bold">Gegner: {words}</p>
           {step.why && <p>{step.why}</p>}
           {!step.why && lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>}
         </div>
       )}
       {wrong && step && (
-        <Note tone="bad" title={`Nicht ${toGerman(wrong)}`}>
-          <p>Hier kommt {toGerman(step.san)}. {step.why}</p>
+        <Note tone="bad" title={`Nicht ${wrong}`}>
+          <p>Hier kommt: {words}. {step.why}</p>
         </Note>
       )}
       {!step && round === 1 && (

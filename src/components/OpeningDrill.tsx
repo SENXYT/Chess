@@ -1,27 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatLine, START_FEN, toGerman, tryMove, playMoves, type Move } from '../lib/chess'
+import { START_FEN, tryMove, playMoves, type Move } from '../lib/chess'
 import { db } from '../lib/db'
 import { logTime } from '../lib/days'
-import { engine } from '../lib/engine'
-import { negate, winPercent } from '../lib/eval'
+import { judgeMove, type Verdict } from '../lib/judge'
 import { play } from '../lib/sound'
+import { moveWords } from '../lib/words'
 import { answerCard, ensureCard } from '../lib/srs'
 import type { DrillItem } from '../lib/repertoire'
 import { Board } from './Board'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import type { RunSummary } from './PuzzleRun'
 import { useKeys } from './useKeys'
+import { useLinePlayer } from './LinePlayer'
 
-/** Ist der Zug fast so gut wie der beste? (höchstens 5 Prozentpunkte Gewinnchance schlechter) */
-export async function isGoodMove(fen: string, m: Move, signal?: AbortSignal): Promise<boolean> {
-  if (m.san.endsWith('#')) return true
-  const best = await engine.analyse({ fen, nodes: 150_000, signal })
-  const after = await engine.analyse({ fen: m.after, nodes: 150_000, signal })
-  if (!best.lines[0] || !after.lines[0]) return false
-  return winPercent(best.lines[0]) - winPercent(negate(after.lines[0])) < 5
-}
-
-type Feedback = { kind: 'right' } | { kind: 'wrong'; san: string } | { kind: 'other'; san: string; text: string } | { kind: 'checking' } | null
+type Feedback = { kind: 'right' } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
 
 /** Fragt einzelne Stellungen ab. Fehler werden in derselben Einheit noch einmal gefragt. */
 export function OpeningDrill({ items, others, title, onDone, onExit }: { items: DrillItem[]; others: (key: string, color: string) => { san: string; name: string }[]; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
@@ -35,6 +27,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
   const abort = useRef<AbortController | null>(null)
   const cur = queue[i]!
   const { it } = cur
+  const player = useLinePlayer(it.color, `${i}:${fb?.kind ?? ''}`)
   const prev = it.before.length ? playMoves(START_FEN, it.before).at(-1)! : null
 
   useEffect(() => {
@@ -87,34 +80,35 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
     }
     const known = others(it.key, it.color).find((o) => o.san === m.san)
     if (known) {
-      setFb({ kind: 'other', san: m.san, text: `Das spielst du in „${known.name}“. Gefragt ist hier „${it.openingName}“.` })
+      setFb({ kind: 'other', move: m, text: `Das spielst du in „${known.name}“. Gefragt ist hier „${it.openingName}“.` })
       return
     }
     setFb({ kind: 'checking' })
     abort.current = new AbortController()
-    let good = false
+    let verdict: Verdict | undefined
     try {
-      good = await isGoodMove(it.fen, m, abort.current.signal)
+      verdict = await judgeMove(it.fen, m, it.color, abort.current.signal)
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
     }
-    if (good) setFb({ kind: 'other', san: m.san, text: 'Auch gut, aber nicht in deinem Repertoire.' })
+    if (verdict?.good) setFb({ kind: 'other', move: m, text: 'Auch gut, aber nicht in deinem Repertoire.' })
     else {
       failed.current = true
       void grade(false)
       play('bad')
-      setFb({ kind: 'wrong', san: m.san })
+      setFb({ kind: 'wrong', move: m, verdict })
     }
   }
   const reveal = () => {
     failed.current = true
     void grade(false)
-    setFb({ kind: 'wrong', san: '' })
+    setFb({ kind: 'wrong', move: null })
   }
   useKeys({ Enter: fb?.kind === 'right' ? next : undefined, Space: fb?.kind === 'right' ? next : undefined })
 
   const target = tryMove(it.fen, it.san)!
   const right = fb?.kind === 'right'
+  const words = moveWords(target)
   return (
     <BoardLayout
       top={
@@ -132,20 +126,34 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
           orientation={it.color}
           movable={ready && !right && fb?.kind !== 'checking' ? it.color : null}
           lastMove={right ? [target.from, target.to] : ready && prev ? [prev.from, prev.to] : null}
-          onMove={(m) => void onMove(m)}
+          onMove={onMove}
           arrows={fb?.kind === 'wrong' ? [{ from: target.from, to: target.to }] : []}
+          {...player.board}
         />
       }
     >
       <div>
         <p className="text-lg font-bold">{it.openingName}: Welchen Zug spielst du?</p>
-        <p className="text-muted">{it.before.length ? formatLine(START_FEN, it.before) : 'Erster Zug der Partie'}</p>
+        {it.before.length === 0 && <p className="text-muted">Erster Zug der Partie</p>}
         {cur.again && <p className="font-semibold text-warn">! Noch einmal, weil es vorhin nicht geklappt hat.</p>}
       </div>
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
-      {fb?.kind === 'other' && <Note tone="info" title={toGerman(fb.san)}><p>{fb.text} Versuche es noch einmal.</p></Note>}
-      {fb?.kind === 'wrong' && <Note tone="bad" title={fb.san ? `${toGerman(fb.san)} passt hier nicht` : `Hier kommt ${toGerman(it.san)}`}><p>{fb.san && `Richtig ist ${toGerman(it.san)}. `}{it.why}</p><p>Spiele den Zug jetzt auf dem Brett.</p></Note>}
-      {right && <Note tone="good" title={`${toGerman(it.san)} ist richtig`}><p>{it.why}</p></Note>}
+      {fb?.kind === 'other' && <Note tone="info" title={moveWords(fb.move)}><p>{fb.text} Versuche es noch einmal.</p></Note>}
+      {fb?.kind === 'wrong' && !player.active && (
+        <Note tone="bad" title={fb.move ? `Passt hier nicht: ${moveWords(fb.move)}` : `Hier kommt: ${words}`}>
+          {fb.verdict?.text.map((t) => <p key={t}>{t}</p>)}
+          <p>{fb.move && `Richtig ist: ${words}. `}{it.why}</p>
+          <p>Spiele den grünen Pfeil jetzt auf dem Brett.</p>
+        </Note>
+      )}
+      {player.panel}
+      {!player.active && fb?.kind !== 'checking' && (
+        <div className="flex flex-wrap gap-2">
+          {fb?.kind === 'wrong' && fb.move && (fb.verdict?.reply.length ?? 0) > 0 && <Button onClick={() => player.start({ title: 'Was nach deinem Zug passiert', fen: it.fen, moves: [fb.move!.san, ...fb.verdict!.reply] })}>▶ Warum nicht?</Button>}
+          {ready && it.before.length > 0 && <Button onClick={() => player.start({ title: 'So kam es zu dieser Stellung', fen: START_FEN, moves: it.before, max: 99 })}>▶ Wie kam es dazu?</Button>}
+        </div>
+      )}
+      {right && <Note tone="good" title={`Richtig: ${words}`}><p>{it.why}</p></Note>}
       {right ? <Button variant="primary" onClick={next}>Weiter</Button> : fb?.kind !== 'wrong' && <Button variant="ghost" onClick={reveal}>Weiß ich nicht</Button>}
     </BoardLayout>
   )

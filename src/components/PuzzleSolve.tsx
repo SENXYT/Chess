@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { mainTheme } from '../data/themes'
-import { colorName, formatLine, toGerman, tryMove, turnOf, type Move } from '../lib/chess'
+import { colorName, tryMove, turnOf, type Move } from '../lib/chess'
 import type { Puzzle } from '../lib/db'
+import { explainGood } from '../lib/explain'
+import { verdictText } from '../lib/judge'
 import { isSolution, puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
+import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
+import { useLinePlayer } from './LinePlayer'
+import { useRefutation } from './useRefutation'
 
 export interface PuzzleResult { correct: boolean; hints: number; ms: number }
 
@@ -38,6 +43,8 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
   const reported = useRef(false)
   const t0 = useRef(0)
   const [fast, setFast] = useState(false)
+  const ref = useRefutation(me)
+  const player = useLinePlayer(me, phase)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms))
 
@@ -92,6 +99,7 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
     setWrong(m)
     setPhase('wrong')
     if (quick) later(onNext, 900)
+    else void ref.show(pos.fen, m)
   }
 
   const showSolution = () => {
@@ -118,6 +126,7 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
   }
 
   const retry = () => {
+    ref.clear()
     setWrong(null)
     setPhase('solve')
   }
@@ -146,6 +155,8 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
           onMove={onMove}
           arrows={arrows}
           marks={marks}
+          {...(phase === 'wrong' ? ref.board : null)}
+          {...(player.board ? { ...player.board, marks: undefined } : null)}
         />
       }
     >
@@ -164,15 +175,28 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
         </Note>
       )}
       {phase === 'wrong' && wrong && (
-        <Note tone="bad" title={`${toGerman(wrong.san)} ist nicht die Lösung`}>
+        <Note tone="bad" title={`Nicht die Lösung: ${moveWords(wrong)}`}>
+          {!quick && ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
+          {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
+          {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
           {fast && !quick && <p>Das ging sehr schnell. Geh vor dem ersten Zug alle Schachs und Schlagzüge durch.</p>}
         </Note>
       )}
       {over && !quick && (
         <Note tone={reported.current && phase === 'solved' && wrong === null && hints < 3 ? 'good' : 'info'} title={phase === 'solved' ? 'Gelöst' : 'So geht es'}>
-          <p>{formatLine(start.current.after, puzzle.moves.slice(1))}</p>
+          {explainGood(start.current.after, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
           {theme && <p><b>{theme.name}:</b> {theme.what}</p>}
         </Note>
+      )}
+      {player.panel}
+      {!quick && !player.active && (over || (phase === 'wrong' && (ref.state?.verdict?.reply.length ?? 0) > 1)) && (
+        <Button
+          onClick={() => over
+            ? player.start({ title: 'Die Lösung', fen: start.current.after, moves: puzzle.moves.slice(1), max: puzzle.moves.length })
+            : player.start({ title: 'So geht es nach deinem Zug weiter', fen: wrong!.after, moves: ref.state!.verdict!.reply })}
+        >
+          ▶ {over ? 'Lösung Zug für Zug ansehen' : 'Zeigen, wie es weitergeht'}
+        </Button>
       )}
       {!quick && (
         <div className="flex flex-wrap gap-2">

@@ -54,7 +54,7 @@ export const koenigsindisch: OpeningDef = {
   myPlans: ['Nach d5 die Mitte schließen und mit f7-f5 am Königsflügel angreifen.', 'Springer nach e7 und g6 oder f4 bringen.', 'Der Läufer g7 wartet auf eine offene Diagonale.'],
   theirPlans: ['Weiß greift am Damenflügel mit c4-c5 an.', 'Weiß baut eine große Mitte mit c4, d4 und e4.', 'Weiß tauscht mit Lh6 deinen starken Läufer.'],
   structure: { fen: 'r1bq1rk1/ppp1npbp/3p1np1/3Pp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 1 9', text: 'Die Mitte ist geschlossen. Die Bauernketten zeigen, wohin jeder angreift: du zum Königsflügel mit f5, Weiß zum Damenflügel mit c5.' },
-  traps: [{ title: 'Bauer e5 ist vergiftet', text: 'Tauscht Weiß auf e5 und die Damen, sieht der Bauer e5 frei aus. Nimmt der Springer ihn, holst du mit Sxe4 alles zurück, denn dein Läufer g7 greift den Springer e5 an.', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 dxe5 dxe5 Qxd8 Rxd8 Nxe5 Nxe4 Nxe4 Bxe5' }],
+  traps: [{ title: 'Bauer e5 ist vergiftet', text: 'Tauscht Weiß auf e5 und die Damen, sieht der Bauer e5 frei aus. Nimmt der Springer ihn, holst du mit dem Springer auf e4 alles zurück, denn dein Läufer g7 greift den Springer e5 an.', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 dxe5 dxe5 Qxd8 Rxd8 Nxe5 Nxe4 Nxe4 Bxe5' }],
   lines: [
     {
       id: 'kid-1', name: 'Klassisch mit d5', section: 'haupt', when: 'Weiß baut die große Mitte und schließt sie mit d5.',

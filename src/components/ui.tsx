@@ -96,12 +96,12 @@ const NOTE: Record<Tone, { cls: string; icon: string }> = {
   info: { cls: 'bg-accent-soft text-accent', icon: 'i' },
 }
 /** Rückmeldung mit Symbol UND Text, nie nur über Farbe. */
-export function Note({ tone, title, children }: { tone: Tone; title: string; children?: ReactNode }) {
+export function Note({ tone, title, icon, children }: { tone: Tone; title: string; icon?: string; children?: ReactNode }) {
   const n = NOTE[tone]
   return (
     <div role="status" className={`flex gap-3 rounded-xl p-3 ${n.cls}`}>
       <span aria-hidden className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-current text-sm font-bold leading-none">
-        {n.icon}
+        {icon ?? n.icon}
       </span>
       <div className="min-w-0">
         <p className="font-bold">{title}</p>

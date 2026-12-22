@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseInfo, UciEngine, type EngineIO } from '../src/lib/engine'
+import { finalLines, parseInfo, UciEngine, type EngineIO } from '../src/lib/engine'
 
 /** Schein-Engine: antwortet nur auf „finish“ von außen oder auf „stop“. */
 function fake() {
@@ -61,5 +61,14 @@ describe('Engine-Warteschlange', () => {
     await tick()
     f.finish('c2c4')
     expect((await b).best).toBe('c2c4')
+  })
+})
+
+describe('Unfertige Suche', () => {
+  it('nimmt die tiefste vollständige Tiefe, ohne Züge doppelt zu zeigen', () => {
+    const l = (depth: number, mv: string) => ({ cp: 0, mate: null, depth, pv: [mv] })
+    expect(finalLines(new Map([[12, [l(12, 'a'), l(12, 'b'), l(12, 'c')]], [13, [l(13, 'b'), l(13, 'a')]]])).map((x) => x.pv[0])).toEqual(['a', 'b', 'c'])
+    expect(finalLines(new Map([[5, [l(5, 'a')]], [6, [l(6, 'b')]]])).map((x) => x.pv[0])).toEqual(['b'])
+    expect(finalLines(new Map())).toEqual([])
   })
 })

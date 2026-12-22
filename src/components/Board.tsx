@@ -1,12 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import { Chess, legalDests, longColor, turnOf, tryMove, type Color, type Move, type PieceSymbol, type Square } from '../lib/chess'
+import type { MoveClass } from '../lib/db'
 import { play } from '../lib/sound'
+import { ClassBadge } from './Moves'
 
-export interface Arrow { from: string; to?: string; color?: 'green' | 'red' | 'blue' | 'yellow' }
+export interface Arrow { from: string; to?: string; color?: 'green' | 'red' | 'blue' | 'yellow'; label?: string }
 
 interface Props {
   fen: string
@@ -14,11 +16,16 @@ interface Props {
   /** Farbe, die gezogen werden darf; null = Brett nur zum Ansehen */
   movable?: Color | null
   lastMove?: [string, string] | null
-  onMove?: (m: Move) => void
+  /** Muss der Zug erst geprüft werden, ein Promise zurückgeben: So lange bleibt die Figur auf dem neuen Feld stehen. */
+  onMove?: (m: Move) => void | Promise<void>
   /** Felder antippen statt ziehen (z. B. hängende Figuren markieren) */
   onSquare?: (sq: Square) => void
   arrows?: Arrow[]
   marks?: Record<string, 'good' | 'bad' | 'hint'>
+  /** Zeichen für die Art des Zuges an der Ecke des Zielfelds */
+  /** Buchstaben und Zahlen am Rand zeigen (Standard: ja) */
+  coords?: boolean
+  badge?: { square: Square; cls: MoveClass }
   label?: string
 }
 
@@ -29,7 +36,7 @@ const PROMO: { p: PieceSymbol; role: string; name: string }[] = [
   { p: 'n', role: 'knight', name: 'Springer' },
 ]
 
-export function Board({ fen, orientation, movable = null, lastMove, onMove, onSquare, arrows, marks, label }: Props) {
+export function Board({ fen, orientation, movable = null, lastMove, onMove, onSquare, arrows, marks, badge, coords = true, label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null)
@@ -37,12 +44,24 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
   const fenRef = useRef(fen)
   const cb = useRef({ onMove, onSquare })
   cb.current = { onMove, onSquare }
+  /** Gerade gespielter Zug, über den die Übung noch entscheidet */
+  const hold = useRef<Move | null>(null)
+  /** Zielfeld unter dem Finger. Gezogen wird erst beim Loslassen auf demselben Feld. */
+  const [aim, setAim] = useState<{ sq: Square; over: boolean } | null>(null)
 
   const commit = (from: Square, to: Square, promotion?: PieceSymbol) => {
     const m = tryMove(fenRef.current, from + to + (promotion ?? ''))
-    // Danach immer mit der Vorgabe abgleichen: Nimmt die Übung den Zug nicht an, springt die Figur zurück.
-    setNonce((n) => n + 1)
-    if (m) cb.current.onMove?.(m)
+    // Danach immer mit der Vorgabe abgleichen: Nimmt die Übung den Zug nicht an, geht die Figur zurück.
+    const settle = () => {
+      if (hold.current === m) hold.current = null
+      setNonce((n) => n + 1)
+    }
+    const r = m && cb.current.onMove?.(m)
+    if (r instanceof Promise) {
+      hold.current = m
+      setNonce((n) => n + 1)
+      void r.finally(settle)
+    } else settle()
   }
 
   const after = (orig: Key, dest: Key) => {
@@ -72,6 +91,52 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     return () => a.destroy()
   }, [])
 
+  // Chessground zieht schon beim Aufsetzen des Fingers. Hier zählt erst das Loslassen: Wer wegzieht, zieht nicht.
+  useEffect(() => {
+    const el = host.current!
+    let target: Square | null = null
+    const at = (e: MouseEvent | TouchEvent): Square | undefined => {
+      const p = 'changedTouches' in e ? e.changedTouches[0] : e
+      return p && (api.current?.getKeyAtDomPos([p.clientX, p.clientY]) as Square | undefined)
+    }
+    const down = (e: MouseEvent | TouchEvent) => {
+      if (target) { // zweiter Finger oder Doppelereignis: abbrechen
+        e.stopPropagation()
+        return stop()
+      }
+      if ('button' in e ? e.button !== 0 || e.shiftKey : e.touches.length > 1) return
+      const st = api.current?.state
+      const sq = at(e)
+      if (!st?.selected || !sq || !st.movable.dests?.get(st.selected)?.includes(sq as Key)) return
+      e.stopPropagation()
+      if (e.cancelable) e.preventDefault()
+      target = sq
+      setAim({ sq, over: true })
+    }
+    const move = (e: MouseEvent | TouchEvent) => {
+      if (target) setAim({ sq: target, over: at(e) === target })
+    }
+    const stop = () => {
+      target = null
+      setAim(null)
+    }
+    const up = (e: MouseEvent | TouchEvent) => {
+      if (!target) return
+      const go = at(e) === target ? target : null
+      stop()
+      if (go) api.current?.selectSquare(go as Key)
+    }
+    const doc = [['mousemove', move], ['touchmove', move], ['mouseup', up], ['touchend', up], ['touchcancel', stop]] as const
+    el.addEventListener('mousedown', down, { capture: true })
+    el.addEventListener('touchstart', down, { capture: true, passive: false })
+    doc.forEach(([n, f]) => document.addEventListener(n, f as EventListener))
+    return () => {
+      el.removeEventListener('mousedown', down, { capture: true })
+      el.removeEventListener('touchstart', down, { capture: true })
+      doc.forEach(([n, f]) => document.removeEventListener(n, f as EventListener))
+    }
+  }, [])
+
   const dests = useMemo(() => (movable && movable === turnOf(fen) ? legalDests(fen) : new Map<Square, Square[]>()), [fen, movable])
 
   useLayoutEffect(() => {
@@ -79,31 +144,38 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     if (!a) return
     const stale = fenRef.current !== fen
     fenRef.current = fen
-    if (stale) setPromo(null)
-    const color = turnOf(fen)
-    const check = new Chess(fen, { skipValidation: true }).isCheck()
+    if (stale) {
+      setPromo(null)
+      hold.current = null
+    }
+    const held = hold.current
+    const show = held?.after ?? fen
+    const color = turnOf(show)
+    const check = new Chess(show, { skipValidation: true }).isCheck()
     a.set({
-      fen,
+      fen: show,
       orientation: longColor(orientation),
       turnColor: longColor(color),
       check: check ? longColor(color) : false,
-      lastMove: lastMove ? (lastMove as Key[]) : [],
+      lastMove: held ? [held.from as Key, held.to as Key] : lastMove ? (lastMove as Key[]) : [],
       viewOnly: false,
       selectable: { enabled: true },
-      movable: { color: movable ? longColor(movable) : undefined, dests: dests as unknown as Map<Key, Key[]> },
+      movable: { color: movable ? longColor(movable) : undefined, dests: (held ? new Map() : dests) as unknown as Map<Key, Key[]> },
       highlight: { custom: new Map(Object.entries(marks ?? {}).map(([k, v]) => [k as Key, `mark-${v}`])) },
     })
     if (onSquare) a.selectSquare(null)
   }, [fen, orientation, movable, lastMove?.[0], lastMove?.[1], dests, marks, nonce, onSquare])
 
   useLayoutEffect(() => {
-    api.current?.setAutoShapes((arrows ?? []).map((s): DrawShape => ({ orig: s.from as Key, dest: s.to as Key | undefined, brush: s.color ?? 'green' })))
+    api.current?.setAutoShapes((arrows ?? []).map((s): DrawShape => ({ orig: s.from as Key, dest: s.to as Key | undefined, brush: s.color ?? 'green', ...(s.label ? { label: { text: s.label } } : {}) })))
   }, [arrows])
 
   const promoColor = turnOf(fen)
   return (
-    <div className="board" role="group" aria-label={label ?? 'Schachbrett'} data-fen={fen} data-orientation={orientation}>
+    <div className={`board ${coords ? '' : 'no-coords'}`} role="group" aria-label={label ?? 'Schachbrett'} data-fen={fen} data-orientation={orientation}>
       <div ref={host} />
+      {aim && <span aria-hidden className={`aim ${aim.over ? 'aim-on' : ''}`} style={aimStyle(aim.sq, orientation)} />}
+      {badge && <span className="badge" style={aimStyle(badge.square, orientation)}><ClassBadge c={badge.cls} /></span>}
       {promo && (
         <div
           className="absolute inset-0 z-20 flex items-center justify-center bg-black/45"
@@ -137,6 +209,12 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       )}
     </div>
   )
+}
+
+function aimStyle(sq: Square, o: Color) {
+  const f = sq.charCodeAt(0) - 97
+  const r = Number(sq[1]) - 1
+  return { left: `${(o === 'w' ? f : 7 - f) * 12.5}%`, top: `${(o === 'w' ? 7 - r : r) * 12.5}%` }
 }
 
 export function PieceIcon({ type, color }: { type: PieceSymbol; color: Color }) {

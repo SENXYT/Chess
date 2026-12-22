@@ -40,6 +40,10 @@ export interface MistakeData {
   explanation: string[]
   motifs: string[]
   label: string
+  /** Was nach dem gespielten Zug passierte, beginnend mit der Antwort des Gegners */
+  replyLine?: string[]
+  /** Gewinnchance vor und nach dem Zug in Prozent */
+  drop?: [number, number]
 }
 
 export type AttemptMode = 'mixed' | 'theme' | 'weakness' | 'timed' | 'review' | 'placement' | 'opening' | 'hanging' | 'check'
@@ -92,17 +96,23 @@ export interface GameRow {
   report?: GameReport
 }
 
-export type MoveClass = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book'
+export type MoveClass = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'
 
 export interface GameReport {
   classes: MoveClass[]
   losses: number[]
+  /** meine Genauigkeit nach Chess.com-Art */
   accuracy: number
+  /** Genauigkeit des Gegners und die Werte nach Lichess-Art (seit Fassung 2) */
+  opponentAccuracy?: number | null
+  lichess?: { mine: number | null; opponent: number | null }
+  /** Fassung der Auswertung. Ältere werden beim Start aus den gespeicherten Bewertungen neu gebaut. */
+  v?: number
   phaseAccuracy: { opening: number | null; middlegame: number | null; endgame: number | null }
   blunders: number
   mistakes: number
   inaccuracies: number
-  /** nur meine Fehler und Patzer */
+  /** nur meine Fehler, Patzer und verpassten Chancen */
   moments: { ply: number; cls: MoveClass; motifs: string[]; text: string[] }[]
   leftBookAt: number | null
   bookExpected: string[]

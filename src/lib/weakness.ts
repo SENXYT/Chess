@@ -66,10 +66,10 @@ export function findWeaknesses(attempts: Attempt[], games: GameRow[], rating: nu
   if (last.length >= MIN_GAMES) {
     const phase = (p: 'opening' | 'middlegame' | 'endgame') => last.map((g) => g.report!.phaseAccuracy[p]).filter((x): x is number => x !== null)
     const op = phase('opening'), mid = phase('middlegame'), end = phase('endgame')
-    if (end.length >= 4 && mid.length >= 4 && mean(end) < mean(mid) - 5)
-      out.push({ key: 'phase:endgame', kind: 'phase', title: 'Endspiel', why: `Im Endspiel spielst du mit ${Math.round(mean(end))} % Genauigkeit, im Mittelspiel mit ${Math.round(mean(mid))} %.`, severity: (mean(mid) - mean(end)) / 40, to: '/endspiele' })
-    if (op.length >= 4 && mid.length >= 4 && mean(op) < mean(mid))
-      out.push({ key: 'phase:opening', kind: 'phase', title: 'Eröffnung', why: `In der Eröffnung spielst du mit ${Math.round(mean(op))} % Genauigkeit, im Mittelspiel mit ${Math.round(mean(mid))} %.`, severity: (mean(mid) - mean(op)) / 40 + 0.05, to: '/eroeffnungen' })
+    if (end.length >= 4 && mid.length >= 4 && mean(end) < mean(mid) - 10)
+      out.push({ key: 'phase:endgame', kind: 'phase', title: 'Endspiel', why: `Im Endspiel spielst du mit ${Math.round(mean(end))} % Genauigkeit, im Mittelspiel mit ${Math.round(mean(mid))} %.`, severity: (mean(mid) - mean(end)) / 100, to: '/endspiele' })
+    if (op.length >= 4 && mid.length >= 4 && mean(op) < mean(mid) - 5)
+      out.push({ key: 'phase:opening', kind: 'phase', title: 'Eröffnung', why: `In der Eröffnung spielst du mit ${Math.round(mean(op))} % Genauigkeit, im Mittelspiel mit ${Math.round(mean(mid))} %.`, severity: (mean(mid) - mean(op)) / 100 + 0.05, to: '/eroeffnungen' })
   }
   return out.sort((a, b) => b.severity - a.severity)
 }

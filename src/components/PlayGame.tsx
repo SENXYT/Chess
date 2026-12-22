@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Chess, endState, formatLine, posKey, toGerman, tryMove, turnOf, uciOf, type Color, type Move } from '../lib/chess'
+import { Chess, endState, posKey, tryMove, turnOf, uciOf, type Color, type Move } from '../lib/chess'
 import { botMove } from '../lib/bot'
 import { logTime } from '../lib/days'
 import { engine, type EngineResult } from '../lib/engine'
 import { negate, winPercent, type Score } from '../lib/eval'
-import { explainMistake } from '../lib/explain'
+import { explainGood, explainMistake } from '../lib/explain'
+import { threatMoves } from '../lib/facts'
 import { play } from '../lib/sound'
-import { Board } from './Board'
+import { moveWords } from '../lib/words'
+import { Board, type Arrow } from './Board'
+import { useLinePlayer } from './LinePlayer'
+import { MoveIcon } from './Moves'
 import { BoardLayout, Button, Note } from './ui'
 
 export type Result = '1-0' | '0-1' | '1/2-1/2'
@@ -34,7 +38,8 @@ interface Props {
   drawAfter?: number
 }
 
-interface Warning { move: Move; text: string[]; reply: string }
+interface Warning { move: Move; text: string[]; reply: Move | null; pv: string[] }
+type Help = { kind: 'droht'; moves: Move[] } | { kind: 'tipp'; step: 1 | 2; move: Move; pv: string[] } | { kind: 'laden' }
 
 export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, title, book, onBookMove, onProgress, onOver, after, onExit, hint, canUndo = true, drawAfter }: Props) {
   const [moves, setMoves] = useState<Move[]>(() => {
@@ -55,6 +60,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
   const [warning, setWarning] = useState<Warning | null>(null)
   const [bookNote, setBookNote] = useState<{ tone: 'good' | 'warn'; title: string; text: string } | null>(null)
   const [failed, setFailed] = useState(false)
+  const [help, setHelp] = useState<Help | null>(null)
   const reported = useRef(false)
   const turnStart = useRef(performance.now())
   const pre = useRef<{ fen: string; p: Promise<EngineResult> } | null>(null)
@@ -78,6 +84,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
   const myTurn = !over && turnOf(fen) === myColor
   const bookHere = book?.get(posKey(fen))
   const inBook = !!bookHere?.length
+
+  const player = useLinePlayer(myColor, warning)
+  useEffect(() => setHelp(null), [fen])
 
   const push = (m: Move) => {
     const next = [...moves, m]
@@ -141,7 +150,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
     if (expected.length) {
       const hit = expected.find((b) => b.san === m.san)
       onBookMove?.(posKey(fen), expected, m.san, !!hit)
-      setBookNote(hit ? { tone: 'good', title: `${toGerman(m.san)}: Repertoire`, text: hit.why } : { tone: 'warn', title: `Im Repertoire steht ${toGerman(expected[0]!.san)}`, text: expected[0]!.why })
+      setBookNote(hit ? { tone: 'good', title: `Gelernter Zug: ${moveWords(m)}`, text: hit.why } : { tone: 'warn', title: `Gelernt hast du: ${moveWords(tryMove(fen, expected[0]!.san)!)}`, text: expected[0]!.why })
     } else if (book && bookNote?.title !== 'Ab hier spielst du selbst') setBookNote({ tone: 'good', title: 'Ab hier spielst du selbst', text: 'Die gelernte Theorie ist zu Ende. Denk an die drei Fragen vor jedem Zug.' })
     void logTime(performance.now() - turnStart.current)
     setPending(null)
@@ -161,7 +170,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
       // Nur echte Patzer melden, nicht jede Ungenauigkeit.
       if (a && b && winPercent(b) - winPercent(a) >= 15 && uciOf(m) !== before.best) {
         const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply.lines[0]!.pv, before: b, after: a })
-        setWarning({ move: m, text: ex.text, reply: formatLine(m.after, reply.lines[0]!.pv, 3) })
+        setWarning({ move: m, text: ex.text, reply: tryMove(m.after, reply.lines[0]!.pv[0]!), pv: reply.lines[0]!.pv })
         play('bad')
         return
       }
@@ -169,6 +178,19 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
       if (!alive.current) return // Coach ist nur eine Hilfe – ohne ihn geht die Partie weiter
     }
     accept(m)
+  }
+
+  /** Erst nur die Figur zeigen, beim zweiten Mal den Zug mit Begründung. */
+  const tip = async () => {
+    if (help?.kind === 'tipp') return setHelp({ ...help, step: 2 })
+    setHelp({ kind: 'laden' })
+    try {
+      const r = await (pre.current?.fen === fen ? pre.current.p : engine.analyse({ fen, nodes: 200_000 }))
+      const m = r.best ? tryMove(fen, r.best) : null
+      if (alive.current) setHelp(m ? { kind: 'tipp', step: 1, move: m, pv: r.lines[0]?.pv ?? [] } : null)
+    } catch {
+      if (alive.current) setHelp(null)
+    }
   }
 
   const undo = () => {
@@ -183,6 +205,10 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
 
   const shown = pending ?? last
   const won = over && (resigned ? false : end.result === (myColor === 'w' ? '1-0' : '0-1'))
+  const arrows: Arrow[] = warning?.reply
+    ? [{ from: warning.reply.from, to: warning.reply.to, color: 'red' }]
+    : help?.kind === 'droht' ? help.moves.map((m) => ({ from: m.from, to: m.to, color: 'red' as const }))
+    : help?.kind === 'tipp' && help.step === 2 ? [{ from: help.move.from, to: help.move.to, color: 'green' }] : []
   const draw = over && !resigned && end.result === '1/2-1/2'
   return (
     <BoardLayout
@@ -193,17 +219,20 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
           <span className="text-sm text-muted">{over ? 'Partie zu Ende' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : 'Computer denkt …'}</span>
         </>
       }
-      board={<Board fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={(m) => void onMove(m)} />}
+      board={<Board fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
     >
       {warning && (
-        <Note tone="warn" title={`Moment: ${toGerman(warning.move.san)} ist ein Patzer`}>
-          {warning.text.length ? warning.text.map((t) => <p key={t}>{t}</p>) : <p>Der Gegner antwortet stark mit {warning.reply}.</p>}
+        <Note tone="warn" title={`Moment, das ist gefährlich: ${moveWords(warning.move)}`}>
+          {warning.reply && <p><b>Der Gegner antwortet:</b> {moveWords(warning.reply)} (roter Pfeil)</p>}
+          {warning.text.map((t) => <p key={t}>{t}</p>)}
           <div className="flex flex-wrap gap-2 pt-2">
             <Button variant="primary" onClick={() => { setPending(null); setWarning(null) }}>Anderen Zug suchen</Button>
+            {!player.active && warning.pv.length > 1 && <Button onClick={() => player.start({ title: 'Das würde passieren', fen: warning.move.after, moves: warning.pv })}>▶ Zeigen</Button>}
             <Button onClick={() => accept(warning.move)}>Trotzdem spielen</Button>
           </div>
         </Note>
       )}
+      {player.panel}
       {failed && !over && <Note tone="warn" title="Stockfish antwortet nicht">Verlasse die Partie und öffne sie wieder. Dein Stand ist gespeichert.</Note>}
       {over && <Note tone={won ? 'good' : draw ? 'info' : 'bad'} title={won ? 'Gewonnen' : draw ? 'Unentschieden' : 'Verloren'}><p>{resigned ? 'Du hast aufgegeben.' : `${end.reason}.`}</p></Note>}
       {over && after}
@@ -212,7 +241,21 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
           {hint}
           {book && !inBook && !bookNote && moves.length === 0 && <p className="text-muted">Spiele die Eröffnung, wie du sie gelernt hast.</p>}
           {bookNote && <Note tone={bookNote.tone} title={bookNote.title}><p>{bookNote.text}</p></Note>}
+          {help?.kind === 'laden' && <p className="text-muted">Ich suche einen guten Zug …</p>}
+          {help?.kind === 'droht' && (
+            <Note tone={help.moves.length ? 'warn' : 'good'} title={help.moves.length ? 'Das droht der Gegner' : 'Der Gegner droht gerade nichts Direktes'}>
+              {help.moves.map((m) => <p key={uciOf(m)}>{moveWords(m)}</p>)}
+              {!help.moves.length && <p>Er kann nichts mit Gewinn schlagen und nicht sofort mattsetzen.</p>}
+            </Note>
+          )}
+          {help?.kind === 'tipp' && (
+            <Note tone="info" title={help.step === 1 ? 'Diese Figur kann etwas Gutes' : moveWords(help.move)}>
+              {help.step === 1 ? <p>Findest du den Zug selbst?</p> : explainGood(fen, help.pv).map((t) => <p key={t}>{t}</p>)}
+            </Note>
+          )}
           <div className="flex flex-wrap gap-2">
+            {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
+            {canUndo && <Button disabled={!myTurn || !!pending} onClick={() => setHelp({ kind: 'droht', moves: threatMoves(fen, myColor).map((w) => w.move) })}>Was droht?</Button>}
             {canUndo && <Button disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Zug zurück</Button>}
             {confirmResign ? (
               <>
@@ -225,7 +268,11 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
           </div>
         </>
       )}
-      {moves.length > 0 && <p className="text-sm leading-relaxed text-muted" aria-label="Zugliste">{formatLine(startFen, moves.map((m) => m.san))}</p>}
+      {moves.length > 0 && (
+        <p className="flex flex-wrap gap-x-2 text-sm leading-relaxed text-muted" aria-label="Zugliste">
+          {moves.map((m, i) => <span key={i} className="inline-flex items-center gap-1">{(m.color === 'w' || i === 0) && `${m.before.split(' ')[5]}. `}<MoveIcon m={m} /></span>)}
+        </p>
+      )}
     </BoardLayout>
   )
 }

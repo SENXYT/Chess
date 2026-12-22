@@ -1,6 +1,6 @@
 /** Prüft jede Variante: Regeln, Erklärungen, Einheitlichkeit und – mit Stockfish – jeden eigenen Zug und jede Endstellung. */
 import { OPENINGS } from '../src/data/openings'
-import { Chess, toGerman, turnOf } from '../src/lib/chess'
+import { Chess, turnOf } from '../src/lib/chess'
 import { buildSteps, openingLines, parseMoves } from '../src/lib/repertoire'
 import { cpOf, evalMany } from './eval-many'
 
@@ -49,7 +49,7 @@ for (const { o, lines } of all)
       const loss = view(s.fenBefore) - view(s.fenAfter)
       const best = new Chess(s.fenBefore)
       const b = ev.get(s.fenBefore)!.best!
-      const txt = `${l.id} (${l.name}): ${s.fenBefore.split(' ')[5]}. ${toGerman(s.san)} verliert ${(loss / 100).toFixed(2)} – besser ${toGerman(best.move({ from: b.slice(0, 2), to: b.slice(2, 4), promotion: b[4] }).san)}`
+      const txt = `${l.id} (${l.name}): ${s.fenBefore.split(' ')[5]}. ${s.san} verliert ${(loss / 100).toFixed(2)} – besser ${toGerman(best.move({ from: b.slice(0, 2), to: b.slice(2, 4), promotion: b[4] }).san)}`
       if (loss > limit) problems.push(txt)
       else if (loss > 50) notes.push(txt)
     }

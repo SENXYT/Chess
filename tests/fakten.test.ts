@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Chess, posKey, toGerman, tryMove, formatLine, START_FEN } from '../src/lib/chess'
+import { Chess, posKey, tryMove } from '../src/lib/chess'
 import { discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, undefended, winningCaptures } from '../src/lib/facts'
 
-describe('Notation', () => {
-  it('übersetzt ins Deutsche', () => {
-    expect(toGerman('Nf3')).toBe('Sf3')
-    expect(toGerman('Qxb7+')).toBe('Dxb7+')
-    expect(toGerman('bxa8=Q#')).toBe('bxa8=D#')
-    expect(toGerman('O-O')).toBe('O-O')
-    expect(formatLine(START_FEN, ['e2e4', 'e7e5', 'g1f3'])).toBe('1. e4 e5 2. Sf3')
-  })
+describe('Stellungen', () => {
   it('erkennt Zugumstellungen', () => {
     const a = new Chess(), b = new Chess()
     for (const m of ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6']) a.move(m)

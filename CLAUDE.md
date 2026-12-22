@@ -3,8 +3,9 @@
 Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 Elo). Kein Server, kein Login.
 
 ## Unverhandelbar
-- **Oberfläche komplett Deutsch**, einfache Sprache, keine unerklärten Fachbegriffe. Figuren in der Anzeige: K D T L S (`toGerman()` in `src/lib/chess.ts`). Intern und beim PGN-Export immer englische Notation.
+- **Oberfläche komplett Deutsch**, einfache Sprache, keine unerklärten Fachbegriffe. **Züge nie als Kurzschrift zeigen** (kein „Lxd6“), sondern als Pfeil auf dem Brett und in Worten: `moveWords()`/`plain()` in `src/lib/words.ts`, in Listen `MoveIcon`. Grüner Pfeil = ich oder besser, roter Pfeil = Gegner oder schlecht. Intern und beim PGN-Export immer englische Notation.
 - **Nichts erfinden:** Aufgaben, Partien und Statistiken kommen nur aus echten Quellen (Lichess-Datenbank, eigene Partien). Erklärungen in der Analyse nur aus prüfbaren Fakten (`src/lib/facts.ts`). Ohne klaren Grund: nur die beste Variante zeigen.
+- Zu jedem Fehler gehören zwei Antworten: warum der Zug schlecht war (`explainMistake`) und warum der bessere besser ist (`explainGood`), dazu die Folge zum Abspielen (`useLinePlayer`).
 - **Keine Platzhalter**, keine Knöpfe ohne Funktion, kein „kommt bald“.
 - **Offline zuerst:** Nach dem ersten Laden müssen Training und Computergegner im Flugmodus laufen.
 - Richtig/Falsch nie nur über Farbe zeigen (immer Symbol + Text).
@@ -17,6 +18,9 @@ Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 
 - Es gibt **eine** Engine-Instanz (`src/lib/engine.ts`) mit Warteschlange: Spiel/Training hat Vorrang vor der Hintergrundanalyse.
 - Datenbankschema (`src/lib/db.ts`): Änderungen nur mit neuer Dexie-Version; neue Tabellen landen automatisch im Backup.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.
+- Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
+- Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.
+- Genauigkeit: `accuracyOf` ist an echte Chess.com-Werte angepasst (`tests/chesscom-genauigkeit.json`), `lichessAccuracy` folgt der veröffentlichten Lichess-Formel.
 - Zeitlogik: `now` immer als Parameter hereinreichen, damit sie testbar bleibt. Ein Trainingstag beginnt um 4 Uhr Ortszeit.
 - Lichess-Aufgaben: FEN ist die Stellung VOR dem gegnerischen Zug; der erste Zug wird automatisch gespielt. Bei Matt in 1 zählt jedes Matt.
 

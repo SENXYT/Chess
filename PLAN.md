@@ -9,6 +9,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 5. ☑ **Einstufung, Schwächen, Tagesplan**
 6. ☑ **Computergegner und Endspiele**
 7. ☑ **Auffrischen, freischaltbare Eröffnungen, Fortschritt, Feinschliff**
+8. ☑ **Rückmeldungen nach dem ersten Einsatz** – Pfeile und Worte statt Kurzschrift, Folgen zum Abspielen, Begründungen für schlechte und bessere Züge, Zugarten mit Sprung zum Zug, Genauigkeit nah an Chess.com, Antwort des Gegners nach falschem Zug, Brett ohne Zurückspringen, Tipp und „Was droht?“ gegen den Computer, Felder finden
 
 ## Entscheidungen
 - `@lichess-org/chessground` statt `chessground`: gleiches Brett, aber die aktuell gepflegte Fassung.
@@ -18,3 +19,5 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Lichess und Chess.com können Abrufe ablehnen (Bot-Schutz). Die App nennt dann den Weg über die PGN-Datei.
 - Der Tagesplan steht nach dem Start für den Tag fest und wird in der Datenbank fortgesetzt; „Noch eine Runde“ erzeugt einen neuen Plan.
 - Stufen 300 bis 1100 des Computergegners sind ein eigenes Verfahren (`src/lib/bot.ts`), geprüft mit `npm run check:bot`. Die Elo-Zahlen sind Schätzwerte.
+- Genauigkeit: Chess.com veröffentlicht die Formel nicht. Unsere Kurve ist an 120 echte Werte aus 60 Partien (Wertung 300 bis 1200) angepasst und weicht bei ungesehenen Partien im Mittel 5,6 Punkte ab. Vorher lag der Wert im Schnitt 18 Punkte zu hoch.
+- „Brillant“ gibt es nur für ein echtes Figurenopfer, das der beste Zug ist und zu dem es keine fast gleich gute Alternative gibt. „Stark“ heißt: einziger guter Zug. Die Bedingungen stehen in `src/lib/special.ts`.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { toGerman } from '../lib/chess'
+import { tryMove } from '../lib/chess'
+import { moveWords } from '../lib/words'
 import { useSettings } from '../lib/settings'
 import { Panel } from './ui'
 
@@ -41,7 +42,7 @@ export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) =
           <tbody>
             {st.moves.map((m) => (
               <tr key={m.uci} className="border-t border-line">
-                <td><button className="min-h-11 font-bold text-accent underline" onClick={() => onPlay(m.san)}>{toGerman(m.san)}</button></td>
+                <td><button className="min-h-11 font-bold text-accent underline" onClick={() => onPlay(m.san)}>{moveWords(tryMove(fen, m.san)!)}</button></td>
                 <td className="text-right tabular-nums">{n(m).toLocaleString('de-DE')}</td>
                 <td className="text-right tabular-nums">{Math.round((m.white / n(m)) * 100)} %</td>
                 <td className="text-right tabular-nums">{Math.round((m.black / n(m)) * 100)} %</td>

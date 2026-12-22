@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Board } from '../components/Board'
+import { MoveIcon } from '../components/Moves'
 import { LineViewer } from '../components/LineViewer'
 import { Button, LinkButton, Loading, Note, Page, Panel, type Tone } from '../components/ui'
-import { formatLine, START_FEN } from '../lib/chess'
+import { playMoves, START_FEN } from '../lib/chess'
 import { download } from '../lib/backup'
 import { db } from '../lib/db'
 import { useRepertoire } from '../lib/openings-store'
@@ -82,7 +83,7 @@ export default function OpeningDetail() {
                           </summary>
                           <div className="space-y-2 pb-2 pl-8">
                             <p>{x.line.when}</p>
-                            <p className="text-sm text-muted">{formatLine(START_FEN, x.line.steps.map((s) => s.san))}</p>
+                            <p className="flex flex-wrap gap-x-2 text-sm text-muted">{playMoves(START_FEN, x.line.steps.map((s) => s.san)).map((m, i) => <span key={i} className="inline-flex items-center gap-1">{i % 2 === 0 && `${i / 2 + 1}. `}<MoveIcon m={m} /></span>)}</p>
                             <div className="flex flex-wrap gap-2">
                               {x.state === 'gesperrt' ? (
                                 <Button onClick={() => void db.lineStates.put({ id: x.line.id, unlocked: true })}>Jetzt schon freischalten</Button>

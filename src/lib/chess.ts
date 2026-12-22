@@ -10,13 +10,6 @@ export function posKey(fen: string): string {
   return fen.split(' ').slice(0, 4).join(' ')
 }
 
-const GERMAN: Record<string, string> = { K: 'K', Q: 'D', R: 'T', B: 'L', N: 'S' }
-
-/** Nf3 → Sf3, e8=Q → e8=D. Nur für die Anzeige. */
-export function toGerman(san: string): string {
-  return san.replace(/[KQRBN]/g, (c) => GERMAN[c] ?? c)
-}
-
 /** Artikel + Name für Sätze: akk = „den Turm“, nom = „der Turm“ */
 export const PIECE: Record<PieceSymbol, { name: string; nom: string; akk: string; dein: string; deinen: string; value: number }> = {
   p: { name: 'Bauer', nom: 'der Bauer', akk: 'den Bauern', dein: 'dein Bauer', deinen: 'deinen Bauern', value: 1 },
@@ -68,20 +61,6 @@ export function playMoves(fen: string, moves: string[]): Move[] {
     f = m.after
   }
   return out
-}
-
-/** Zugfolge mit Nummern in deutscher Notation, z. B. „12. Sf3 d5 13. e5“. */
-export function formatLine(fen: string, moves: string[], max = 99): string {
-  let no = Number(fen.split(' ')[5] ?? '1')
-  let white = turnOf(fen) === 'w'
-  const parts: string[] = []
-  playMoves(fen, moves.slice(0, max)).forEach((m, i) => {
-    if (white) parts.push(`${no}. ${toGerman(m.san)}`)
-    else parts.push(i === 0 ? `${no}… ${toGerman(m.san)}` : toGerman(m.san))
-    if (!white) no++
-    white = !white
-  })
-  return parts.join(' ')
 }
 
 /** Materialsumme aus Sicht von `color` in Bauerneinheiten. */

@@ -10,7 +10,7 @@ export const sizilianisch: OpeningDef = {
   myPlans: ['Läufer nach g7 und kurz rochieren.', 'Den Turm auf die c-Linie stellen.', 'Im richtigen Moment d6-d5 spielen.'],
   theirPlans: ['Weiß rochiert lang und stürmt mit g4 und h4.', 'Weiß tauscht mit Lh6 deinen Läufer.', 'Weiß nutzt das Feld d5 für einen Springer.'],
   structure: { fen: 'rnbq1rk1/pp2ppbp/3p1np1/8/3NP3/2N1BP2/PPP3PP/R2QKB1R w KQ - 1 8', text: 'Deine Bauern auf d6, e7, f7 und g6 schützen den Läufer g7. Die c-Linie ist für deine Türme halb offen.' },
-  traps: [{ title: 'Springer d4 hängt an einem Faden', text: 'Zieht Weiß unachtsam den Läufer von e3 weg oder rochiert zu früh, schlägst du mit Sxe4: Dein Läufer g7 greift dann den Springer d4 an.', moves: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be2 Bg7 O-O O-O Be3 Nc6 f4 Qb6' }],
+  traps: [{ title: 'Springer d4 hängt an einem Faden', text: 'Zieht Weiß unachtsam den Läufer von e3 weg oder rochiert zu früh, schlägst du mit dem Springer auf e4: Dein Läufer g7 greift dann den Springer d4 an.', moves: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be2 Bg7 O-O O-O Be3 Nc6 f4 Qb6' }],
   lines: [
     {
       id: 'siz-1', name: 'Offene Hauptvariante', section: 'haupt', when: 'Weiß spielt Sf3 und d4.',

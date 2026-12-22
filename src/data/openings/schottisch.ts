@@ -92,7 +92,7 @@ export const schottisch: OpeningDef = {
         O-O {König sicher, der Turm schaut bald auf die e-Linie.}`,
     },
     {
-      id: 'sco-8', name: 'Fehler bestrafen: 3…Sxe4?', section: 'strafe', when: 'Nach 2…Sf6 3. Sxe5 schlägt Schwarz sofort auf e4 zurück. Das ist ein Fehler.',
+      id: 'sco-8', name: 'Fehler bestrafen: 3…Sxe4?', section: 'strafe', when: 'Nach 2…Sf6 nimmst du auf e5, und dann schlägt Schwarz sofort auf e4 zurück. Das ist ein Fehler.',
       moves: `e4 e5 Nf3 Nf6 Nxe5 Nxe4
         Qe2 {Greift den Springer an. Zieht er weg, gewinnt der Springer e5 mit einem Abzugsschach die Dame.} Nf6
         Nc6+ {Abzug: Deine Dame gibt Schach, und der Springer greift gleichzeitig die Dame an.} Be7

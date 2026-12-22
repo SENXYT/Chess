@@ -12,6 +12,7 @@ const AnalysisBoard = lazy(() => import('./pages/AnalysisBoard'))
 const Tactics = lazy(() => import('./pages/Tactics'))
 const TacticsTrain = lazy(() => import('./pages/TacticsTrain'))
 const TimedTactics = lazy(() => import('./pages/TimedTactics'))
+const Squares = lazy(() => import('./pages/Squares'))
 const CheckTraining = lazy(() => import('./pages/CheckTraining'))
 const Openings = lazy(() => import('./pages/Openings'))
 const OpeningDetail = lazy(() => import('./pages/OpeningDetail'))
@@ -133,6 +134,7 @@ export default function App() {
               <Route path="/taktik" element={<Tactics />} />
               <Route path="/taktik/ueben" element={<TacticsTrain />} />
               <Route path="/taktik/zeit" element={<TimedTactics />} />
+              <Route path="/taktik/felder" element={<Squares />} />
               <Route path="/taktik/patzer" element={<CheckTraining key="c" kind="check" />} />
               <Route path="/taktik/haengend" element={<CheckTraining key="h" kind="hanging" />} />
               <Route path="/eroeffnungen" element={<Openings />} />
