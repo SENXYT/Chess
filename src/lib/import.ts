@@ -2,6 +2,7 @@ import { Chess, START_FEN, type Color } from './chess'
 import { db, type GameRow } from './db'
 import { nameOpening } from './opening-names'
 import { splitPgn } from './repertoire'
+import { getSettings } from './settings'
 
 export interface ImportResult { added: number; known: number; skipped: number }
 
@@ -62,23 +63,37 @@ export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Pro
   return res
 }
 
-/** Reißt die Verbindung ab oder ist man offline, kommt eine verständliche Meldung. */
-async function get(url: string, accept: string, who: string): Promise<Response> {
+const VIA_PGN = 'Du kannst die Partien dort auch als PGN-Datei herunterladen und hier unter „PGN“ laden.'
+
+/** Netzfehler werden in verständliche Meldungen übersetzt. */
+async function get(url: string, accept: string, who: string, headers: Record<string, string> = {}): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(url, { headers: { Accept: accept } })
+    res = await fetch(url, { headers: { Accept: accept, ...headers } })
   } catch {
-    throw new Error(`${who} ist nicht erreichbar. Bist du online?`)
+    // Browser melden „offline“ und „Seite verweigert den Abruf“ gleich
+    throw new Error(navigator.onLine === false ? 'Du bist gerade offline.' : `${who} lässt den Abruf gerade nicht zu. Versuche es später noch einmal. ${VIA_PGN}`)
   }
-  if (res.status === 404) throw new Error(`Diesen Benutzernamen gibt es bei ${who} nicht.`)
   if (res.status === 429) throw new Error(`${who} bremst gerade. Warte eine Minute und versuche es noch einmal.`)
-  if (!res.ok) throw new Error(`${who} meldet einen Fehler (${res.status}).`)
+  if (res.status === 404) throw new NotFound(`Diesen Benutzernamen gibt es bei ${who} nicht.`)
+  if (!res.ok) throw new Error(`${who} meldet einen Fehler (${res.status}). ${VIA_PGN}`)
   return res
 }
+class NotFound extends Error {}
 
 export async function importLichess(user: string, max: number, analyse: boolean): Promise<ImportResult> {
   const q = new URLSearchParams({ max: String(max), clocks: 'false', evals: 'false', opening: 'false', perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' })
-  const res = await get(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, 'application/x-chess-pgn', 'Lichess')
+  const name = encodeURIComponent(user)
+  const key = (await getSettings()).explorerToken
+  let res: Response
+  try {
+    res = await get(`https://lichess.org/api/games/user/${name}?${q}`, 'application/x-chess-pgn', 'Lichess', key ? { Authorization: `Bearer ${key}` } : {})
+  } catch (e) {
+    if (!(e instanceof NotFound)) throw e
+    // Lichess antwortet auch dann mit 404, wenn es den Abruf ablehnt – also nachsehen, ob es den Namen gibt.
+    await get(`https://lichess.org/api/user/${name}`, 'application/json', 'Lichess')
+    throw new Error(`Den Namen gibt es, aber Lichess gibt die Partien gerade nicht heraus. ${VIA_PGN}`)
+  }
   const now = Date.now()
   return saveGames(splitPgn(await res.text()).map((p) => parseGame(p, user, 'lichess', now)), analyse)
 }

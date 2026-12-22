@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Board } from '../components/Board'
 import { OfflinePuzzles } from '../components/OfflinePuzzles'
-import { Button, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
+import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { importAll, saveBackupFile } from '../lib/backup'
 import { saveSettings, useSettings } from '../lib/settings'
 import { formatDate } from '../lib/time'
@@ -81,6 +81,17 @@ export default function SettingsPage() {
             </div>
           )}
           {msg && <div className="mt-3"><Note tone={msg.tone} title={msg.title}>{msg.text}</Note></div>}
+        </Panel>
+
+        <Panel title="Eröffnungsstatistik von Lichess">
+          <p className="mb-3 text-muted">Freiwillig: Zeigt auf dem Analysebrett, wie oft andere Spieler welchen Zug spielen. Lichess verlangt dafür einen persönlichen Schlüssel. Alles andere in der App geht auch ohne.</p>
+          <label className="block">
+            <span className="font-semibold">Lichess-Schlüssel</span>
+            <input type="password" autoComplete="off" className={inputCls} defaultValue={s.explorerToken} onChange={(e) => void saveSettings({ explorerToken: e.target.value.trim() })} placeholder="lip_…" />
+          </label>
+          <p className="mt-2 text-sm text-muted">
+            <a className="font-semibold text-accent underline" href="https://lichess.org/account/oauth/token/create" target="_blank" rel="noreferrer">Schlüssel bei Lichess erstellen</a>. Du brauchst dort nichts anzukreuzen. Er bleibt auf diesem Gerät, steckt aber auch in deiner Sicherungsdatei.
+          </p>
         </Panel>
 
         <Panel title="Ohne Internet">

@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { EvalBar } from '../components/EvalBar'
+import { Explorer } from '../components/Explorer'
 import { useEngineLines } from '../components/useEngineLines'
 import { useKeys } from '../components/useKeys'
 import { BackLink, BoardLayout, Button, inputCls, LinkButton, Note, Panel } from '../components/ui'
-import { Chess, endState, formatLine, legalPosition, START_FEN, toGerman, turnOf, type Color, type Move } from '../lib/chess'
+import { Chess, endState, formatLine, legalPosition, START_FEN, toGerman, tryMove, turnOf, type Color, type Move } from '../lib/chess'
 import { describeScore, forColor, formatScore } from '../lib/eval'
 
 export default function AnalysisBoard() {
@@ -28,6 +29,10 @@ export default function AnalysisBoard() {
   const go = (n: number) => setPly(Math.max(0, Math.min(moves.length, n)))
   useKeys({ ArrowLeft: () => go(ply - 1), ArrowRight: () => go(ply + 1), Home: () => go(0), End: () => go(moves.length), f: () => setOrientation((o) => (o === 'w' ? 'b' : 'w')) })
 
+  const push = (m: Move) => {
+    setMoves([...moves.slice(0, ply), m])
+    setPly(ply + 1)
+  }
   const load = () => {
     const text = input.trim()
     try {
@@ -68,10 +73,7 @@ export default function AnalysisBoard() {
           orientation={orientation}
           movable={end.over ? null : turnOf(fen)}
           lastMove={last ? [last.from, last.to] : null}
-          onMove={(m) => {
-            setMoves([...moves.slice(0, ply), m])
-            setPly(ply + 1)
-          }}
+          onMove={push}
           arrows={showEngine && result?.best ? [{ from: result.best.slice(0, 2), to: result.best.slice(2, 4), color: 'blue' }] : []}
         />
       }
@@ -97,6 +99,7 @@ export default function AnalysisBoard() {
           </ol>
         </Panel>
       )}
+      <Explorer fen={fen} onPlay={(san) => { const m = tryMove(fen, san); if (m) push(m) }} />
       {moves.length > 0 && (
         <div className="flex flex-wrap gap-1" aria-label="Zugliste">
           {moves.map((m, i) => (

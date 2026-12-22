@@ -24,6 +24,7 @@ Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run typecheck`, `npm test`, `npm run e2e`
 - `npm run check:content` – prüft alle Eröffnungsvarianten und Endspiele mit Stockfish. Nach jeder Änderung in `src/data` ausführen.
+- `npm run check:bot` – prüft, ob die Stufen des Computergegners der Reihe nach stärker werden.
 - `npm run data:puzzles` – baut `public/puzzles` aus der Lichess-Datenbank; `npm run data:openings` – Eröffnungsnamen.
 
 ## Vor jedem Commit
