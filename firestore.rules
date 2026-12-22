@@ -1,0 +1,20 @@
+rules_version = '2';
+// Jedes Konto sieht und ändert nur seine eigenen Daten.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /konten/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['rev'])
+        && request.resource.data.rev is int;
+
+      match /daten/{id} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['rev', 'd'])
+          && request.resource.data.rev is int
+          && (request.resource.data.d == null || request.resource.data.d is string);
+      }
+    }
+  }
+}

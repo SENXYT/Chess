@@ -10,6 +10,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 6. ☑ **Computergegner und Endspiele**
 7. ☑ **Auffrischen, freischaltbare Eröffnungen, Fortschritt, Feinschliff**
 8. ☑ **Rückmeldungen nach dem ersten Einsatz** – Pfeile und Worte statt Kurzschrift, Folgen zum Abspielen, Begründungen für schlechte und bessere Züge, Zugarten mit Sprung zum Zug, Genauigkeit nah an Chess.com, Antwort des Gegners nach falschem Zug, Brett ohne Zurückspringen, Tipp und „Was droht?“ gegen den Computer, Felder finden
+9. ◐ **Konten** – Anmelden, Abgleich zwischen Geräten, Konto löschen sind fertig und getestet. Es fehlt das Firebase-Projekt (README, Abschnitt „Konten“).
 
 ## Entscheidungen
 - `@lichess-org/chessground` statt `chessground`: gleiches Brett, aber die aktuell gepflegte Fassung.
@@ -21,3 +22,4 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Stufen 300 bis 1100 des Computergegners sind ein eigenes Verfahren (`src/lib/bot.ts`), geprüft mit `npm run check:bot`. Die Elo-Zahlen sind Schätzwerte.
 - Genauigkeit: Chess.com veröffentlicht die Formel nicht. Unsere Kurve ist an 120 echte Werte aus 60 Partien (Wertung 300 bis 1200) angepasst und weicht bei ungesehenen Partien im Mittel 5,6 Punkte ab. Vorher lag der Wert im Schnitt 18 Punkte zu hoch.
 - „Brillant“ gibt es nur für ein echtes Figurenopfer, das der beste Zug ist und zu dem es keine fast gleich gute Alternative gibt. „Stark“ heißt: einziger guter Zug. Die Bedingungen stehen in `src/lib/special.ts`.
+- Konten laufen über Firebase: funktioniert mit jedem statischen Host, verschickt E-Mails für vergessene Passwörter selbst und lässt sich vollständig mit einem Emulator testen. Abmelden leert das Gerät, damit sich Daten verschiedener Personen nicht mischen.

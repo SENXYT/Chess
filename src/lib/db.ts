@@ -149,6 +149,9 @@ export interface EndgameResult { id?: number; at: number; endgameId: string; suc
 
 export interface Kv { key: string; value: unknown }
 
+/** Merkzettel für den Abgleich mit dem Konto: Fingerabdruck jedes Datensatzes beim letzten Abgleich. Nur für dieses Gerät. */
+export interface SyncRow { id: string; h?: string; uid?: string; rev?: number }
+
 export class TrainerDb extends Dexie {
   kv!: Table<Kv, string>
   cards!: Table<SrsCard, string>
@@ -162,6 +165,7 @@ export class TrainerDb extends Dexie {
   days!: Table<DayRow, string>
   sessions!: Table<SessionRow, string>
   endgameResults!: Table<EndgameResult, number>
+  sync!: Table<SyncRow, string>
 
   constructor(name = 'schach-trainer') {
     super(name)
@@ -179,7 +183,11 @@ export class TrainerDb extends Dexie {
       sessions: 'day',
       endgameResults: '++id, at, endgameId',
     })
+    this.version(2).stores({ sync: 'id' })
   }
 }
+
+/** Alles außer dem Merkzettel für den Abgleich */
+export const dataTables = (d: TrainerDb) => d.tables.filter((t) => t.name !== 'sync')
 
 export const db = new TrainerDb()

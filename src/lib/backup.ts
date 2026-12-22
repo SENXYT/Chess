@@ -1,4 +1,4 @@
-import { db, type TrainerDb } from './db'
+import { dataTables, db, type TrainerDb } from './db'
 import { saveSettings, type Settings } from './settings'
 
 const FORMAT = 'schach-trainer-backup'
@@ -6,14 +6,14 @@ export interface BackupFile { format: string; version: number; exportedAt: strin
 
 export async function exportAll(d: TrainerDb = db, now = Date.now()): Promise<BackupFile> {
   const tables: Record<string, unknown[]> = {}
-  await d.transaction('r', d.tables, async () => {
-    for (const t of d.tables) tables[t.name] = await t.toArray()
+  await d.transaction('r', dataTables(d), async () => {
+    for (const t of dataTables(d)) tables[t.name] = await t.toArray()
   })
   return { format: FORMAT, version: d.verno, exportedAt: new Date(now).toISOString(), tables }
 }
 
 /** JSON kennt keine Datumsobjekte; FSRS-Karten enthalten aber welche. */
-function reviveDates(rows: unknown[]): unknown[] {
+export function reviveDates(rows: unknown[]): unknown[] {
   return rows.map((r) => {
     const row = r as { fsrs?: { due?: unknown; last_review?: unknown } }
     if (!row.fsrs) return r
@@ -39,8 +39,8 @@ export async function importAll(text: string, d: TrainerDb = db): Promise<void> 
   }
   if (file?.format !== FORMAT || typeof file.tables !== 'object' || file.tables === null) throw new Error('Das ist keine Sicherung aus dieser App.')
   if (file.version > d.verno) throw new Error('Die Sicherung stammt aus einer neueren App-Version. Lade die App neu und versuche es noch einmal.')
-  await d.transaction('rw', d.tables, async () => {
-    for (const t of d.tables) {
+  await d.transaction('rw', dataTables(d), async () => {
+    for (const t of dataTables(d)) {
       await t.clear()
       const rows = file.tables[t.name]
       if (Array.isArray(rows)) await t.bulkPut(reviveDates(rows) as never[])

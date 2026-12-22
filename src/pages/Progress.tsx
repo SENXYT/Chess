@@ -20,7 +20,7 @@ const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de
 
 export default function Progress() {
   const d = useLiveQuery(async () => {
-    const [attempts, games, ratings, days, rep, s] = await Promise.all([db.attempts.toArray(), db.games.toArray(), db.ratings.orderBy('id').toArray(), db.days.toArray(), loadRepertoire(), getSettings()])
+    const [attempts, games, ratings, days, rep, s] = await Promise.all([db.attempts.toArray(), db.games.toArray(), db.ratings.orderBy('at').toArray(), db.days.toArray(), loadRepertoire(), getSettings()])
     return { attempts, games, ratings, days, rep, rating: (await currentRating(s.startRating)).rating }
   }, [])
   if (!d) return <Loading />

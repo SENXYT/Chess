@@ -1,0 +1,13 @@
+import { defineConfig } from '@playwright/test'
+import base from './playwright.config'
+
+/** Konten gegen den Firebase-Emulator (braucht Java 21, kein echtes Firebase-Projekt). Start: npm run e2e:konto */
+export default defineConfig({
+  ...base,
+  testDir: 'e2e-konto',
+  use: { ...base.use, baseURL: 'http://localhost:4174/' },
+  webServer: [
+    { command: 'npx -y firebase-tools@14 emulators:start --project demo-schach', url: 'http://127.0.0.1:8085/', reuseExistingServer: true, timeout: 120_000 },
+    { command: 'npx vite preview --outDir dist-konto --port 4174 --strictPort --bypass-lock', url: 'http://localhost:4174/', reuseExistingServer: true },
+  ],
+})

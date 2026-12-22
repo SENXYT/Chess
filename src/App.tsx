@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
 import { autoResume } from './lib/analysis'
+import { startKonto } from './lib/konto'
 import { prefetchPuzzles } from './lib/puzzles'
 import { currentRating } from './lib/rating'
 import { getSettings, saveSettings, useSettings } from './lib/settings'
@@ -30,6 +31,7 @@ const Computer = lazy(() => import('./pages/Computer'))
 const Endgames = lazy(() => import('./pages/Endgames'))
 const EndgamePage = lazy(() => import('./pages/Endgames').then((m) => ({ default: m.EndgamePage })))
 const Progress = lazy(() => import('./pages/Progress'))
+const Account = lazy(() => import('./pages/Account'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
 /** Auf Übungsseiten stört das Hauptmenü nur. */
@@ -84,6 +86,7 @@ function useApplySettings() {
     void navigator.storage?.persist?.()
     void autoResume()
   }, [])
+  useEffect(startKonto, [])
   // Aufgaben passend zur Stärke für den Flugmodus vorhalten, sobald die App in Ruhe läuft
   useEffect(() => {
     if (!s?.onboarded) return
@@ -144,6 +147,7 @@ export default function App() {
               <Route path="/eroeffnungen/:id/ernstfall" element={<RealPage />} />
               <Route path="/eroeffnungen/:id/bearbeiten/:line" element={<LineEditor />} />
               <Route path="/analyse" element={<AnalysisBoard />} />
+              <Route path="/konto" element={<Account />} />
               <Route path="/einstellungen" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

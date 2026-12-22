@@ -22,6 +22,6 @@ export function updateRating(me: Rating, puzzle: number, score: number, puzzleRd
 export const scoreFor = (correct: boolean, hints: number) => (!correct ? 0 : hints === 0 ? 1 : hints === 1 ? 0.5 : 0)
 
 export async function currentRating(fallback = 500, d: TrainerDb = db): Promise<Rating> {
-  const last: RatingPoint | undefined = await d.ratings.orderBy('id').last()
+  const last: RatingPoint | undefined = await d.ratings.orderBy('at').last()
   return last ? { rating: last.rating, rd: last.rd } : { rating: fallback, rd: 200 }
 }

@@ -89,7 +89,7 @@ export async function findPuzzles(q: Query): Promise<Puzzle[]> {
 
 /** Kürzlich gesehene Aufgaben nicht sofort wieder zeigen. */
 export async function recentIds(d: TrainerDb = db, n = 1500): Promise<Set<string>> {
-  const rows = await d.attempts.orderBy('id').reverse().limit(n).toArray()
+  const rows = await d.attempts.orderBy('at').reverse().limit(n).toArray()
   return new Set(rows.map((r) => r.puzzleId))
 }
 

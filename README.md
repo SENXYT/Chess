@@ -1,6 +1,6 @@
 # Schach-Trainer
 
-Persönliche Trainings-App (PWA): findet Schwächen, übt genau diese und wiederholt rechtzeitig. Alles läuft im Browser, alle Daten bleiben auf dem Gerät.
+Persönliche Trainings-App (PWA): findet Schwächen, übt genau diese und wiederholt rechtzeitig. Alles läuft im Browser. Daten liegen auf dem Gerät und auf Wunsch zusätzlich in einem Konto.
 
 ```bash
 npm install
@@ -27,12 +27,30 @@ npm run preview    # fertige Seite ansehen (http://localhost:4173)
 - Die Seite muss über **HTTPS** laufen, sonst lässt sie sich nicht installieren und geht nicht offline. Ein Unterordner (`example.org/schach/`) ist in Ordnung.
 - `.wasm`-Dateien müssen als `application/wasm` ausgeliefert werden. Das ist bei fast allen Hosts Standard.
 
-**Umzug auf eine neue Adresse:** Der Lernstand liegt im Browser und gehört zur Adresse. Vorher auf der alten Seite *Einstellungen → Sicherung speichern*, danach auf der neuen Seite *Sicherung laden*.
+**Umzug auf eine neue Adresse:** Der Lernstand liegt im Browser und gehört zur Adresse. Mit Konto: auf der neuen Seite einfach anmelden. Ohne Konto: vorher auf der alten Seite *Einstellungen → Sicherung speichern*, danach auf der neuen Seite *Sicherung laden*.
 
 **In ein anderes Repository umziehen:** *Settings → General → Transfer ownership* nimmt Verlauf und Einstellungen mit. Danach unter *Settings → Collaborators* die Mitarbeitenden einladen und den Link „Quelltext“ in `src/pages/Settings.tsx` anpassen.
 
+## Konten
+
+Mit einem Konto (E-Mail und Passwort) liegen Fortschritt, Partien, eigene Varianten und Einstellungen im Internet und gleichen sich zwischen Geräten ab. Die App bleibt offline benutzbar. Als Speicher dient [Firebase](https://firebase.google.com). Solange in `src/konto-config.ts` der Wert `null` steht, zeigt die App nichts von Konten.
+
+**Einmalig einrichten** (Tarif „Spark“, kostenlos, ohne Zahlungsdaten; Bezeichnungen in der Konsole können leicht abweichen):
+
+1. Auf <https://console.firebase.google.com> ein Projekt anlegen. Google Analytics wird nicht gebraucht.
+2. *Authentication → Sign-in method*: **E-Mail/Passwort** aktivieren.
+3. *Firestore Database → Datenbank erstellen*: Standort `europe-west3` (Frankfurt), **Produktionsmodus**. Der Standort lässt sich später nicht ändern.
+4. Dort unter *Regeln* den Inhalt von `firestore.rules` einfügen und veröffentlichen. Ohne diese Regeln lehnt der Speicher alles ab.
+5. *Projekteinstellungen → Meine Apps → Web-App (`</>`)* registrieren, ohne Hosting. Die Werte `apiKey`, `authDomain`, `projectId` und `appId` in `src/konto-config.ts` eintragen. Sie sind nicht geheim.
+
+Kostenlos sind derzeit 50.000 Lese- und 20.000 Schreibvorgänge am Tag und 1 GB Speicher ([Grenzen](https://firebase.google.com/docs/firestore/quotas)). Ein Trainingstag braucht einige Hundert Schreibvorgänge. Ist die Grenze erreicht, bleibt alles auf dem Gerät und wird später gesendet.
+
+Wer die Seite für andere öffnet, speichert deren E-Mail-Adressen und braucht dafür in der EU eine Datenschutzerklärung.
+
+**Testen ohne echtes Projekt:** `npm run e2e:konto` startet den Firebase-Emulator (braucht Java 21) und prüft Anmelden, Abgleich, Löschen und die Zugriffsregeln.
+
 ## Zu zweit arbeiten
 
-Jede Person arbeitet auf einem eigenen Branch und führt ihn über einen Pull Request nach `main` zusammen. Alle, die die Seite öffnen, haben ihren eigenen Lernstand auf ihrem Gerät. Regeln für den Code stehen in `CLAUDE.md`.
+Jede Person arbeitet auf einem eigenen Branch und führt ihn über einen Pull Request nach `main` zusammen. Alle, die die Seite öffnen, haben ihren eigenen Lernstand auf ihrem Gerät und in ihrem eigenen Konto. Regeln für den Code stehen in `CLAUDE.md`.
 
 Lizenz: GPL-3.0-or-later. Hinweise zu allen Bestandteilen: `public/LICENSES.txt`.

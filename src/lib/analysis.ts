@@ -197,8 +197,13 @@ export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine 
     const over = new Chess(fen).moves().length === 0
     const r: EngineResult = over ? { best: null, lines: [] } : await e.analyse({ fen, nodes: NODES, multipv: 3, background: true, signal })
     evals.push(toPlyEval(fen, r))
-    const n = await db.games.update(id, { evals: [...evals] })
-    if (!n && !(await db.games.get(id))) return // inzwischen gelöscht
+    let go = false
+    await db.games.where('id').equals(id).modify((x) => {
+      if (x.state === 'done') return
+      go = true
+      x.evals = [...evals]
+    })
+    if (!go) return // inzwischen gelöscht oder fertig vom anderen Gerät gekommen
   }
   g = (await db.games.get(id))!
   const report = buildReport(g, moves, evals, await repertoireLines(), await knownTheory())
@@ -249,6 +254,12 @@ export async function queueGames(ids: string[]): Promise<void> {
 }
 export async function pauseAnalysis(): Promise<void> {
   await db.kv.put({ key: 'analysis:paused', value: true })
+  running?.abort()
+  running = null
+  notify()
+}
+/** Hält den Lauf an, ohne sich eine Pause zu merken (beim Abmelden). */
+export function stopAnalysis(): void {
   running?.abort()
   running = null
   notify()

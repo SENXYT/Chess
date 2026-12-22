@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { Board } from '../components/Board'
+import { syncText } from '../components/KontoStatus'
 import { OfflinePuzzles } from '../components/OfflinePuzzles'
-import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
+import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { importAll, saveBackupFile } from '../lib/backup'
+import { kontoEnabled, useKonto } from '../lib/konto'
 import { saveSettings, useSettings } from '../lib/settings'
 import { formatDate } from '../lib/time'
 
@@ -10,6 +12,8 @@ const DEMO = 'r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4'
 
 export default function SettingsPage() {
   const s = useSettings()
+  const k = useKonto()
+  const signedIn = k.status === 'angemeldet'
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ tone: Tone; title: string; text?: string } | null>(null)
   const [pendingImport, setPendingImport] = useState<string | null>(null)
@@ -18,6 +22,12 @@ export default function SettingsPage() {
   return (
     <Page title="Einstellungen" back="/">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {kontoEnabled && (
+          <Panel title="Konto" className="lg:col-span-2">
+            <p className="mb-3 text-muted">{signedIn ? <><b className="break-words text-ink">{k.email}</b><br />{syncText(k)}</> : 'Speichere Fortschritt und Partien im Internet und übe auf mehreren Geräten mit demselben Stand.'}</p>
+            <LinkButton to="/konto" variant={signedIn ? 'secondary' : 'primary'}>{signedIn ? 'Konto verwalten' : 'Konto anlegen oder anmelden'}</LinkButton>
+          </Panel>
+        )}
         <Panel title="Training">
           <p className="mb-2 font-semibold">Zeit pro Tag</p>
           <Segmented label="Zeit pro Tag" value={s.minutes} onChange={(minutes) => void saveSettings({ minutes })} options={([10, 20, 40, 60] as const).map((v) => ({ value: v, label: `${v} Min.` }))} />
@@ -42,7 +52,7 @@ export default function SettingsPage() {
         </Panel>
 
         <Panel title="Sicherung">
-          <p className="mb-3 text-muted">Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel in deiner Cloud.</p>
+          <p className="mb-3 text-muted">{signedIn ? 'Dein Stand liegt auch im Konto. Eine Datei ist eine zusätzliche Kopie.' : 'Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel in deiner Cloud.'}</p>
           <p className="mb-3">{s.lastBackup ? `Letzte Sicherung: ${formatDate(s.lastBackup)}` : 'Noch keine Sicherung gespeichert.'}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => void saveBackupFile().then(() => setMsg({ tone: 'good', title: 'Sicherung gespeichert' }))}>Sicherung speichern</Button>
@@ -62,7 +72,7 @@ export default function SettingsPage() {
           />
           {pendingImport && (
             <div className="mt-3 space-y-2">
-              <Note tone="warn" title="Alle Daten auf diesem Gerät werden ersetzt">Der jetzige Stand geht dabei verloren.</Note>
+              <Note tone="warn" title={signedIn ? 'Alle Daten hier und im Konto werden ersetzt' : 'Alle Daten auf diesem Gerät werden ersetzt'}>Der jetzige Stand geht dabei verloren.</Note>
               <div className="flex gap-2">
                 <Button
                   variant="danger"

@@ -1,0 +1,73 @@
+import { initializeApp } from 'firebase/app'
+import {
+  browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence,
+  initializeAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User,
+} from 'firebase/auth'
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, startAfter, where, writeBatch, type QueryDocumentSnapshot } from 'firebase/firestore/lite'
+import type { KontoConfig } from '../konto-config'
+import type { Remote, RemoteDoc } from './sync'
+
+/** Einzige Stelle, die Firebase kennt. Wird erst geladen, wenn Konten gebraucht werden. */
+export function connect(config: KontoConfig, emulator: boolean) {
+  const app = initializeApp(config)
+  const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
+  auth.languageCode = 'de'
+  const store = getFirestore(app)
+  if (emulator) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    connectFirestoreEmulator(store, '127.0.0.1', 8085)
+  }
+  const head = (uid: string) => doc(store, 'konten', uid)
+  const data = (uid: string) => collection(store, 'konten', uid, 'daten')
+  const PAGE = 150
+
+  const remote = (uid: string): Remote => ({
+    head: async () => ((await getDoc(head(uid))).data()?.rev as number | undefined) ?? 0,
+    changes: async (since, onPage) => {
+      let last: QueryDocumentSnapshot | undefined
+      for (;;) {
+        const s = await getDocs(query(data(uid), where('rev', '>', since), orderBy('rev'), ...(last ? [startAfter(last)] : []), limit(PAGE)))
+        if (s.empty) return
+        await onPage(s.docs.map((x) => ({ id: decodeURIComponent(x.id), d: x.data().d as string | null })))
+        if (s.size < PAGE) return
+        last = s.docs.at(-1)
+      }
+    },
+    push: (base, docs: RemoteDoc[]) =>
+      runTransaction(store, async (tx) => {
+        const now = ((await tx.get(head(uid))).data()?.rev as number | undefined) ?? 0
+        if (now !== base) return null
+        const rev = base + 1
+        tx.set(head(uid), { rev })
+        for (const x of docs) tx.set(doc(data(uid), encodeURIComponent(x.id)), { rev, d: x.d })
+        return rev
+      }),
+  })
+
+  return {
+    remote,
+    watch: (cb: (u: { uid: string; email: string } | null) => void) => onAuthStateChanged(auth, (u: User | null) => cb(u && { uid: u.uid, email: u.email ?? '' })),
+    register: async (email: string, password: string) => { await createUserWithEmailAndPassword(auth, email, password) },
+    login: async (email: string, password: string) => { await signInWithEmailAndPassword(auth, email, password) },
+    logout: () => signOut(auth),
+    resetPassword: (email: string) => sendPasswordResetEmail(auth, email),
+    confirmPassword: async (password: string) => {
+      const u = auth.currentUser!
+      await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email!, password))
+    },
+    /** Löscht erst alle Daten, dann das Konto selbst. */
+    remove: async () => {
+      const u = auth.currentUser!
+      for (;;) {
+        const s = await getDocs(query(data(u.uid), limit(400)))
+        if (s.empty) break
+        const b = writeBatch(store)
+        s.docs.forEach((x) => b.delete(x.ref))
+        await b.commit()
+      }
+      await deleteDoc(head(u.uid))
+      await deleteUser(u)
+    },
+  }
+}
+export type Cloud = ReturnType<typeof connect>

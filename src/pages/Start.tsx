@@ -2,14 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { PuzzleSolve } from '../components/PuzzleSolve'
-import { Bar, Button, inputCls, Loading, Note, Segmented } from '../components/ui'
+import { Bar, Button, inputCls, LinkButton, Loading, Note, Segmented } from '../components/ui'
 import { LEVELS } from '../lib/bot'
 import { db, type Puzzle } from '../lib/db'
+import { kontoEnabled } from '../lib/konto'
 import { estimateRating, nextTarget, PLACEMENT_COUNT } from '../lib/placement'
 import { findPuzzles, prefetchPuzzles, recordAttempt } from '../lib/puzzles'
 import { saveSettings, useSettings, type Settings } from '../lib/settings'
 
-const loadAnswers = async () => (await db.attempts.where('mode').equals('placement').sortBy('id')).map((a) => ({ id: a.puzzleId, rating: a.rating, correct: a.correct && a.hints === 0 }))
+const loadAnswers = async () => (await db.attempts.where('mode').equals('placement').sortBy('at')).map((a) => ({ id: a.puzzleId, rating: a.rating, correct: a.correct && a.hints === 0 }))
 
 /** Erster Start: kurze Fragen, dann 15 Aufgaben mit steigender Schwierigkeit. */
 export default function Start() {
@@ -49,6 +50,7 @@ export default function Start() {
   return (
     <Box title="Willkommen beim Schach-Trainer">
       <p className="text-muted">Drei kurze Fragen, dann {PLACEMENT_COUNT} Aufgaben. Danach stellt dir die App jeden Tag dein Training zusammen.</p>
+      {kontoEnabled && <LinkButton to="/konto">Ich habe schon ein Konto</LinkButton>}
       <label className="block">
         <span className="font-semibold">Deine ungefähre Wertung (Elo)</span>
         <input type="number" inputMode="numeric" min={100} max={2500} className={inputCls} value={rating ?? String(s.startRating)} onChange={(e) => setRating(e.target.value)} />

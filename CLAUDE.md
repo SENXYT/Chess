@@ -1,6 +1,6 @@
 # Schach-Trainer – Regeln für die Arbeit am Projekt
 
-Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 Elo). Kein Server, kein Login.
+Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Server. Konten sind freiwillig (Firebase); ohne Konto muss alles genauso gehen.
 
 ## Unverhandelbar
 - **Oberfläche komplett Deutsch**, einfache Sprache, keine unerklärten Fachbegriffe. **Züge nie als Kurzschrift zeigen** (kein „Lxd6“), sondern als Pfeil auf dem Brett und in Worten: `moveWords()`/`plain()` in `src/lib/words.ts`, in Listen `MoveIcon`. Grüner Pfeil = ich oder besser, roter Pfeil = Gegner oder schlecht. Intern und beim PGN-Export immer englische Notation.
@@ -17,6 +17,8 @@ Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 
 - Logik gehört nach `src/lib` (ohne React, testbar), Inhalte nach `src/data`, Oberfläche nach `src/components` und `src/pages`.
 - Es gibt **eine** Engine-Instanz (`src/lib/engine.ts`) mit Warteschlange: Spiel/Training hat Vorrang vor der Hintergrundanalyse.
 - Datenbankschema (`src/lib/db.ts`): Änderungen nur mit neuer Dexie-Version; neue Tabellen landen automatisch im Backup.
+- Konten: `src/lib/sync.ts` gleicht ab (ohne Firebase, testbar), `src/lib/konto-firebase.ts` ist die einzige Stelle mit Firebase und wird nur bei Bedarf geladen, `src/lib/konto.ts` steuert beides. Geschrieben wird immer zuerst lokal; Seiten merken vom Abgleich nichts.
+- Neue Tabelle oder neues Feld: in `sync.ts` prüfen, ob es ins Konto gehört (`outgoing`) und was bei Änderungen auf zwei Geräten gilt (`merge`). Fortlaufende Nummern (`++id`) unterscheiden sich je Gerät, deshalb nach `at` sortieren, nicht nach `id`.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.
 - Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
 - Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.
@@ -27,6 +29,7 @@ Persönliche Schach-Trainings-App (PWA) für genau einen Nutzer (Start: ca. 500 
 ## Befehle
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run typecheck`, `npm test`, `npm run e2e`
+- `npm run e2e:konto` – Konten gegen den Firebase-Emulator (Java 21). Nach Änderungen an Konto, Abgleich oder `firestore.rules` ausführen.
 - `npm run check:content` – prüft alle Eröffnungsvarianten und Endspiele mit Stockfish. Nach jeder Änderung in `src/data` ausführen.
 - `npm run check:bot` – prüft, ob die Stufen des Computergegners der Reihe nach stärker werden.
 - `npm run data:puzzles` – baut `public/puzzles` aus der Lichess-Datenbank; `npm run data:openings` – Eröffnungsnamen.

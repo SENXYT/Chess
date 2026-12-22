@@ -18,6 +18,7 @@ chess.js            BSD-2-Clause   Copyright (c) Jeff Hlywa
 ts-fsrs             MIT            Open Spaced Repetition
 React, React Router MIT            Meta Platforms, Remix Software
 Dexie.js            Apache-2.0     David Fahlander
+Firebase JS SDK     Apache-2.0     Google
 Workbox             MIT            Google
 Tailwind CSS        MIT            Tailwind Labs
 Atkinson Hyperlegible Next   SIL Open Font License 1.1   Braille Institute of America

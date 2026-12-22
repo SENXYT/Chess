@@ -1,10 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
-import { Button, Loading, Page, Panel } from '../components/ui'
+import { KontoHint } from '../components/KontoStatus'
+import { Button, LinkButton, Loading, Page, Panel } from '../components/ui'
 import { backupDue, saveBackupFile } from '../lib/backup'
 import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
+import { kontoEnabled, useKonto } from '../lib/konto'
 import { isComplete, loadSession, makePlan, startSession } from '../lib/session'
 import { saveSettings, useSettings } from '../lib/settings'
 import { dayKey, streak } from '../lib/time'
@@ -12,6 +14,7 @@ import { dayKey, streak } from '../lib/time'
 export default function Today() {
   const s = useSettings()
   const nav = useNavigate()
+  const konto = useKonto()
   const data = useLiveQuery(async () => {
     const now = Date.now()
     const session = await loadSession(now)
@@ -67,11 +70,13 @@ export default function Today() {
             </ol>
           </Panel>
         )}
+        <KontoHint />
         <AnalysisStatus />
-        {data.started && backupDue(s, Date.now()) && (
+        {data.started && konto.status !== 'angemeldet' && konto.status !== 'laden' && backupDue(s, Date.now()) && (
           <Panel title="Sicherung speichern?">
-            <p className="mb-3 text-muted">Dein Fortschritt liegt nur auf diesem Gerät. Eine Sicherungsdatei schützt ihn, falls der Browser seine Daten löscht.</p>
+            <p className="mb-3 text-muted">Dein Fortschritt liegt nur auf diesem Gerät. {kontoEnabled ? 'Ein Konto oder eine Sicherungsdatei' : 'Eine Sicherungsdatei'} schützt ihn, falls der Browser seine Daten löscht.</p>
             <div className="flex flex-wrap gap-2">
+              {kontoEnabled && <LinkButton to="/konto" variant="primary">Konto anlegen</LinkButton>}
               <Button onClick={() => void saveBackupFile()}>Jetzt sichern</Button>
               <Button variant="ghost" onClick={() => void saveSettings({ backupSnooze: Date.now() })}>In einer Woche erinnern</Button>
             </div>
