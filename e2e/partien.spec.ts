@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectFen, fenOf, move, swReady } from './helpers'
+
+const PGN = `[Event "Testpartie"]
+[Date "2026.03.04"]
+[White "Anna"]
+[Black "Bert"]
+[Result "1-0"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`
+
+async function ready(page: Page) {
+  await page.goto('./#/start')
+  await page.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
+  await expect(page.getByText('Alles bereit')).toBeVisible()
+}
+
+test('Partie laden, analysieren, aus dem Fehler lernen', async ({ page }) => {
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: 'PGN' }).click()
+  await page.getByLabel('Dein Name in der Partie').fill('Bert')
+  await page.getByLabel('PGN-Text').fill(PGN)
+  await page.getByRole('button', { name: 'Laden', exact: true }).click()
+  await expect(page.getByText('1 neue Partie geladen')).toBeVisible()
+  await expect(page.getByText('1 Patzer')).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('link', { name: /gegen Anna/ }).click()
+  await page.getByRole('button', { name: 'Nächster Fehler' }).click()
+  await expect(page.getByText(/Sf6: Patzer/)).toBeVisible()
+  await expect(page.getByText(/Matt/).first()).toBeVisible()
+  await page.getByRole('link', { name: 'Den Fehler selbst verbessern' }).click()
+  await expect(page.getByText('Was ist hier besser als Sf6?')).toBeVisible()
+  await move(page, 'g8f6')
+  await expect(page.getByText('Das war dein Zug aus der Partie')).toBeVisible()
+  await move(page, 'g7g6')
+  await expect(page.getByText('g6 ist gut')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Weiter' }).click()
+  // Nicht auf Anhieb gewusst: kommt in derselben Runde noch einmal
+  await expect(page.getByText('2 / 2')).toBeVisible()
+  // Dieselbe Datei noch einmal: nichts doppelt
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: 'PGN' }).click()
+  await page.getByLabel('PGN-Text').fill(PGN)
+  await page.getByRole('button', { name: 'Laden', exact: true }).click()
+  await expect(page.getByText('Keine neuen Partien')).toBeVisible()
+})
+
+test('Analyse anhalten und nach dem Neuladen fortsetzen', async ({ page }) => {
+  const long = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. c3 O-O 7. Bg5 h6 8. Bh4 g5 9. Bg3 Bg4 10. Nbd2 Qd7 11. h3 Bh5 12. b4 Bb6 13. a4 a5 14. b5 Ne7 *'
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: 'PGN' }).click()
+  await page.getByLabel('PGN-Text').fill(long)
+  await page.getByRole('button', { name: 'Laden', exact: true }).click()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.getByText('Analyse pausiert')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Analyse pausiert')).toBeVisible()
+  await page.getByRole('button', { name: 'Fortsetzen' }).click()
+  await expect(page.getByText(/Analyse läuft/)).toBeVisible()
+  await expect(page.getByText(/Analyse läuft/)).toHaveCount(0, { timeout: 50_000 })
+  await expect(page.getByRole('link', { name: /\d+ %.*Patzer/ })).toBeVisible()
+})
+
+test('Partie gegen den Computer: Coach warnt, Stand bleibt nach dem Neuladen, auch offline', async ({ page, context }) => {
+  await ready(page)
+  await swReady(page)
+  await page.reload()
+  await context.setOffline(true)
+  await page.goto('./#/partien/computer')
+  await page.getByRole('radio', { name: 'Weiß' }).click()
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await move(page, 'e2e4')
+  await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
+  const before = await fenOf(page)
+  // Dame auf ein geschlagenes Feld: h7 oder d7 ist in der Eröffnung immer gedeckt
+  await move(page, 'd1h5')
+  await expect(page.getByText(/Du bist am Zug|Moment/).first()).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(500)
+  if (!(await page.getByText('Moment').count())) {
+    await move(page, 'h5h7')
+    await expect(page.getByText(/Moment: Dxh7.*Patzer/)).toBeVisible({ timeout: 20_000 })
+  }
+  await page.getByRole('button', { name: 'Anderen Zug suchen' }).click()
+  expect(before).toBeTruthy()
+  const fen = await fenOf(page)
+  await page.reload()
+  await page.getByRole('button', { name: 'Weiterspielen' }).click()
+  await expectFen(page, fen!)
+  await page.getByRole('button', { name: 'Aufgeben' }).click()
+  await page.getByRole('button', { name: 'Wirklich aufgeben' }).click()
+  await expect(page.getByText('Verloren')).toBeVisible()
+})
+
+test('Endspiel: Matt in der Ecke wird gewertet, freie Stellung wird geprüft', async ({ page }) => {
+  await page.goto('./#/partien/computer?fen=' + encodeURIComponent('7k/8/6K1/8/8/8/8/R7 w - - 0 1'))
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await move(page, 'a1a8')
+  await expect(page.getByText('Gewonnen')).toBeVisible()
+  await page.goto('./#/partien/computer?fen=quatsch')
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await expect(page.getByText('Diese Stellung ist nicht möglich')).toBeVisible()
+  await page.goto('./#/endspiele')
+  await page.getByRole('link', { name: 'Üben' }).first().click()
+  await expect(page.getByText('Ziel: Gewinnen')).toBeVisible()
+  await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
+})
