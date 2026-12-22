@@ -4,6 +4,7 @@
  *         npm run data:puzzles -- DATEI   nutzt eine vorhandene .csv.zst oder .csv
  */
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -25,8 +26,29 @@ if (!file) {
   }
 }
 
-const raw = createReadStream(file)
-const input = file.endsWith('.zst') ? raw.pipe(createZstdDecompress()) : raw
+/**
+ * Die Datei besteht aus vielen Blöcken; vor jedem steht ein „überspringbarer“ Rahmen mit der Blocklänge (pzstd).
+ * Node bricht an diesen Rahmen ab, deshalb wird jeder Block einzeln entpackt.
+ */
+async function* unzstd(path: string): AsyncGenerator<Buffer> {
+  const f = await open(path)
+  const { size } = await f.stat()
+  const head = Buffer.alloc(12)
+  for (let at = 0; at < size; ) {
+    await f.read(head, 0, 12, at)
+    const magic = head.readUInt32LE(0)
+    let end = size
+    if (magic >>> 4 === 0x184d2a5) {
+      at += 8 + head.readUInt32LE(4)
+      if (head.readUInt32LE(4) !== 4) continue
+      end = at + head.readUInt32LE(8)
+    }
+    yield* createReadStream(path, { start: at, end: end - 1 }).pipe(createZstdDecompress())
+    at = end
+  }
+  await f.close()
+}
+const input = file.endsWith('.zst') ? Readable.from(unzstd(file)) : createReadStream(file)
 const sel = new Selector()
 let total = 0
 let ok = 0
@@ -38,6 +60,8 @@ for await (const line of createInterface({ input, crlfDelay: Infinity })) {
   sel.add(r)
 }
 console.log(`${total} Zeilen gelesen, ${ok} erfüllen die Qualitätsgrenzen`)
+
+if (ok < 30_000) throw new Error('Zu wenige Aufgaben gefunden – die vorhandenen Dateien bleiben unverändert.')
 
 /** Jede Aufgabe muss von Anfang bis Ende regelkonform spielbar sein. */
 function legal(r: Row): boolean {

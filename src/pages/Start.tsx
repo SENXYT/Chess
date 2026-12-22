@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { PuzzleSolve } from '../components/PuzzleSolve'
 import { Bar, Button, inputCls, Loading, Note, Segmented } from '../components/ui'
 import { LEVELS } from '../lib/bot'
@@ -20,18 +20,20 @@ export default function Start() {
   const [result, setResult] = useState(0)
   const n = useLiveQuery(() => db.attempts.where('mode').equals('placement').count(), [])
   if (!s || n === undefined) return <Loading />
-  const at = step ?? (n > 0 && n < PLACEMENT_COUNT ? 'aufgaben' : 'fragen')
+  if (s.onboarded && step === null) return <Navigate to="/" replace />
+  // Begonnene Einstufung nach dem Neuladen fortsetzen
+  const at = step ?? (n > 0 ? 'aufgaben' : 'fragen')
   const elo = Math.round(Number(rating ?? s.startRating))
   const valid = elo >= 100 && elo <= 2500
 
   const finish = async (r: { rating: number; rd: number } | null) => {
+    setStep('fertig')
     const val = r ?? { rating: s.startRating, rd: 200 }
+    setResult(val.rating)
     await db.ratings.add({ at: Date.now(), ...val })
     // Gegner knapp auf dem eigenen Niveau vorschlagen
     const level = [...LEVELS].filter((l) => l.elo <= 1700).sort((a, b) => Math.abs(a.elo - s.startRating) - Math.abs(b.elo - s.startRating))[0]!
     await saveSettings({ onboarded: true, botLevel: level.elo })
-    setResult(val.rating)
-    setStep('fertig')
     void prefetchPuzzles(val.rating).catch(() => {}) // offline: wird beim nächsten Start nachgeholt
   }
 
@@ -41,7 +43,7 @@ export default function Start() {
       <Box title="Alles bereit">
         <p className="text-lg">Deine Taktikwertung startet bei <b className="tabular-nums">{result}</b>.</p>
         <p className="text-muted">Sie gilt nur für Aufgaben hier in der App und passt sich mit jeder Aufgabe an. Mit Wertungen auf Lichess oder Chess.com ist sie nicht direkt vergleichbar.</p>
-        <Button variant="primary" onClick={() => nav('/', { replace: true })}>Zum heutigen Training</Button>
+        <Button variant="primary" disabled={!s.onboarded} onClick={() => nav('/', { replace: true })}>Zum heutigen Training</Button>
       </Box>
     )
   return (

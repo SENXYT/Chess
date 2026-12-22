@@ -3,7 +3,7 @@
 Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 
 1. ☑ **Grundgerüst** – Brett, Datenbank, PWA, Stockfish im Worker
-2. ◐ **Taktik** – Aufgabenimport, Training, Wiederholung, Patzer-Check, Zeitmodus
+2. ☑ **Taktik** – Aufgabenimport, Training, Wiederholung, Patzer-Check, Zeitmodus
 3. ☑ **Eröffnungstrainer** – vier Start-Eröffnungen, drei Modi, eigene Varianten, Prüfskript
 4. ☑ **Partien** – Import, Hintergrundanalyse, Lernen aus eigenen Fehlern
 5. ☑ **Einstufung, Schwächen, Tagesplan**
