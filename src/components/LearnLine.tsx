@@ -1,0 +1,121 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { START_FEN, toGerman, type Move } from '../lib/chess'
+import { logTime } from '../lib/days'
+import { finishLine } from '../lib/openings-store'
+import { cardId, type Line } from '../lib/repertoire'
+import { play } from '../lib/sound'
+import { Board } from './Board'
+import { Bar, BoardLayout, Button, Note } from './ui'
+import { useKeys } from './useKeys'
+
+/** Runde 1: Züge mit Pfeil und Erklärung nachspielen. Runde 2: dieselbe Variante aus dem Kopf. */
+export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => void; onExit: () => void }) {
+  const [round, setRound] = useState<1 | 2 | 3>(1)
+  const [i, setI] = useState(0)
+  const [wrong, setWrong] = useState<string | null>(null)
+  const missed = useRef(new Set<string>())
+  const t0 = useRef(performance.now())
+  const steps = line.steps
+  const step = steps[i]
+  const fen = step ? step.fenBefore : steps.length ? steps[steps.length - 1]!.fenAfter : START_FEN
+  const last = i > 0 ? steps[i - 1]! : null
+  const lastMine = useMemo(() => [...steps.slice(0, i)].reverse().find((s) => s.mine), [i, steps])
+
+  useEffect(() => {
+    if (!step || step.mine || round === 3) return
+    const t = setTimeout(() => {
+      play('move')
+      setI(i + 1)
+    }, round === 1 ? 700 : 400)
+    return () => clearTimeout(t)
+  }, [i, round, step])
+
+  useEffect(() => {
+    if (step || round === 3) return
+    if (round === 2) {
+      // Erst speichern, dann „gelernt“ melden
+      void finishLine(line, missed.current).then(() => {
+        void logTime(performance.now() - t0.current)
+        play('good')
+        setRound(3)
+      })
+    }
+  }, [step, round])
+
+  const onMove = (m: Move) => {
+    if (!step) return
+    if (m.san === step.san) {
+      setWrong(null)
+      setI(i + 1)
+    } else {
+      play('bad')
+      setWrong(m.san)
+      if (round === 2) missed.current.add(cardId(line.color, step.key, step.san))
+    }
+  }
+  const startRecall = () => {
+    setRound(2)
+    setI(0)
+    setWrong(null)
+  }
+  useKeys({ Enter: !step ? (round === 1 ? startRecall : onDone) : undefined })
+  const showArrow = step?.mine && (round === 1 || wrong !== null)
+
+  return (
+    <BoardLayout
+      top={
+        <>
+          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
+          <div className="flex-1">
+            <p className="text-sm font-semibold">{line.name}<span className="float-right text-muted">{round === 1 ? 'Ansehen' : 'Aus dem Kopf'}</span></p>
+            <Bar label="Fortschritt" value={(i + (round > 1 ? steps.length : 0)) / (steps.length * 2)} />
+          </div>
+        </>
+      }
+      board={
+        <Board
+          fen={fen}
+          orientation={line.color}
+          movable={step?.mine ? line.color : null}
+          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : null}
+          onMove={onMove}
+          arrows={showArrow && step ? [{ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4) }] : []}
+        />
+      }
+    >
+      {round === 1 && i === 0 && <p className="text-muted">{line.when}</p>}
+      {step?.mine && (
+        <div>
+          <p className="text-lg font-bold">{round === 1 ? `Spiele ${toGerman(step.san)}` : 'Welcher Zug kommt jetzt?'}</p>
+          {round === 1 && <p className="mt-1 text-lg">{step.why}</p>}
+        </div>
+      )}
+      {step && !step.mine && (
+        <div>
+          <p className="text-lg font-bold">Gegner spielt {toGerman(step.san)}</p>
+          {step.why && <p>{step.why}</p>}
+          {!step.why && lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>}
+        </div>
+      )}
+      {wrong && step && (
+        <Note tone="bad" title={`Nicht ${toGerman(wrong)}`}>
+          <p>Hier kommt {toGerman(step.san)}. {step.why}</p>
+        </Note>
+      )}
+      {!step && round === 1 && (
+        <>
+          <Note tone="info" title="Das war die ganze Variante">Jetzt spielst du sie noch einmal, ohne Pfeile.</Note>
+          <Button variant="primary" onClick={startRecall}>Aus dem Kopf spielen</Button>
+        </>
+      )}
+      {round === 3 && (
+        <>
+          <Note tone="good" title="Variante gelernt">
+            <p>{missed.current.size === 0 ? 'Alles richtig.' : `${missed.current.size} ${missed.current.size === 1 ? 'Stellung war' : 'Stellungen waren'} noch unsicher und ${missed.current.size === 1 ? 'kommt' : 'kommen'} morgen wieder.`} Die übrigen Stellungen fragt dich die App in den nächsten Tagen ab.</p>
+          </Note>
+          <Button variant="primary" onClick={onDone}>Weiter</Button>
+        </>
+      )}
+    </BoardLayout>
+  )
+}

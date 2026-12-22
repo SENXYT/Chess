@@ -104,3 +104,5 @@ export function endState(c: Chess): { over: boolean; result: '1-0' | '0-1' | '1/
   if (c.isDrawByFiftyMoves()) return { over: true, result: '1/2-1/2', reason: '50 Züge ohne Schlagen und Bauernzug' }
   return { over: false, result: '*', reason: '' }
 }
+
+export const SQUARES_ALL: Square[] = [...'87654321'].flatMap((r) => [...'abcdefgh'].map((f) => (f + r) as Square))

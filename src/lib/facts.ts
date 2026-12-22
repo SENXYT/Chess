@@ -1,0 +1,158 @@
+/**
+ * Prüfbare Fakten über eine Stellung. Alles hier wird ausgerechnet, nichts geraten –
+ * Erklärungen in der App dürfen sich nur auf diese Funktionen und die Engine stützen.
+ */
+import { Chess, opposite, PIECE, SQUARES_ALL, turnOf, type Color, type Move, type PieceSymbol, type Square } from './chess'
+
+const val = (t: PieceSymbol) => PIECE[t].value
+
+/** Dieselbe Stellung, aber `color` ist am Zug. null, wenn das regelwidrig wäre (die andere Seite steht im Schach). */
+export function withTurn(fen: string, color: Color): string | null {
+  if (turnOf(fen) === color) return fen
+  const c = new Chess(fen, { skipValidation: true })
+  if (c.isCheck()) return null
+  const p = fen.split(' ')
+  p[1] = color
+  p[3] = '-'
+  return p.join(' ')
+}
+
+/** Bester Materialgewinn durch Schlagabtausch auf einem Feld (Seite am Zug schlägt zuerst, darf jederzeit aufhören). */
+function exchange(fen: string, sq: Square): number {
+  const caps = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === sq && m.captured)
+  if (!caps.length) return 0
+  const m = caps.reduce((a, b) => (val(b.piece) < val(a.piece) ? b : a))
+  return Math.max(0, captureGain(m))
+}
+
+/** Was bringt dieser Schlagzug, wenn beide auf dem Feld vernünftig weiterschlagen? */
+export function captureGain(m: Move): number {
+  const promo = m.promotion ? val(m.promotion) - 1 : 0
+  return (m.captured ? val(m.captured) : 0) + promo - exchange(m.after, m.to)
+}
+
+export interface Win { move: Move; gain: number }
+
+/** Schlagzüge, die sofort Material gewinnen; bester zuerst. */
+export function winningCaptures(fen: string): Win[] {
+  return new Chess(fen)
+    .moves({ verbose: true })
+    .filter((m) => m.captured && (!m.promotion || m.promotion === 'q'))
+    .map((move) => ({ move, gain: captureGain(move) }))
+    .filter((x) => x.gain > 0)
+    .sort((a, b) => b.gain - a.gain)
+}
+
+/** Felder mit Figuren von `color`, die der Gegner mit Gewinn schlagen könnte. null = nicht bestimmbar (Schach). */
+export function hangingSquares(fen: string, color: Color): Square[] | null {
+  const f = withTurn(fen, opposite(color))
+  if (!f) return null
+  return [...new Set(winningCaptures(f).map((w) => (w.move.isEnPassant() ? ((w.move.to[0]! + w.move.from[1]!) as Square) : w.move.to)))]
+}
+
+/** Figuren (ohne Bauern und König), die von keiner eigenen Figur gedeckt sind. */
+export function undefended(fen: string, color: Color): Square[] {
+  const c = new Chess(fen, { skipValidation: true })
+  return SQUARES_ALL.filter((sq) => {
+    const p = c.get(sq)
+    return p && p.color === color && p.type !== 'p' && p.type !== 'k' && c.attackers(sq, color).length === 0
+  })
+}
+
+export function mateInOne(fen: string): Move | null {
+  return new Chess(fen).moves({ verbose: true }).find((m) => m.san.endsWith('#')) ?? null
+}
+
+export const isCheckMove = (m: Move) => m.san.endsWith('+') || m.san.endsWith('#')
+
+/** Alle Schachs und Schlagzüge der Seite am Zug. */
+export function forcingMoves(fen: string): Move[] {
+  return new Chess(fen).moves({ verbose: true }).filter((m) => (m.captured || isCheckMove(m)) && (!m.promotion || m.promotion === 'q'))
+}
+
+function attackedBy(c: Chess, from: Square, color: Color): Square[] {
+  return SQUARES_ALL.filter((sq) => {
+    const p = c.get(sq)
+    return p && p.color !== color && c.attackers(sq, color).includes(from)
+  })
+}
+
+/** Greift die gerade gezogene Figur zwei lohnende Ziele zugleich an? Gibt die Zielfelder zurück. */
+export function forkTargets(m: Move): Square[] {
+  const c = new Chess(m.after)
+  const moved = m.promotion ?? m.piece
+  // Kann der Gegner die gabelnde Figur einfach gewinnen, ist es keine Gabel.
+  if (exchange(m.after, m.to) > 0) return []
+  const targets = attackedBy(c, m.to, m.color).filter((sq) => {
+    const p = c.get(sq)!
+    if (p.type === 'k') return true
+    if (p.type === 'p') return false
+    return val(p.type) > val(moved) || c.attackers(sq, p.color).length === 0
+  })
+  return targets.length >= 2 ? targets : []
+}
+
+const DIRS: Record<'b' | 'r', [number, number][]> = {
+  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
+  r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+}
+const sqAt = (f: number, r: number): Square | null => (f < 0 || f > 7 || r < 0 || r > 7 ? null : (String.fromCharCode(97 + f) + (r + 1) as Square))
+
+export interface LineTactic { kind: 'pin' | 'skewer'; by: Square; front: Square; back: Square }
+
+/** Fesselungen und Spieße, die `color` gerade mit Läufer, Turm oder Dame ausübt. */
+export function lineTactics(fen: string, color: Color): LineTactic[] {
+  const c = new Chess(fen, { skipValidation: true })
+  const out: LineTactic[] = []
+  for (const by of SQUARES_ALL) {
+    const p = c.get(by)
+    if (!p || p.color !== color || !'brq'.includes(p.type)) continue
+    const dirs = p.type === 'q' ? [...DIRS.b, ...DIRS.r] : DIRS[p.type as 'b' | 'r']
+    for (const [df, dr] of dirs) {
+      let f = by.charCodeAt(0) - 97 + df
+      let r = Number(by[1]) - 1 + dr
+      const hit: Square[] = []
+      for (let sq = sqAt(f, r); sq && hit.length < 2; f += df, r += dr, sq = sqAt(f, r)) {
+        const q = c.get(sq)
+        if (!q) continue
+        if (q.color === color) break
+        hit.push(sq)
+      }
+      if (hit.length < 2) continue
+      const [front, back] = hit as [Square, Square]
+      const a = c.get(front)!.type
+      const b = c.get(back)!.type
+      if (a === 'p' || b === 'p') continue
+      if (a === 'k' || (val(a) > val(b) && val(a) > val(p.type))) out.push({ kind: 'skewer', by, front, back })
+      else if (b === 'k' || (val(b) > val(a) && val(b) > val(p.type))) out.push({ kind: 'pin', by, front, back })
+    }
+  }
+  return out
+}
+
+/** Hat der Zug den Weg für eine andere eigene Figur geöffnet, die jetzt Schach gibt oder etwas Wertvolles angreift? */
+export function discoveredTarget(m: Move): { by: Square; target: Square } | null {
+  const before = new Chess(m.before)
+  const after = new Chess(m.after)
+  for (const sq of SQUARES_ALL) {
+    const p = after.get(sq)
+    if (!p || p.color === m.color || p.type === 'p') continue
+    const old = before.attackers(sq, m.color)
+    for (const by of after.attackers(sq, m.color)) {
+      if (by === m.to || old.includes(by)) continue
+      const a = after.get(by)!
+      if (p.type === 'k' || val(p.type) > val(a.type) || after.attackers(sq, p.color).length === 0) return { by, target: sq }
+    }
+  }
+  return null
+}
+
+/** Grundreihenmatt: König auf der eigenen Grundreihe, Turm oder Dame setzt auf dieser Reihe matt. */
+export function isBackRankMate(m: Move): boolean {
+  if (!m.san.endsWith('#')) return false
+  const c = new Chess(m.after)
+  const king = c.findPiece({ type: 'k', color: opposite(m.color) })[0]!
+  const rank = m.color === 'w' ? '8' : '1'
+  const piece = m.promotion ?? m.piece
+  return king[1] === rank && m.to[1] === rank && (piece === 'r' || piece === 'q')
+}

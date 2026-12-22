@@ -6,9 +6,24 @@ import { getSettings, saveSettings, useSettings } from './lib/settings'
 import { setSound } from './lib/sound'
 
 const AnalysisBoard = lazy(() => import('./pages/AnalysisBoard'))
+const Tactics = lazy(() => import('./pages/Tactics'))
+const TacticsTrain = lazy(() => import('./pages/TacticsTrain'))
+const TimedTactics = lazy(() => import('./pages/TimedTactics'))
+const CheckTraining = lazy(() => import('./pages/CheckTraining'))
+const Openings = lazy(() => import('./pages/Openings'))
+const OpeningDetail = lazy(() => import('./pages/OpeningDetail'))
+const LineEditor = lazy(() => import('./pages/LineEditor'))
+const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
+const DrillPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.DrillPage })))
+const RealPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.RealPage })))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
+/** Auf Übungsseiten stört das Hauptmenü nur. */
+const FOCUS = /^\/(taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
+
 const NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/eroeffnungen', label: 'Eröffnungen', icon: <path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13" /> },
+  { to: '/taktik', label: 'Taktik', icon: <path d="M13 3 5 14h6l-1 7 8-11h-6z" /> },
   { to: '/analyse', label: 'Analysebrett', icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
   { to: '/einstellungen', label: 'Einstellungen', icon: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /> },
 ]
@@ -76,20 +91,32 @@ export default function App() {
     window.scrollTo(0, 0) // gibt in neuen Browsern ein Promise zurück – nicht an React weiterreichen
   }, [loc.pathname])
   if (!s) return <Loading />
+  const focus = FOCUS.test(loc.pathname)
   return (
-    <div className="min-h-dvh bg-bg lg:pl-52">
-      <main className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className={`min-h-dvh bg-bg ${focus ? '' : 'lg:pl-52'}`}>
+      <main className={focus ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'}>
         <ErrorBoundary resetKey={loc.pathname}>
           <Suspense fallback={<Loading />}>
             <Routes>
+              <Route path="/taktik" element={<Tactics />} />
+              <Route path="/taktik/ueben" element={<TacticsTrain />} />
+              <Route path="/taktik/zeit" element={<TimedTactics />} />
+              <Route path="/taktik/patzer" element={<CheckTraining key="c" kind="check" />} />
+              <Route path="/taktik/haengend" element={<CheckTraining key="h" kind="hanging" />} />
+              <Route path="/eroeffnungen" element={<Openings />} />
+              <Route path="/eroeffnungen/abfragen" element={<DrillPage />} />
+              <Route path="/eroeffnungen/:id" element={<OpeningDetail />} />
+              <Route path="/eroeffnungen/:id/lernen/:line" element={<LearnPage />} />
+              <Route path="/eroeffnungen/:id/ernstfall" element={<RealPage />} />
+              <Route path="/eroeffnungen/:id/bearbeiten/:line" element={<LineEditor />} />
               <Route path="/analyse" element={<AnalysisBoard />} />
               <Route path="/einstellungen" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/analyse" replace />} />
+              <Route path="*" element={<Navigate to="/taktik" replace />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>
       </main>
-      <Nav />
+      {!focus && <Nav />}
       <UpdateHint />
     </div>
   )
