@@ -11,6 +11,7 @@ import { Board, type Arrow } from './Board'
 import { useLinePlayer } from './LinePlayer'
 import { useRefutation } from './useRefutation'
 import type { RunSummary } from './PuzzleRun'
+import { CoachNote } from './Coach'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 
@@ -128,18 +129,18 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
       )}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
-        <Note tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`}>
+        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>
           {ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
           {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
           {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
-        </Note>
+        </CoachNote>
       )}
       {over && !player.active && (
         <>
-          <Note tone="good" title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`}>
+          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id}>
             {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
-          </Note>
+          </CoachNote>
           <Note tone="bad" title={`Dein Zug damals: ${moveWords(old)}`}>
             {d.explanation.length > 0 ? d.explanation.map((t) => <p key={t}>{t}</p>) : <p>{d.drop ? `Deine Gewinnchance fiel von ${d.drop[0]} % auf ${d.drop[1]} %.` : 'Danach stehst du schlechter.'} Sieh dir an, wie es weitergeht.</p>}
           </Note>

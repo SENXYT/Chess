@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Board } from '../components/Board'
+import { CoachPicker } from '../components/Coach'
 import { syncText } from '../components/KontoStatus'
 import { OfflinePuzzles } from '../components/OfflinePuzzles'
 import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { importAll, saveBackupFile } from '../lib/backup'
+import { canSpeak } from '../lib/coach'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { saveSettings, useSettings } from '../lib/settings'
 import { formatDate } from '../lib/time'
@@ -59,10 +61,15 @@ export default function SettingsPage() {
           <p className="mb-2 mt-4 font-semibold">Spielstil</p>
           <Segmented label="Spielstil" value={s.style} onChange={(style) => void saveSettings({ style })} options={[{ value: 'ruhig', label: 'Ruhig' }, { value: 'gemischt', label: 'Gemischt' }, { value: 'angriff', label: 'Angriff' }]} />
           <div className="mt-3">
-            <Toggle label="Coach" hint="Warnt in Computerpartien vor groben Patzern." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
+            <Toggle label="Vor Patzern warnen" hint="In Partien gegen den Computer." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
             <Toggle label="Neue Partien gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
             <Toggle label="Töne" checked={s.sound} onChange={(sound) => void saveSettings({ sound })} />
           </div>
+        </Panel>
+
+        <Panel title="Dein Coach">
+          <CoachPicker />
+          {canSpeak() && s.coachId !== 'aus' && <div className="mt-3"><Toggle label="Von selbst vorlesen" hint="Sonst nur, wenn du auf den Lautsprecher tippst." checked={s.coachVoice} onChange={(coachVoice) => void saveSettings({ coachVoice })} /></div>}
         </Panel>
 
         <Panel title="Aussehen">
@@ -80,7 +87,7 @@ export default function SettingsPage() {
           <p className="mb-3 text-muted">{signedIn ? 'Dein Stand liegt auch im Konto. Eine Datei ist eine zusätzliche Kopie.' : 'Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel in deiner Cloud.'}</p>
           <p className="mb-3">{s.lastBackup ? `Letzte Sicherung: ${formatDate(s.lastBackup)}` : 'Noch keine Sicherung gespeichert.'}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => void saveBackupFile().then(() => setMsg({ tone: 'good', title: 'Sicherung gespeichert' }))}>Sicherung speichern</Button>
+            <Button onClick={() => void saveBackupFile().then(() => setMsg({ tone: 'good', title: 'Sicherung gespeichert' }))}>Sicherung speichern</Button>
             <Button onClick={() => file.current?.click()}>Sicherung laden</Button>
           </div>
           <input

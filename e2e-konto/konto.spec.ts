@@ -55,6 +55,7 @@ test('Konto anlegen, zweites Gerät hat denselben Stand, Änderungen kommen von 
   await today(b) // keine Einstufung mehr nötig
   await b.goto('./#/partien')
   await b.getByRole('link', { name: /gegen Gegner/ }).click()
+  await b.getByRole('radio', { name: 'Zahlen' }).click()
   await expect(b.getByText('Alle Züge nach Art')).toBeVisible() // Analyse kam mit
 
   // Auf Gerät B etwas ändern, ohne auf „Abgleichen“ zu drücken

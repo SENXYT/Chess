@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, type MistakeData } from '../src/lib/db'
 import { importPgnText } from '../src/lib/import'
-import { answerCard, dueCards, ensureCard, NEW_MISTAKES, waitingMistakes } from '../src/lib/srs'
+import { answerCard, dueCards, ensureCard, mistakeGroups } from '../src/lib/srs'
 import { deleteGames, forgetDeleted } from '../src/lib/sync'
 
 const D = 86_400_000, T = new Date(2026, 5, 1, 12).getTime()
@@ -9,28 +9,21 @@ const mistake = (drop: number) => ({ mistake: { drop: [80, 80 - drop] } as Mista
 beforeEach(async () => { await Promise.all(db.tables.map((t) => t.clear())) })
 
 describe('Eigene Fehler', () => {
-  it('kommen in kleinen Mengen, die teuersten zuerst, und stapeln sich nicht', async () => {
+  it('stehen alle bereit: Wiederholungen zuerst, dann die teuersten', async () => {
     for (let i = 1; i <= 40; i++) await ensureCard(`mi:g:${i}`, 'mistake', mistake(i), undefined, T)
     const day1 = await dueCards(['mistake'], T)
-    expect(day1.map((c) => c.id)).toEqual([40, 39, 38, 37, 36].map((i) => `mi:g:${i}`))
-    // Zwei erledigt: heute bleiben drei, es rückt nichts nach
-    for (const c of day1.slice(0, 2)) await answerCard(c.id, 'good', T)
-    expect(await dueCards(['mistake'], T)).toHaveLength(3)
-    for (const c of day1.slice(2)) await answerCard(c.id, 'again', T)
-    expect(await dueCards(['mistake'], T)).toHaveLength(0)
-    // Morgen: drei Wiederholungen und wieder fünf neue
-    const day2 = await dueCards(['mistake'], T + D)
-    expect(day2.filter((c) => c.lastDay)).toHaveLength(3)
-    expect(day2.filter((c) => !c.lastDay)).toHaveLength(NEW_MISTAKES)
-    // Aufgeräumt wird nur, was heute nicht dran ist
-    const wait = await waitingMistakes(T + D)
-    expect(wait).toHaveLength(30)
-    await db.cards.bulkDelete(wait)
-    expect(await db.cards.count()).toBe(10)
+    expect(day1).toHaveLength(40)
+    expect(day1.slice(0, 3).map((c) => c.id)).toEqual(['mi:g:40', 'mi:g:39', 'mi:g:38'])
+    await answerCard('mi:g:7', 'again', T)
+    expect(await dueCards(['mistake'], T)).toHaveLength(39)
+    expect((await dueCards(['mistake'], T + D))[0]!.id).toBe('mi:g:7')
   })
-  it('andere Wiederholungen sind nicht begrenzt', async () => {
-    for (let i = 0; i < 20; i++) await ensureCard(`pz:${i}`, 'puzzle', {}, undefined, T)
-    expect(await dueCards(undefined, T)).toHaveLength(20)
+  it('lassen sich in Gruppen aufräumen', async () => {
+    for (const x of [5, 19, 20, 45]) await ensureCard(`mi:g:${x}`, 'mistake', mistake(x), undefined, x === 45 ? T - 31 * D : T)
+    const g = mistakeGroups(await db.cards.toArray(), T)
+    expect(g.klein.sort()).toEqual(['mi:g:19', 'mi:g:5'])
+    expect(g.alt).toEqual(['mi:g:45'])
+    expect(g.alle).toHaveLength(4)
   })
 })
 

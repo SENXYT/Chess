@@ -15,6 +15,12 @@ export interface Settings {
   lichessUser: string
   chesscomUser: string
   explorerToken: string
+  /** '' = noch nicht gewählt */
+  coachId: '' | 'frieda' | 'konrad' | 'jojo' | 'aus'
+  /** Sprüche und Erklärungen von selbst vorlesen */
+  coachVoice: boolean
+  /** So viele eigene Fehler je Runde, 0 = alle */
+  mistakeRound: 5 | 10 | 20 | 0
   /** Hinweis auf die Eröffnungsstatistik ausgeblendet */
   explorerHintOff: boolean
   lastBackup: number
@@ -37,6 +43,9 @@ export const DEFAULTS: Settings = {
   lichessUser: '',
   chesscomUser: '',
   explorerToken: '',
+  coachId: '',
+  coachVoice: false,
+  mistakeRound: 10,
   explorerHintOff: false,
   lastBackup: 0,
   installedAt: 0,

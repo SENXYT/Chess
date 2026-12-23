@@ -9,6 +9,7 @@ import { isSolution, puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
 import { Board } from './Board'
 import { threats, whySafe } from './HangingDrill'
+import { CoachNote } from './Coach'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
@@ -128,11 +129,11 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
       {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Es droht nichts' : 'Alles ist gedeckt'}</Button>)}
       {step === 3 && (
         <>
-          <Note tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`}>
+          <CoachNote tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`} line={ok ? 'richtig' : 'falsch'} seed={puzzle.id}>
             {ok && explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
             {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
             {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
-          </Note>
+          </CoachNote>
           {!ok && (
             <Note tone="good" title={`Besser: ${moveWords(sol)}`}>
               {explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}

@@ -4,31 +4,37 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Board, type Arrow } from '../components/Board'
 import { EvalChart } from '../components/Charts'
+import { CoachNote, CoachSays } from '../components/Coach'
 import { EvalBar } from '../components/EvalBar'
 import { useLinePlayer } from '../components/LinePlayer'
 import { ClassBadge, MoveList } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
-import { BackLink, BoardLayout, Button, LinkButton, Loading, Note, Panel } from '../components/ui'
+import { BackLink, BoardLayout, Button, Fold, LinkButton, Loading, Note, Panel, Segmented, type Tone } from '../components/ui'
 import { openingById } from '../data/openings'
 import { gameMoves, queueGames } from '../lib/analysis'
 import { colorName, START_FEN, tryMove, uciOf } from '../lib/chess'
+import { gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
 import { db, type MoveClass } from '../lib/db'
 import { CLASS_INFO, CLASS_ORDER, forColor, isErrorClass, scoreOf, winPercent } from '../lib/eval'
 import { explainGood, explainMistake } from '../lib/explain'
 import { deleteGames } from '../lib/sync'
 import { moveWords } from '../lib/words'
-import { outcomeOf } from './Games'
 
+type View = 'ueberblick' | 'zuege' | 'zahlen'
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? '–' : `${Math.round(x)} %`)
 
 export default function GameDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const g = useLiveQuery(async () => (await db.games.get(id ?? '')) ?? null, [id])
-  const [ply, setPly] = useState(0)
+  /** null = noch nichts gewählt: Der Überblick zeigt dann den wichtigsten Moment. */
+  const [chosen, setPly] = useState<number | null>(null)
+  const [view, setView] = useState<View>('ueberblick')
   const [confirm, setConfirm] = useState(false)
   const moves = useMemo(() => (g ? gameMoves(g) : []), [g?.id, g?.moves.length])
-  const go = (n: number) => setPly(Math.max(0, Math.min(moves.length, n)))
+  const story = useMemo(() => (g?.report ? gameStory({ ...g, report: g.report }, moves) : null), [g, moves])
+  const ply = chosen ?? (story && story.key !== null ? story.key + 1 : 0)
+  const go = (n: number) => { setPly(Math.max(0, Math.min(moves.length, n))); setView('zuege') }
   const player = useLinePlayer(g?.myColor ?? 'w', `${g?.id}:${ply}`)
   useKeys({ ArrowLeft: () => go(ply - 1), ArrowRight: () => go(ply + 1), Home: () => go(0), End: () => go(moves.length) })
   if (g === undefined) return <Loading />
@@ -57,7 +63,8 @@ export default function GameDetail() {
   const good = cur && cls && !isError ? explainGood(cur.before, [uciOf(cur), ...(evNow?.pv ?? [])], null, me) : []
   const chance = (e: typeof evNow) => Math.round(winPercent(forColor(scoreOf(e!), me)))
   const who = cur?.color === me ? 'Du' : 'Gegner'
-  const worst = r?.moments.reduce<(typeof r.moments)[number] | null>((a, m) => (!a || r.losses[m.ply]! > r.losses[a.ply]! ? m : a), null)
+  const tab: View = r ? view : 'zuege'
+  const errors = [...(r?.moments ?? [])].sort((a, b) => r!.losses[b.ply]! - r!.losses[a.ply]!).slice(0, 3).sort((a, b) => a.ply - b.ply)
   const mineIs = (c: MoveClass) => r?.classes.findIndex((x, i) => x === c && moves[i]!.color === me) ?? -1
   const top = mineIs('brilliant') >= 0 ? mineIs('brilliant') : mineIs('great')
   /** Springt zum nächsten Zug dieser Art; nach dem letzten wieder von vorn. */
@@ -80,7 +87,7 @@ export default function GameDetail() {
 
   return (
     <BoardLayout
-      top={<><BackLink to="/partien" /><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{g.white} – {g.black}</h1><p className="truncate text-sm text-muted">{outcomeOf(g)} mit {colorName(g.myColor)}{g.openingName ? `, ${g.openingName}` : ''}</p></div></>}
+      top={<><BackLink to="/partien" /><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{g.white} – {g.black}</h1><p className="truncate text-sm text-muted">{outcomeText(story?.result ?? resultOf(g), g.myColor)}{g.openingName ? `, ${g.openingName}` : ''}</p></div></>}
       board={
         <Board
           fen={fen}
@@ -93,7 +100,38 @@ export default function GameDetail() {
       }
     >
       {player.panel}
-      {!player.active && (
+      {g.state === 'running' && <AnalysisStatus />}
+      {g.state === 'pending' && <Button variant="primary" onClick={() => void queueGames([g.id])}>Partie analysieren</Button>}
+      {r && !player.active && <Segmented<View> label="Ansicht" value={tab} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'zuege', label: 'Zug für Zug' }, { value: 'zahlen', label: 'Zahlen' }]} />}
+      {r && story && tab === 'ueberblick' && (
+        <>
+          <CoachSays line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
+            {story.facts.map((t) => <p key={t}>{t}</p>)}
+          </CoachSays>
+          <dl className="grid grid-cols-2 rounded-lg bg-surface py-3 text-center">
+            <div><dd className="display text-4xl font-extrabold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
+            <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
+          </dl>
+          {r.moments.length > 0 && <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
+          {(errors.length > 0 || top >= 0) && (
+            <Panel title="Die wichtigsten Momente">
+              <div className="grid grid-cols-1 gap-1">
+                {[...errors.map((m) => m.ply), ...(top >= 0 ? [top] : [])].sort((a, b) => a - b).map((p) => (
+                  <button key={p} onClick={() => go(p + 1)} className="flex min-h-12 items-center gap-3 rounded-lg px-2 text-left hover:bg-accent-soft">
+                    <ClassBadge c={r.classes[p]!} />
+                    <span className="min-w-0 flex-1"><b>{CLASS_INFO[r.classes[p]!].name}:</b> {moveWords(moves[p]!)}</span>
+                    <span className="shrink-0 text-sm text-muted">Zug {moves[p]!.before.split(' ')[5]}</span>
+                  </button>
+                ))}
+              </div>
+            </Panel>
+          )}
+          <Panel title="Wer stand wann besser?">
+          <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
+          </Panel>
+        </>
+      )}
+      {!player.active && tab === 'zuege' && (
         <>
           {evNow && <EvalBar score={ply === moves.length && !evNow.best && Math.abs(evNow.cp ?? 0) === 10_000 ? { cp: null, mate: evNow.cp! > 0 ? 1 : -1 } : scoreOf(evNow)} />}
           <div className="grid grid-cols-4 gap-2">
@@ -103,12 +141,12 @@ export default function GameDetail() {
             <Button aria-label="Nächster Fehler" disabled={!r?.moments.some((m) => m.ply + 1 > ply)} onClick={() => jump(1)}>?? ⏭</Button>
           </div>
           {cur && cls && (
-            <Note tone={{ top: 'good', good: 'good', warn: 'warn', bad: 'bad', muted: 'info' }[CLASS_INFO[cls].tone] as 'good' | 'warn' | 'bad' | 'info'} icon={CLASS_INFO[cls].mark} title={`${who}: ${moveWords(cur)}`}>
+            <CoachNote tone={{ top: 'good', good: 'good', warn: 'warn', bad: cur.color === me ? 'bad' : 'info', muted: 'info' }[CLASS_INFO[cls].tone] as Tone} icon={CLASS_INFO[cls].mark} title={`${who}: ${moveWords(cur)}`} line={sayMove(cls, cur.color === me)} seed={ply} mood={cur.color === me ? undefined : 'normal'}>
               <p><b>{CLASS_INFO[cls].name}.</b> {isError ? '' : CLASS_INFO[cls].what}{cls === 'brilliant' && ' Drück auf „Wie geht es weiter?“, dann siehst du, warum.'}</p>
               {bad.map((t) => <p key={t}>{t}</p>)}
               {good.map((t) => <p key={t}>{t}</p>)}
-              {isError && evBefore && evNow && <p>{cur.color === me ? 'Deine Gewinnchance fällt' : 'Deine Gewinnchance steigt'} von {chance(evBefore)} % auf {chance(evNow)} %.{bad.length === 0 && ' Einen einzelnen klaren Grund gibt es nicht. Sieh dir an, wie es weitergeht.'}</p>}
-            </Note>
+              {isError && bad.length === 0 && evBefore && evNow && <p>{cur.color === me ? 'Deine Gewinnchance fällt' : 'Deine Gewinnchance steigt'} von {chance(evBefore)} % auf {chance(evNow)} %. Einen einzelnen klaren Grund gibt es nicht. Sieh dir an, wie es weitergeht.</p>}
+            </CoachNote>
           )}
           {better && (
             <Note tone="good" title={`Besser war: ${moveWords(better)}`}>
@@ -127,20 +165,13 @@ export default function GameDetail() {
               <p>Gelernt hast du: {r.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}{r.openingId ? ` (${openingById(r.openingId)?.name})` : ''}.</p>
             </Note>
           )}
+          <MoveList moves={moves} ply={ply} onSelect={go} classes={r?.classes} />
+          <LinkButton to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${g.myColor}`}>Stellung auf dem Analysebrett öffnen</LinkButton>
         </>
       )}
-      {r && (
+      {r && tab === 'zahlen' && !player.active && (
         <>
-          <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
-          {(worst || top >= 0) && (
-            <Panel title="Das Wichtigste">
-              <div className="grid grid-cols-1 gap-2">
-                {worst && <Button className="!justify-start text-left" onClick={() => go(worst.ply + 1)}><ClassBadge c={worst.cls} /><span>Teuerster Fehler: {moveWords(moves[worst.ply]!)}</span></Button>}
-                {top >= 0 && <Button className="!justify-start text-left" onClick={() => go(top + 1)}><ClassBadge c={r.classes[top]!} /><span>Bester Moment: {moveWords(moves[top]!)}</span></Button>}
-              </div>
-            </Panel>
-          )}
-          <Panel title="Alle Züge nach Art" aside="Zum Springen antippen">
+          <Panel title="Alle Züge nach Art" aside="Antippen zeigt den Zug">
             <table className="w-full">
               <thead>
                 <tr className="text-sm text-muted">
@@ -178,22 +209,21 @@ export default function GameDetail() {
             </details>
             {r.leftBookAt !== null && <p className="mt-3 text-sm">Gelernte Eröffnung verlassen in <button className="font-semibold text-accent underline" onClick={() => go(r.leftBookAt! + 1)}>Zug {moves[r.leftBookAt]!.before.split(' ')[5]}</button>.</p>}
           </Panel>
-          {r.moments.length > 0 && <LinkButton variant="primary" to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : 'Die Fehler'} selbst verbessern</LinkButton>}
         </>
       )}
-      {g.state === 'running' && <AnalysisStatus />}
-      {g.state === 'pending' && <Button variant="primary" onClick={() => void queueGames([g.id])}>Partie analysieren</Button>}
-      <MoveList moves={moves} ply={ply} onSelect={go} classes={r?.classes} />
-      <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        <LinkButton to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${g.myColor}`}>Stellung untersuchen</LinkButton>
-        {g.source === 'pgn' && <Button onClick={() => void swap()}>Ich war {colorName(g.myColor === 'w' ? 'b' : 'w')}</Button>}
-        {confirm ? (
-          <Button variant="danger" onClick={async () => { await deleteGames(db, [g.id]); nav('/partien') }}>Wirklich löschen</Button>
-        ) : (
-          <Button variant="ghost" onClick={() => setConfirm(true)}>Partie löschen</Button>
-        )}
-      </div>
-      {g.url && <a className="text-sm font-semibold text-accent underline" href={g.url} target="_blank" rel="noreferrer">Im Original ansehen</a>}
+      {!player.active && (
+        <Fold title="Mehr">
+          <div className="flex flex-wrap items-center gap-2">
+            {g.source === 'pgn' && <Button onClick={() => void swap()}>Ich war {colorName(g.myColor === 'w' ? 'b' : 'w')}</Button>}
+            {confirm ? (
+              <Button variant="danger" onClick={async () => { await deleteGames(db, [g.id]); nav('/partien') }}>Wirklich löschen</Button>
+            ) : (
+              <Button variant="ghost" onClick={() => setConfirm(true)}>Partie löschen</Button>
+            )}
+            {g.url && <a className="inline-flex min-h-11 items-center font-semibold text-accent underline" href={g.url} target="_blank" rel="noreferrer">Im Original ansehen</a>}
+          </div>
+        </Fold>
+      )}
     </BoardLayout>
   )
 }

@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { queueGames, runQueue } from '../lib/analysis'
-import { db, type GameRow } from '../lib/db'
+import { db, type GameRow, type SrsCard } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
-import { dueCards, NEW_MISTAKES, waitingMistakes } from '../lib/srs'
+import { dueCards, mistakeGroups } from '../lib/srs'
 import { deleteGames, forgetDeleted } from '../lib/sync'
 import { formatDate } from '../lib/time'
 
@@ -16,7 +16,7 @@ const MARK = { Sieg: ['✓', 'text-good'], Niederlage: ['✕', 'text-bad'], Remi
 
 type Src = 'lichess' | 'chesscom' | 'pgn'
 
-function ImportPanel() {
+function ImportPanel({ main }: { main: boolean }) {
   const s = useSettings()
   const [src, setSrc] = useState<Src>('lichess')
   const [user, setUser] = useState<string | null>(null)
@@ -69,7 +69,7 @@ function ImportPanel() {
           <Segmented label="Anzahl" value={count} onChange={setCount} options={[10, 20, 50].map((v) => ({ value: v, label: `${v} Partien` }))} />
         )}
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={busy || (src === 'pgn' ? !pgn.trim() : !name)} onClick={() => void load()}>{busy ? 'Lädt …' : 'Laden'}</Button>
+          <Button variant={main ? 'primary' : 'secondary'} disabled={busy || (src === 'pgn' ? !pgn.trim() : !name)} onClick={() => void load()}>{busy ? 'Lädt …' : 'Laden'}</Button>
           {src === 'pgn' && <Button disabled={busy} onClick={() => file.current?.click()}>PGN-Datei wählen</Button>}
         </div>
         <Toggle label="Gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
@@ -79,18 +79,52 @@ function ImportPanel() {
   )
 }
 
-/** Wartende Fehler auf einmal wegwerfen */
-function Waiting({ ids }: { ids: string[] }) {
-  const n = ids.length
-  const [sure, setSure] = useState(false)
-  if (!sure) return <p className="mt-3 text-sm text-muted">{n} weitere {n === 1 ? 'wartet' : 'warten'}, jeden Tag kommen höchstens {NEW_MISTAKES} dazu. <button className="min-h-8 font-semibold text-accent underline" onClick={() => setSure(true)}>Wartende löschen</button></p>
+const ROUNDS = [5, 10, 20, 0] as const
+
+/** Eigene Fehler: selbst wählen, wie viele, und wegwerfen, was man nicht will. */
+function OwnMistakes({ cards, due }: { cards: SrsCard[]; due: number }) {
+  const s = useSettings()
+  const [tidy, setTidy] = useState(false)
+  const [ask, setAsk] = useState<{ ids: string[]; what: string } | null>(null)
+  if (!s) return null
+  if (!cards.length) return <p className="text-muted">Sobald eine deiner Partien analysiert ist, werden deine Fehler hier zu Übungen.</p>
+  const g = mistakeGroups(cards, Date.now())
+  /** Nur Mengen anbieten, die es auch gibt */
+  const sizes = ROUNDS.filter((v) => v === 0 || v < due)
+  const size = sizes.includes(s.mistakeRound) ? s.mistakeRound : 0
+  const n = size || due
   return (
-    <div className="mt-3 space-y-2">
-      <Note tone="warn" title={n === 1 ? 'Eine Übung löschen?' : `${n} Übungen löschen?`}>Deine Partien und ihre Analyse bleiben. Was du schon geübt hast, bleibt auch.</Note>
-      <div className="flex gap-2">
-        <Button variant="danger" onClick={() => void db.cards.bulkDelete(ids).then(() => setSure(false))}>Löschen</Button>
-        <Button onClick={() => setSure(false)}>Abbrechen</Button>
-      </div>
+    <div className="space-y-3">
+      {due > 0 ? (
+        <>
+          <p className="text-muted">{sizes.length > 1 ? 'Wie viele möchtest du üben? Die teuersten kommen zuerst.' : 'Finde diesmal den besseren Zug.'}</p>
+          {sizes.length > 1 && <Segmented label="Fehler je Runde" value={size} onChange={(mistakeRound) => void saveSettings({ mistakeRound })} options={sizes.map((v) => ({ value: v, label: v ? String(v) : `Alle ${due}` }))} />}
+          <LinkButton to="/partien/fehler" variant="primary" className="w-full">{n === 1 ? 'Eine Stellung üben' : `${n} Stellungen üben`}</LinkButton>
+        </>
+      ) : (
+        <>
+          <p className="text-muted">Für heute hast du alle geübt. Du kannst trotzdem weitermachen.</p>
+          <LinkButton to="/partien/fehler">Noch ein paar üben</LinkButton>
+        </>
+      )}
+      {!tidy ? (
+        <p className="text-sm text-muted">{cards.length} gespeichert · <button className="min-h-8 font-semibold text-accent underline" onClick={() => setTidy(true)}>Übungen löschen</button></p>
+      ) : ask ? (
+        <div className="space-y-2">
+          <Note tone="warn" title={ask.ids.length === 1 ? 'Eine Übung löschen?' : `${ask.ids.length} Übungen löschen?`}>{ask.what} Deine Partien und ihre Analyse bleiben.</Note>
+          <div className="flex gap-2">
+            <Button variant="danger" onClick={() => void db.cards.bulkDelete(ask.ids).then(() => { setAsk(null); setTidy(false) })}>Löschen</Button>
+            <Button onClick={() => setAsk(null)}>Abbrechen</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-2">
+          {g.klein.length > 0 && <Button onClick={() => setAsk({ ids: g.klein, what: 'Weg kommen nur kleinere Fehler, die Patzer bleiben.' })}>Nur kleine Fehler ({g.klein.length})</Button>}
+          {g.alt.length > 0 && <Button onClick={() => setAsk({ ids: g.alt, what: 'Weg kommt alles, was älter als 30 Tage ist.' })}>Älter als 30 Tage ({g.alt.length})</Button>}
+          <Button onClick={() => setAsk({ ids: g.alle, what: 'Weg kommen alle Übungen aus deinen Partien.' })}>Alle ({g.alle.length})</Button>
+          <Button variant="ghost" onClick={() => setTidy(false)}>Doch nicht</Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -117,8 +151,7 @@ export default function Games() {
     total: await db.games.count(),
     pending: await db.games.where('state').equals('pending').primaryKeys(),
     due: (await dueCards(['mistake'])).length,
-    cards: await db.cards.where('kind').equals('mistake').count(),
-    waiting: await waitingMistakes(),
+    cards: await db.cards.where('kind').equals('mistake').toArray(),
   }), [limit])
   if (!data) return <Loading />
   return (
@@ -127,15 +160,7 @@ export default function Games() {
         <div className="space-y-4">
           <AnalysisStatus />
           <Panel title="Aus eigenen Fehlern lernen">
-            {data.cards === 0 ? (
-              <p className="text-muted">Sobald eine deiner Partien analysiert ist, werden deine Fehler hier zu Übungen.</p>
-            ) : (
-              <>
-                <p className="mb-3 text-muted">{data.due ? `Heute ${data.due === 1 ? 'ist eine Stellung' : `sind ${data.due} Stellungen`} dran. Die teuersten Fehler kommen zuerst.` : 'Heute ist nichts fällig. Du kannst trotzdem üben.'}</p>
-                <LinkButton to="/partien/fehler" variant={data.due ? 'primary' : 'secondary'}>Fehler üben</LinkButton>
-                {data.waiting.length > 0 && <Waiting ids={data.waiting} />}
-              </>
-            )}
+            <OwnMistakes cards={data.cards} due={data.due} />
           </Panel>
           <Panel title="Spielen und ausprobieren">
             <div className="grid grid-cols-1 gap-2">
@@ -144,7 +169,7 @@ export default function Games() {
               <LinkButton to="/analyse">Analysebrett</LinkButton>
             </div>
           </Panel>
-          <ImportPanel />
+          <ImportPanel main={!data.due} />
         </div>
         <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-8 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
           {data.games.length === 0 && <p className="text-muted">Noch keine Partien. Lade welche von Lichess oder Chess.com, oder spiele gegen den Computer.</p>}

@@ -66,7 +66,7 @@ export function useLinePlayer(me: Color, resetKey: unknown) {
       arrows: futureArrows(moves.slice(i), me),
     },
     panel: (
-      <section aria-label={line.title} className="rounded-2xl border-2 border-accent bg-surface p-3">
+      <section aria-label={line.title} className="rounded-lg border-2 border-accent bg-surface p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="font-bold">{line.title}</p>
           <Button variant="ghost" className="!min-h-9 !px-2" aria-label="Vorführung schließen" onClick={() => setLine(null)}>✕</Button>

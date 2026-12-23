@@ -1,8 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { LineChart } from '../components/Charts'
-import { Bar, LinkButton, Loading, Page, Panel } from '../components/ui'
+import { CoachSays } from '../components/Coach'
+import { Bar, LinkButton, Loading, Page, Panel, Segmented } from '../components/ui'
 import { openingById } from '../data/openings'
 import { THEMES } from '../data/themes'
+import type { Say } from '../lib/coach'
 import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
 import { mean } from '../lib/eval'
@@ -18,7 +21,10 @@ const de = (n: number, digits = 1) => n.toLocaleString('de-DE', { minimumFractio
 const TooFew = ({ children }: { children: React.ReactNode }) => <p className="text-muted"><b className="text-ink">Noch zu wenig Daten.</b> {children}</p>
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
 
+type View = 'ueberblick' | 'partien' | 'taktik' | 'eroeffnungen'
+
 export default function Progress() {
+  const [view, setView] = useState<View>('ueberblick')
   const d = useLiveQuery(async () => {
     const [attempts, games, ratings, days, rep, s] = await Promise.all([db.attempts.toArray(), db.games.toArray(), db.ratings.orderBy('at').toArray(), db.days.toArray(), loadRepertoire(), getSettings()])
     return { attempts, games, ratings, days, rep, rating: (await currentRating(s.startRating)).rating }
@@ -39,10 +45,48 @@ export default function Progress() {
   const n = streak(active, now)
   const compare = (a: number, b: number, unit: string) => (Math.abs(a - b) < 0.05 ? 'gleich wie in den 10 davor' : `${a < b ? '↓ besser' : '↑ schlechter'} als in den 10 davor (${de(b)}${unit})`)
 
+  const trend: Say = !c ? 'wenig' : !c.before ? 'stand' : Math.abs(c.now.blunders - c.before.blunders) < 0.3 ? 'gleich' : c.now.blunders < c.before.blunders ? 'besser' : 'schlechter'
+  const top = weak?.[0]
+  const first = rating[0]?.rating
+  const big = (value: string, label: string, note?: string) => (
+    <div className="px-2 py-1 text-center">
+      <dd className="display text-3xl font-extrabold tabular-nums sm:text-4xl">{value}</dd>
+      <dt className="text-sm leading-tight text-muted">{label}</dt>
+      {note && <dd className="mt-1 text-sm">{note}</dd>}
+    </div>
+  )
+
   return (
-    <Page title="Fortschritt" lead={`${active.length} ${active.length === 1 ? 'Trainingstag' : 'Trainingstage'}${n >= 2 ? `, davon ${n} in Folge` : ''}`}>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Panel title="Beständigkeit" className="lg:col-span-2">
+    <Page title="Fortschritt">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Segmented<View> label="Ansicht" value={view} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'partien', label: 'Partien' }, { value: 'taktik', label: 'Taktik' }, { value: 'eroeffnungen', label: 'Eröffnung' }]} />
+        {view === 'ueberblick' && (
+          <>
+            <CoachSays line={trend} seed={done.length} mood={trend === 'besser' ? 'froh' : 'normal'}>
+              {c?.before && trend !== 'gleich' && <p>Zuletzt {de(c.now.blunders)} Patzer pro Partie, in den {c.before.games} Partien davor {de(c.before.blunders)}.</p>}
+              {!c && <p>Ab {MIN_GAMES} analysierten Partien siehst du hier mehr. Bisher: {done.length}.</p>}
+            </CoachSays>
+            <dl className="grid grid-cols-3 divide-x-2 divide-line rounded-lg bg-surface py-4">
+              {big(String(Math.round(d.rating)), 'Taktikwertung', rating.length >= 2 && first !== undefined ? `${d.rating >= first ? '+' : '−'}${Math.abs(Math.round(d.rating) - Math.round(first))} seit Beginn` : undefined)}
+              {big(c ? de(c.now.blunders) : '–', 'Patzer pro Partie', c ? undefined : 'Noch zu wenig Daten')}
+              {big(String(active.length), active.length === 1 ? 'Trainingstag' : 'Trainingstage', n >= 2 ? `${n} in Folge` : undefined)}
+            </dl>
+            {top ? (
+              <Panel title={`Das bringt dir am meisten: ${top.title}`}>
+                <p className="mb-4 text-muted">{top.why}</p>
+                <LinkButton to={top.to} variant="primary" className="w-full">Jetzt trainieren</LinkButton>
+              </Panel>
+            ) : (
+              <Panel title="Dein nächster Schritt">
+                <p className="mb-4 text-muted">{weak ? 'Im Moment fällt nichts deutlich ab. Mach mit dem Tagesplan weiter.' : `Um deine größte Schwäche zu finden, braucht die App etwa 30 gelöste Aufgaben oder ${MIN_GAMES} analysierte Partien.`}</p>
+                <LinkButton to="/" variant="primary" className="w-full">Zum Tagesplan</LinkButton>
+              </Panel>
+            )}
+          </>
+        )}
+        {view === 'partien' && (
+          <>
+        <Panel title="Beständigkeit">
           {!c ? (
             <TooFew>Ab {MIN_GAMES} analysierten Partien siehst du hier, wie viele Patzer du pro Partie machst und wie stark dein Spiel schwankt. Bisher: {done.length}.</TooFew>
           ) : (
@@ -51,35 +95,13 @@ export default function Progress() {
                 <div><dt className="text-muted">Patzer pro Partie</dt><dd><span className="text-4xl font-bold tabular-nums">{de(c.now.blunders)}</span>{c.before && <span className="block text-sm">{compare(c.now.blunders, c.before.blunders, '')}</span>}</dd></div>
                 <div><dt className="text-muted">Schwankung der Genauigkeit</dt><dd><span className="text-4xl font-bold tabular-nums">± {de(c.now.spread)}</span><span className="block text-sm">Punkte um {Math.round(c.now.accuracy)} %{c.before && `, ${compare(c.now.spread, c.before.spread, '')}`}</span></dd></div>
               </dl>
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 ">
                 <LineChart title="Patzer je Partie" min={0} max={Math.max(4, ...last.map((g) => g.report!.blunders))} points={last.map((g) => ({ label: formatDate(g.at), y: g.report!.blunders }))} format={(y) => String(Math.round(y))} />
                 <LineChart title="Genauigkeit je Partie" min={0} max={100} band={{ from: Math.max(0, c.now.accuracy - c.now.spread), to: Math.min(100, c.now.accuracy + c.now.spread), label: 'übliche Schwankung' }} points={last.map((g) => ({ label: formatDate(g.at), y: g.report!.accuracy }))} format={(y) => `${Math.round(y)} %`} />
               </div>
               <p className="mt-2 text-sm text-muted">Berechnet aus deinen letzten {c.now.games} analysierten Partien. Weniger Patzer und kleinere Schwankungen bringen auf deinem Niveau am meisten.</p>
             </>
           )}
-        </Panel>
-
-        <Panel title="Deine größten Schwächen" className="lg:col-span-2">
-          {!weak ? (
-            <TooFew>Löse etwa 30 Aufgaben oder lass {MIN_GAMES} Partien analysieren.</TooFew>
-          ) : weak.length === 0 ? (
-            <p className="text-muted">Im Moment fällt nichts deutlich ab. Mach mit dem Tagesplan weiter.</p>
-          ) : (
-            <ol className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-              {weak.map((w, i) => (
-                <li key={w.key} className="flex flex-col gap-2 rounded-xl bg-sunken p-3">
-                  <p className="font-bold">{i + 1}. {w.title}</p>
-                  <p className="flex-1 text-muted">{w.why}</p>
-                  <LinkButton to={w.to} variant={i === 0 ? 'primary' : 'secondary'}>Jetzt trainieren</LinkButton>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
-
-        <Panel title="Taktikwertung">
-          {rating.length < 2 ? <TooFew>Der Verlauf beginnt, sobald du an zwei Tagen Aufgaben gelöst hast. Aktuell: {Math.round(d.rating)}.</TooFew> : <LineChart title="Wertung am Ende des Tages" points={rating.slice(-90).map((r) => ({ label: dayLabel(r.day), y: r.rating }))} format={(y) => String(Math.round(y))} />}
         </Panel>
 
         <Panel title="Genauigkeit je Partiephase">
@@ -92,6 +114,32 @@ export default function Progress() {
                 </li>
               ))}
             </ul>
+          )}
+        </Panel>
+
+          </>
+        )}
+        {view === 'taktik' && (
+          <>
+        <Panel title="Taktikwertung">
+          {rating.length < 2 ? <TooFew>Der Verlauf beginnt, sobald du an zwei Tagen Aufgaben gelöst hast. Aktuell: {Math.round(d.rating)}.</TooFew> : <LineChart title="Wertung am Ende des Tages" points={rating.slice(-90).map((r) => ({ label: dayLabel(r.day), y: r.rating }))} format={(y) => String(Math.round(y))} />}
+        </Panel>
+
+        <Panel title="Deine größten Schwächen">
+          {!weak ? (
+            <TooFew>Löse etwa 30 Aufgaben oder lass {MIN_GAMES} Partien analysieren.</TooFew>
+          ) : weak.length === 0 ? (
+            <p className="text-muted">Im Moment fällt nichts deutlich ab. Mach mit dem Tagesplan weiter.</p>
+          ) : (
+            <ol className="grid grid-cols-1 gap-3 ">
+              {weak.map((w, i) => (
+                <li key={w.key} className="flex flex-col gap-2 rounded-xl bg-sunken p-3">
+                  <p className="font-bold">{i + 1}. {w.title}</p>
+                  <p className="flex-1 text-muted">{w.why}</p>
+                  <LinkButton to={w.to} >Jetzt trainieren</LinkButton>
+                </li>
+              ))}
+            </ol>
           )}
         </Panel>
 
@@ -108,7 +156,10 @@ export default function Progress() {
           )}
         </Panel>
 
-        <div className="space-y-4">
+          </>
+        )}
+        {view === 'eroeffnungen' && (
+          <>
           <Panel title="Ergebnisse nach Eröffnung">
             {openings.length === 0 ? <TooFew>Lade Partien oder spiele gegen den Computer.</TooFew> : (
               <table className="w-full text-left">
@@ -128,7 +179,8 @@ export default function Progress() {
             </ul>
             <p className="mt-3 text-sm text-muted">Sicher heißt: Du wirst die Stellung voraussichtlich noch in einer Woche wissen.</p>
           </Panel>
-        </div>
+          </>
+        )}
       </div>
     </Page>
   )

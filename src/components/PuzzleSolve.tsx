@@ -9,6 +9,7 @@ import { isSolution, puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
+import { CoachNote } from './Coach'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
@@ -175,18 +176,18 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
         </Note>
       )}
       {phase === 'wrong' && wrong && (
-        <Note tone="bad" title={`Nicht die Lösung: ${moveWords(wrong)}`}>
+        <CoachNote tone="bad" title={`Nicht die Lösung: ${moveWords(wrong)}`} line={quick ? null : 'falsch'} seed={puzzle.id + wrong.san}>
           {!quick && ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
           {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
           {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
           {fast && !quick && <p>Das ging sehr schnell. Geh vor dem ersten Zug alle Schachs und Schlagzüge durch.</p>}
-        </Note>
+        </CoachNote>
       )}
       {over && !quick && (
-        <Note tone={reported.current && phase === 'solved' && wrong === null && hints < 3 ? 'good' : 'info'} title={phase === 'solved' ? 'Gelöst' : 'So geht es'}>
+        <CoachNote tone={phase === 'solved' && hints < 3 ? 'good' : 'info'} title={phase === 'solved' ? 'Gelöst' : 'So geht es'} line={phase === 'shown' ? 'gezeigt' : hints > 0 ? 'hilfe' : 'richtig'} seed={puzzle.id}>
           {explainGood(start.current.after, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
           {theme && <p><b>{theme.name}:</b> {theme.what}</p>}
-        </Note>
+        </CoachNote>
       )}
       {player.panel}
       {!quick && !player.active && (over || (phase === 'wrong' && (ref.state?.verdict?.reply.length ?? 0) > 1)) && (

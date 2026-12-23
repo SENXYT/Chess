@@ -62,7 +62,7 @@ export function buildPlan(x: PlanInput): Plan {
   }
   if (x.due.mistake) {
     const n = cap(x.due.mistake, own * 0.7, MIN.mistake)
-    review.push({ id: 'mistake-review', kind: 'mistake-review', title: 'Eigene Fehler verbessern', count: n, minutes: n * MIN.mistake, why: `${plural(x.due.mistake, 'Eine Stellung', 'Stellungen')} aus deinen eigenen Partien ${x.due.mistake === 1 ? 'ist' : 'sind'} dran. Finde diesmal den besseren Zug.${more(n, x.due.mistake)}` })
+    review.push({ id: 'mistake-review', kind: 'mistake-review', title: 'Eigene Fehler verbessern', count: n, minutes: n * MIN.mistake, why: `${plural(n, 'Eine Stellung', 'Stellungen')} aus deinen eigenen Partien. Finde diesmal den besseren Zug.` })
     own -= n * MIN.mistake
   }
 

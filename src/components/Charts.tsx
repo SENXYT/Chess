@@ -75,7 +75,7 @@ export function EvalChart({ wins, ply, moments, onSelect }: { wins: number[]; pl
         ref={ref}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-24 w-full cursor-pointer touch-pan-y rounded-lg border border-line bg-[#24363a]"
+        className="h-24 w-full cursor-pointer touch-pan-y rounded-lg border border-line bg-[#1b2745]"
         role="slider"
         aria-label="Bewertungsverlauf der Partie"
         aria-valuemin={0}
@@ -85,16 +85,16 @@ export function EvalChart({ wins, ply, moments, onSelect }: { wins: number[]; pl
         onPointerDown={at}
         onPointerMove={(e) => e.buttons > 0 && at(e)}
       >
-        <polygon points={`0,${H} ${wins.map((w, i) => `${x(i)},${y(w)}`).join(' ')} ${W},${H}`} fill="#fbfaf5" />
-        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="#7f9ca3" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} stroke="#c97a10" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+        <polygon points={`0,${H} ${wins.map((w, i) => `${x(i)},${y(w)}`).join(' ')} ${W},${H}`} fill="#f3f6fb" />
+        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="#7c95b8" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} stroke="#dba400" strokeWidth="3" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="relative h-5" aria-hidden>
         {moments.map((m) => (
           <span key={m.ply} className={`absolute -translate-x-1/2 text-xs font-bold ${m.bad ? 'text-bad' : 'text-warn'}`} style={{ left: `${Math.max(2, Math.min(98, ((m.ply + 1) / n) * 100))}%` }}>{m.label}</span>
         ))}
       </div>
-      <figcaption className="text-sm text-muted">Hell = Chancen von Weiß, dunkel = Chancen von Schwarz. Tippe hinein, um zu springen.</figcaption>
+      <figcaption className="text-sm text-muted">Hell = Weiß, dunkel = Schwarz. Tippe hinein, um den Zug zu sehen.</figcaption>
     </figure>
   )
 }

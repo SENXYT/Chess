@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink hover:brightness-110 disabled:opacity-50',
-  secondary: 'bg-surface text-ink border border-line hover:border-accent disabled:opacity-50',
+  primary: 'bg-marker text-marker-ink border-b-4 border-marker-edge hover:brightness-105 active:translate-y-0.5 active:border-b-2 disabled:opacity-50',
+  secondary: 'bg-surface text-ink border-2 border-line hover:border-accent disabled:opacity-50',
   ghost: 'text-accent hover:bg-accent-soft disabled:opacity-40',
-  danger: 'bg-surface text-bad border border-bad hover:bg-bad-soft',
+  danger: 'bg-surface text-bad border-2 border-bad hover:bg-bad-soft',
 }
-const BASE = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-center text-base font-semibold leading-tight transition'
+const BASE = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-base font-semibold leading-tight transition'
 
 export function Button({ variant = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return <button type="button" {...p} className={`${BASE} ${VARIANTS[variant]} ${className}`} />
@@ -28,7 +28,7 @@ export function Page({ title, lead, back, actions, children }: { title: string; 
       <header className="mb-5 flex items-start gap-2">
         {back && <BackLink to={back} />}
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">{title}</h1>
+          <h1 className="text-3xl font-extrabold leading-tight lg:text-4xl">{title}</h1>
           {lead && <p className="mt-1 max-w-prose text-muted">{lead}</p>}
         </div>
         {actions}
@@ -48,10 +48,10 @@ export function BackLink({ to, label = 'Zurück' }: { to: string; label?: string
 
 export function Panel({ title, children, className = '', aside }: { title?: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
-    <section className={`rounded-2xl border border-line bg-surface p-4 ${className}`}>
+    <section className={`rounded-lg bg-surface p-4 sm:p-5 ${className}`}>
       {(title || aside) && (
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          {title && <h2 className="text-lg font-bold">{title}</h2>}
+          {title && <h2 className="text-xl font-bold leading-tight">{title}</h2>}
           {aside && <div className="text-sm text-muted">{aside}</div>}
         </div>
       )}
@@ -62,14 +62,14 @@ export function Panel({ title, children, className = '', aside }: { title?: stri
 
 export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-sunken p-1">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-lg bg-sunken p-1">
       {options.map((o) => (
         <button
           key={String(o.value)}
           role="radio"
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${o.value === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
+          className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 sm:px-3 text-sm font-semibold ${o.value === value ? 'bg-ink text-bg' : 'text-muted hover:text-ink'}`}
         >
           {o.label}
         </button>
@@ -89,7 +89,7 @@ export function Bar({ value, label, tone = 'accent' }: { value: number; label: s
 }
 
 export type Tone = 'good' | 'bad' | 'warn' | 'info'
-const NOTE: Record<Tone, { cls: string; icon: string }> = {
+export const NOTE: Record<Tone, { cls: string; icon: string }> = {
   good: { cls: 'bg-good-soft text-good', icon: '✓' },
   bad: { cls: 'bg-bad-soft text-bad', icon: '✕' },
   warn: { cls: 'bg-warn-soft text-warn', icon: '!' },
@@ -141,3 +141,17 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 export const inputCls = 'min-h-11 w-full rounded-xl border border-line bg-bg px-3 py-2 text-base text-ink placeholder:text-muted'
+
+/** Zugeklappter Abschnitt: erst die Überschrift mit einer Zahl, Einzelheiten auf Wunsch. */
+export function Fold({ title, aside, open, children }: { title: string; aside?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group rounded-lg bg-surface">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <h2 className="flex-1 text-lg font-bold leading-tight">{title}</h2>
+        {aside && <span className="text-right text-sm text-muted">{aside}</span>}
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-accent transition-transform group-open:rotate-180"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className="px-4 pb-4 sm:px-5 sm:pb-5">{children}</div>
+    </details>
+  )
+}

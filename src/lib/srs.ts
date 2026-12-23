@@ -52,28 +52,22 @@ export async function ensureCard(id: string, kind: CardKind, payload: Payload, a
   })
 }
 
-/** So viele eigene Fehler kommen pro Tag neu dazu. Der Rest wartet, ohne als Rückstand zu zählen. */
-export const NEW_MISTAKES = 5
 const isNew = (c: SrsCard) => c.kind === 'mistake' && !c.lastDay
+/** Verlorene Gewinnchance in Prozentpunkten */
 const cost = (c: SrsCard) => (c.mistake?.drop ? c.mistake.drop[0] - c.mistake.drop[1] : 0)
 
-/** Alle Karten, die heute (bis zum Ende des Trainingstages) dran sind. Älteste zuerst. */
+/** Alle Karten, die heute (bis zum Ende des Trainingstages) dran sind: erst Wiederholungen, dann neue eigene Fehler, die teuersten zuerst. */
 export async function dueCards(kinds?: CardKind[], now = Date.now(), d: TrainerDb = db): Promise<SrsCard[]> {
   const today = dayKey(now)
   const cards = await d.cards.where('due').below(dayEnd(now)).sortBy('due')
   const due = cards.filter((c) => c.lastDay !== today && (!kinds || kinds.includes(c.kind)))
-  const fresh = due.filter(isNew)
-  if (!fresh.length) return due
-  // Heute schon begonnene zählen mit, sonst käme nach jeder Runde Nachschub.
-  const begun = await d.cards.where('kind').equals('mistake').filter((c) => c.lastDay === today && c.fsrs.reps === 1).count()
-  fresh.sort((a, b) => cost(b) - cost(a) || b.createdAt - a.createdAt)
-  return [...due.filter((c) => !isNew(c)), ...fresh.slice(0, Math.max(0, NEW_MISTAKES - begun))]
+  return [...due.filter((c) => !isNew(c)), ...due.filter(isNew).sort((a, b) => cost(b) - cost(a) || b.createdAt - a.createdAt)]
 }
 
-/** Nummern der eigenen Fehler, die noch nie geübt wurden und auch heute nicht dran sind */
-export async function waitingMistakes(now = Date.now(), d: TrainerDb = db): Promise<string[]> {
-  const today = new Set((await dueCards(['mistake'], now, d)).map((c) => c.id))
-  return (await d.cards.where('kind').equals('mistake').filter((c) => isNew(c) && !today.has(c.id)).primaryKeys()) as string[]
+/** Gruppen zum Aufräumen der eigenen Fehler. „Klein“ = kein Patzer (weniger als 20 Punkte Gewinnchance verloren). */
+export function mistakeGroups(cards: SrsCard[], now: number): { klein: string[]; alt: string[]; alle: string[] } {
+  const ids = (f: (c: SrsCard) => boolean) => cards.filter(f).map((c) => c.id)
+  return { klein: ids((c) => !!c.mistake?.drop && cost(c) < 20), alt: ids((c) => c.createdAt < now - 30 * 86_400_000), alle: ids(() => true) }
 }
 
 /** „Sitzt“ = FSRS erwartet, dass die Stellung mindestens etwa eine Woche im Kopf bleibt. */

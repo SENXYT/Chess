@@ -119,7 +119,7 @@ export default function AnalysisBoard() {
         <Button onClick={() => { setStart(START_FEN); setMoves([]); setPly(0) }}>Grundstellung</Button>
         <LinkButton to={`/partien/computer?fen=${encodeURIComponent(fen)}`}>Ab hier gegen den Computer</LinkButton>
       </div>
-      <details className="rounded-2xl border border-line bg-surface p-4">
+      <details className="rounded-lg bg-surface p-4">
         <summary className="cursor-pointer font-semibold">Stellung oder Partie einfügen</summary>
         <textarea aria-label="FEN oder PGN" value={input} onChange={(e) => setInput(e.target.value)} rows={3} className={`${inputCls} mt-3`} placeholder="FEN oder PGN" />
         {inputError && <p className="mt-1 text-bad">✕ {inputError}</p>}

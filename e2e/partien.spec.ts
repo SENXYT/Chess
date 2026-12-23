@@ -24,10 +24,15 @@ test('Partie laden, analysieren, aus dem Fehler lernen', async ({ page }) => {
   await expect(page.getByText('1 neue Partie geladen')).toBeVisible()
   await expect(page.getByText('1 Patzer')).toBeVisible({ timeout: 60_000 })
   await page.getByRole('link', { name: /gegen Anna/ }).click()
-  await page.getByRole('button', { name: 'Nächster Fehler' }).click()
+  // Überblick: Der Coach erzählt die Partie, das Brett zeigt schon den Moment, in dem sie gekippt ist
+  await expect(page.getByText(/Gekippt ist die Partie in Zug 3: Springer nach f6/)).toBeVisible()
+  await expectFen(page, 'r1bqkb1r/pppp1ppp/2n2n2')
+  await page.getByRole('radio', { name: 'Zahlen' }).click()
+  await page.getByRole('button', { name: /Patzer, du: 1/ }).click()
   await expect(page.getByText('Du: Springer nach f6')).toBeVisible()
   await expect(page.getByText('Danach kann der Gegner in einem Zug mattsetzen: Dame schlägt Bauer auf f7, Matt.')).toBeVisible()
   await expect(page.getByText(/Matt/).first()).toBeVisible()
+  await page.getByRole('radio', { name: 'Überblick' }).click()
   await page.getByRole('link', { name: 'Den Fehler selbst verbessern' }).click()
   await expect(page.getByText('Finde hier einen besseren Zug')).toBeVisible()
   await move(page, 'g8f6')
@@ -93,14 +98,14 @@ test('Partie gegen den Computer: Coach warnt, Stand bleibt nach dem Neuladen, au
   await expectFen(page, fen!)
   await page.getByRole('button', { name: 'Aufgeben' }).click()
   await page.getByRole('button', { name: 'Wirklich aufgeben' }).click()
-  await expect(page.getByText('Verloren')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Du hast aufgegeben.' })).toContainText('Verloren')
 })
 
 test('Endspiel: Matt in der Ecke wird gewertet, freie Stellung wird geprüft', async ({ page }) => {
   await page.goto('./#/partien/computer?fen=' + encodeURIComponent('7k/8/6K1/8/8/8/8/R7 w - - 0 1'))
   await page.getByRole('button', { name: 'Partie starten' }).click()
   await move(page, 'a1a8')
-  await expect(page.getByText('Gewonnen')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Gewonnen' })).toBeVisible()
   await page.goto('./#/partien/computer?fen=quatsch')
   await page.getByRole('button', { name: 'Partie starten' }).click()
   await expect(page.getByText('Diese Stellung ist nicht möglich')).toBeVisible()
@@ -137,4 +142,49 @@ test('Partien aufräumen: auswählen, löschen, kommen beim Laden nicht zurück'
   await page.getByRole('button', { name: '3 löschen' }).click()
   await page.getByRole('button', { name: 'Ja, löschen' }).click()
   await expect(page.getByText('Noch keine Partien.')).toBeVisible()
+})
+
+test('Eigene Fehler: Anzahl selbst wählen, Gruppen löschen', async ({ page }) => {
+  await ready(page)
+  // 30 echte Übungen derselben Art anlegen: halb kleine Fehler, halb Patzer
+  await page.evaluate(async () => {
+    const d = await new Promise<IDBDatabase>((r, j) => { const q = indexedDB.open('schach-trainer'); q.onsuccess = () => r(q.result); q.onerror = j })
+    const t = d.transaction('cards', 'readwrite')
+    for (let i = 0; i < 30; i++)
+      t.objectStore('cards').put({
+        id: `mi:t${i}:5`, kind: 'mistake', due: Date.now() - 1000, lastDay: '', createdAt: Date.now(),
+        fsrs: { due: new Date(), stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, reps: 0, lapses: 0, state: 0, learning_steps: 0 },
+        mistake: { gameId: `t${i}`, ply: 5, fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', played: 'Nf6', best: 'g7g6', bestLine: ['g7g6'], accepted: ['g7g6'], explanation: [], motifs: [], label: 'Test', drop: [50, i % 2 ? 40 : 0] },
+      })
+    await new Promise((r) => { t.oncomplete = r })
+  })
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: '5', exact: true }).click()
+  await page.getByRole('link', { name: '5 Stellungen üben' }).click()
+  await expect(page.getByText('1 / 5')).toBeVisible()
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: 'Alle 30' }).click()
+  await expect(page.getByRole('link', { name: '30 Stellungen üben' })).toBeVisible()
+  await page.getByRole('button', { name: 'Übungen löschen' }).click()
+  await page.getByRole('button', { name: 'Nur kleine Fehler (15)' }).click()
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click()
+  await expect(page.getByRole('link', { name: '15 Stellungen üben' })).toBeVisible()
+})
+
+test('Coach wählen, wechseln und abschalten', async ({ page }) => {
+  await ready(page)
+  await page.goto('./#/')
+  await expect(page.getByText('Wer soll dich trainieren?')).toBeVisible()
+  await page.getByRole('radio', { name: /Konrad/ }).click()
+  await expect(page.getByText('Wer soll dich trainieren?')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Konrad, dein Coach' })).toBeVisible()
+  await page.goto('./#/partien/computer?fen=' + encodeURIComponent('7k/8/6K1/8/8/8/8/R7 w - - 0 1'))
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await move(page, 'a1a8')
+  await expect(page.getByRole('status').filter({ hasText: 'Gewonnen' }).getByRole('img', { name: 'Konrad, dein Coach' })).toBeVisible()
+  await page.goto('./#/einstellungen')
+  await page.getByRole('radio', { name: 'Ohne Coach' }).click()
+  await page.goto('./#/')
+  await expect(page.getByRole('button', { name: 'Heutiges Training starten' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /dein Coach/ })).toHaveCount(0)
 })

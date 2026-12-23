@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { CoachSays } from '../components/Coach'
 import { ComputerGame } from '../components/ComputerGame'
 import { EndgamePlay } from '../components/EndgamePlay'
 import { LearnLine } from '../components/LearnLine'
@@ -63,7 +64,8 @@ export default function Training() {
       </div>
       {isComplete(session) || !block ? (
         <div className="flex flex-1 flex-col justify-center gap-4">
-          <h1 className="text-3xl font-bold">Training geschafft</h1>
+          <h1 className="text-3xl font-extrabold">Training geschafft</h1>
+          <CoachSays line="geschafft" seed={session.day + session.plan.round} mood="froh" />
           <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}Was noch nicht saß, kommt morgen von allein wieder.</p>
           <ul className="space-y-1">{session.plan.blocks.map((b) => <li key={b.id}><span aria-hidden className="mr-2 font-bold text-good">✓</span>{b.title}</li>)}</ul>
           <Button variant="primary" className="min-h-14" onClick={home}>Fertig</Button>
@@ -72,7 +74,7 @@ export default function Training() {
         <div className="flex flex-1 flex-col justify-center gap-4">
           {last && last.total > 0 && <p className="font-semibold text-good">✓ {last.solved} von {last.total} geschafft</p>}
           <p className="text-muted">{n === 0 ? 'Zuerst' : n === total - 1 ? 'Zum Schluss' : 'Als Nächstes'}, etwa {block.minutes} {block.minutes === 1 ? 'Minute' : 'Minuten'}</p>
-          <h1 className="text-3xl font-bold leading-tight">{block.title}</h1>
+          <h1 className="text-4xl font-extrabold leading-tight">{block.title}</h1>
           <p className="text-lg"><b>Warum heute:</b> {block.why}</p>
           <Button variant="primary" className="min-h-14 !text-lg" onClick={start}>Los geht’s</Button>
           <Button variant="ghost" onClick={() => void done(null)}>Diesen Block auslassen</Button>

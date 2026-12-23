@@ -29,7 +29,7 @@ export default function Account() {
     <Page title="Konto" back={s.onboarded ? '/einstellungen' : '/start'}>
       <div className="max-w-xl space-y-4">
         {body}
-        <details className="rounded-2xl border border-line bg-surface p-4">
+        <details className="rounded-lg bg-surface p-4">
           <summary className="cursor-pointer font-bold">Was wird gespeichert?</summary>
           <div className="mt-2 space-y-2 text-muted">
             <p>Deine E-Mail-Adresse, dein Fortschritt, deine Partien mit Analyse, eigene Varianten und Einstellungen. Der Lichess-Schlüssel bleibt nur auf diesem Gerät.</p>

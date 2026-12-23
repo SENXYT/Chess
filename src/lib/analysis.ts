@@ -184,7 +184,7 @@ export async function upgradeReports(): Promise<number> {
   return old.length
 }
 
-const MISTAKES_PER_GAME = 3
+const MISTAKES_PER_GAME = 5
 
 /** Analysiert eine Partie Stellung für Stellung. Jeder Schritt wird gespeichert, damit man jederzeit unterbrechen kann. */
 export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine = engine): Promise<void> {

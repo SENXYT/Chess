@@ -20,7 +20,7 @@ export default function Openings() {
     const total = o.lines.reduce((n, l) => n + l.total, 0)
     const solid = o.lines.reduce((n, l) => n + l.solid, 0)
     return (
-      <Link key={o.def.id} to={`/eroeffnungen/${o.def.id}`} className="block rounded-2xl border border-line bg-surface p-4 hover:border-accent">
+      <Link key={o.def.id} to={`/eroeffnungen/${o.def.id}`} className="block rounded-lg bg-surface p-4 ring-accent hover:ring-2">
         <span className="flex items-baseline justify-between gap-2">
           <span className="text-lg font-bold">{o.def.name}</span>
           <span className="shrink-0 rounded-full border border-line px-2 text-sm">{o.def.color === 'w' ? '○ Weiß' : '● Schwarz'}</span>
@@ -70,12 +70,12 @@ export default function Openings() {
             <p className="mb-3 max-w-prose text-muted">{ready ? 'Deine vier Start-Eröffnungen sitzen. Such dir eine neue aus.' : 'Am besten erst, wenn die Kernvarianten deiner vier Start-Eröffnungen sicher sitzen. Zu viele Eröffnungen auf einmal bringen dich nur durcheinander.'}</p>
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {group('spaeter', false).map((o) => (
-                <li key={o.def.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3">
+                <li key={o.def.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface p-3">
                   <span><b>{o.def.name}</b><br /><span className="text-sm text-muted">{o.def.color === 'w' ? 'Weiß' : 'Schwarz'}, {o.def.short}</span></span>
                   {ask === o.def.id ? (
                     <Button variant="danger" onClick={() => void db.openingStates.put({ id: o.def.id, unlocked: true })}>Trotzdem freischalten</Button>
                   ) : (
-                    <Button variant={ready ? 'primary' : 'secondary'} onClick={() => (ready ? void db.openingStates.put({ id: o.def.id, unlocked: true }) : setAsk(o.def.id))}>Freischalten</Button>
+                    <Button onClick={() => (ready ? void db.openingStates.put({ id: o.def.id, unlocked: true }) : setAsk(o.def.id))}>Freischalten</Button>
                   )}
                 </li>
               ))}

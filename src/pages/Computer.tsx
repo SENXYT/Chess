@@ -88,7 +88,7 @@ export default function Computer() {
               </div>
             )}
             {error && <Note tone="bad" title={error} />}
-            <Toggle label="Coach" hint="Warnt dich, bevor du einen groben Patzer spielst." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
+            <Toggle label="Vor Patzern warnen" hint="Dein Coach hält dich auf, bevor du einen groben Patzer spielst." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
             <Button variant="primary" className="w-full" onClick={start}>Partie starten</Button>
           </div>
         </Panel>

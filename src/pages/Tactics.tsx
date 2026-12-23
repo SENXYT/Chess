@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { Bar, LinkButton, Loading, Page, Panel } from '../components/ui'
+import { Bar, Fold, LinkButton, Loading, Page, Panel } from '../components/ui'
 import { LADDER, THEMES } from '../data/themes'
 import { db } from '../lib/db'
 import { ladderStage, themeStats } from '../lib/puzzles'
@@ -80,14 +80,13 @@ export default function Tactics() {
             </ol>
             <p className="mt-3 text-sm text-muted">Ein Motiv sitzt, wenn du mindestens 15 Aufgaben versucht und drei Viertel davon ohne Hilfe gelöst hast.</p>
           </Panel>
-          <details className="rounded-2xl border border-line bg-surface p-4">
-            <summary className="cursor-pointer text-lg font-bold">Weitere Motive</summary>
-            <ul className="mt-3 grid grid-cols-2 gap-2">
+          <Fold title="Weitere Motive">
+            <ul className="grid grid-cols-2 gap-2">
               {THEMES.slice(LADDER.length).map((t) => (
                 <li key={t.key}><LinkButton to={`/taktik/ueben?motiv=${t.key}`} className="h-full w-full !px-2 text-sm">{t.name}</LinkButton></li>
               ))}
             </ul>
-          </details>
+          </Fold>
         </div>
       </div>
     </Page>

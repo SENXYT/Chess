@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AttemptMode, Puzzle } from '../lib/db'
 import { recordAttempt } from '../lib/puzzles'
 import { PuzzleSolve } from './PuzzleSolve'
+import { CoachSays } from './Coach'
 import { Bar, Button, Loading, Note } from './ui'
 
 export interface RunSummary { solved: number; total: number }
@@ -98,7 +99,8 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
 export function RunResult({ s, onAgain, onExit }: { s: RunSummary; onAgain?: () => void; onExit: () => void }) {
   return (
     <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">{s.solved} von {s.total} gelöst</h1>
+      <h1 className="text-4xl font-extrabold">{s.solved} von {s.total} gelöst</h1>
+      {s.total > 0 && <CoachSays line={s.solved * 2 >= s.total ? 'richtig' : 'verlorenRunde'} seed={`${s.solved}/${s.total}`} mood={s.solved * 2 >= s.total ? 'froh' : 'normal'} />}
       <p className="text-muted">
         {s.solved === s.total ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} morgen zur Wiederholung zurück.`}
       </p>

@@ -69,7 +69,7 @@ function UpdateHint() {
   const { needRefresh: [need, setNeed], updateServiceWorker } = useRegisterSW()
   if (!need) return null
   return (
-    <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg lg:bottom-6">
+    <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-lg border-2 border-line bg-surface p-3 shadow-lg lg:bottom-6">
       <span className="flex-1">Eine neue Version ist da.</span>
       <Button variant="ghost" onClick={() => setNeed(false)}>Später</Button>
       <Button variant="primary" onClick={() => void updateServiceWorker(true)}>Laden</Button>
@@ -166,7 +166,7 @@ function Nav() {
       aria-label="Hauptmenü"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-r lg:border-t-0 lg:p-3"
     >
-      <p className="hidden px-3 pb-6 pt-3 text-xl font-bold lg:block">Schach-Trainer</p>
+      <p className="display hidden px-3 pb-6 pt-3 text-2xl font-extrabold leading-none lg:block">Schach-<br />Trainer</p>
       <ul className="mx-auto flex max-w-lg lg:flex-col lg:gap-1">
         {NAV.map((n) => (
           <li key={n.to} className={`min-w-0 flex-1 ${n.desktop ? 'hidden lg:block' : ''}`}>
@@ -174,12 +174,14 @@ function Nav() {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-base ${isActive ? 'text-accent lg:bg-accent-soft [&_svg]:stroke-[2.6]' : 'text-muted hover:text-ink'}`
+                `flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3 lg:text-base ${isActive ? 'text-ink lg:bg-marker lg:text-marker-ink [&_.nav-icon]:bg-marker [&_.nav-icon]:text-marker-ink' : 'text-muted hover:text-ink'}`
               }
             >
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                {n.icon}
-              </svg>
+              <span className="nav-icon rounded-md px-3 py-1 lg:p-0">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  {n.icon}
+                </svg>
+              </span>
               {n.label}
             </NavLink>
           </li>

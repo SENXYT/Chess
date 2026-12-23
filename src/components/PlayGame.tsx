@@ -10,6 +10,7 @@ import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
 import { useLinePlayer } from './LinePlayer'
+import { CoachNote } from './Coach'
 import { MoveIcon } from './Moves'
 import { BoardLayout, Button, Note } from './ui'
 
@@ -222,19 +223,26 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
       board={<Board fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
     >
       {warning && (
-        <Note tone="warn" title={`Moment, das ist gefährlich: ${moveWords(warning.move)}`}>
+        <CoachNote
+          tone="warn"
+          title={`Moment, das ist gefährlich: ${moveWords(warning.move)}`}
+          line="warnung"
+          seed={warning.move.san}
+          actions={
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button variant="primary" onClick={() => { setPending(null); setWarning(null) }}>Anderen Zug suchen</Button>
+              {!player.active && warning.pv.length > 1 && <Button onClick={() => player.start({ title: 'Das würde passieren', fen: warning.move.after, moves: warning.pv })}>▶ Zeigen</Button>}
+              <Button onClick={() => accept(warning.move)}>Trotzdem spielen</Button>
+            </div>
+          }
+        >
           {warning.reply && <p><b>Der Gegner antwortet:</b> {moveWords(warning.reply)} (roter Pfeil)</p>}
           {warning.text.map((t) => <p key={t}>{t}</p>)}
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button variant="primary" onClick={() => { setPending(null); setWarning(null) }}>Anderen Zug suchen</Button>
-            {!player.active && warning.pv.length > 1 && <Button onClick={() => player.start({ title: 'Das würde passieren', fen: warning.move.after, moves: warning.pv })}>▶ Zeigen</Button>}
-            <Button onClick={() => accept(warning.move)}>Trotzdem spielen</Button>
-          </div>
-        </Note>
+        </CoachNote>
       )}
       {player.panel}
       {failed && !over && <Note tone="warn" title="Stockfish antwortet nicht">Verlasse die Partie und öffne sie wieder. Dein Stand ist gespeichert.</Note>}
-      {over && <Note tone={won ? 'good' : draw ? 'info' : 'bad'} title={won ? 'Gewonnen' : draw ? 'Unentschieden' : 'Verloren'}><p>{resigned ? 'Du hast aufgegeben.' : `${end.reason}.`}</p></Note>}
+      {over && <CoachNote tone={won ? 'good' : draw ? 'info' : 'bad'} title={won ? 'Gewonnen' : draw ? 'Unentschieden' : 'Verloren'} line={won ? 'gewonnen' : draw ? 'remis' : 'verloren'} seed={moves.length}><p>{resigned ? 'Du hast aufgegeben.' : `${end.reason}.`}</p></CoachNote>}
       {over && after}
       {!over && !warning && (
         <>
@@ -249,9 +257,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, t
             </Note>
           )}
           {help?.kind === 'tipp' && (
-            <Note tone="info" title={help.step === 1 ? 'Diese Figur kann etwas Gutes' : moveWords(help.move)}>
+            <CoachNote tone="info" title={help.step === 1 ? 'Diese Figur kann etwas Gutes' : moveWords(help.move)}>
               {help.step === 1 ? <p>Findest du den Zug selbst?</p> : explainGood(fen, help.pv).map((t) => <p key={t}>{t}</p>)}
-            </Note>
+            </CoachNote>
           )}
           <div className="flex flex-wrap gap-2">
             {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
