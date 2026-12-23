@@ -184,8 +184,6 @@ export async function upgradeReports(): Promise<number> {
   return old.length
 }
 
-const MISTAKES_PER_GAME = 5
-
 /** Analysiert eine Partie Stellung für Stellung. Jeder Schritt wird gespeichert, damit man jederzeit unterbrechen kann. */
 export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine = engine): Promise<void> {
   let g = await db.games.get(id)
@@ -212,9 +210,8 @@ export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine 
   const report = buildReport(g, moves, evals, await repertoireLines(), await knownTheory())
   const done: GameRow = { ...g, evals, report, state: 'done' }
   if (!(await db.games.update(id, { evals, report, state: 'done' }))) return
-  // Nur die schlimmsten Fehler je Partie werden zu Übungen, sonst wird es zu viel.
-  const worst = mistakesOf(done, moves).sort((a, b) => report.losses[b.data.ply]! - report.losses[a.data.ply]!).slice(0, MISTAKES_PER_GAME)
-  for (const x of worst) await ensureCard(x.id, 'mistake', { mistake: x.data })
+  // Alle Fehler werden zu Übungen. Wie viele man übt, wählt man selbst (`mistakeRound`).
+  for (const x of mistakesOf(done, moves)) await ensureCard(x.id, 'mistake', { mistake: x.data })
 }
 
 // ---- Hintergrundlauf ----
