@@ -25,6 +25,12 @@ Atkinson Hyperlegible Next   SIL Open Font License 1.1   Braille Institute of Am
 Jost                         SIL Open Font License 1.1   The Jost* Project Authors
 Figurensatz „Linie“ eigene Zeichnung, Lizenz wie das Projekt
 
+Coaches und Stimmen
+-------------------
+Merlin, Sherlock Holmes, Robin Hood, Mulan, die Herzkönigin, Graf Dracula, Käpt’n Hook und die Grinsekatze stammen
+aus Sagen und Büchern, deren Urheberrechte abgelaufen sind. Zeichnungen und Sprüche sind eigene Arbeit.
+Die Stimmen sind künstlich erzeugt (Qwen3-TTS, Apache-2.0) und ahmen keinen echten Menschen nach.
+
 Daten
 -----
 Taktikaufgaben      CC0   https://database.lichess.org

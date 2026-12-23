@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import type { CoachId } from '../data/coaches'
 import { db } from './db'
 
 export interface Settings {
@@ -16,9 +17,9 @@ export interface Settings {
   chesscomUser: string
   explorerToken: string
   /** '' = noch nicht gewählt */
-  coachId: '' | 'frieda' | 'konrad' | 'jojo' | 'aus'
-  /** Sprüche und Erklärungen von selbst vorlesen */
-  coachVoice: boolean
+  coachId: '' | 'aus' | CoachId
+  /** Wann der Coach von selbst spricht: immer, nur beim Durchgehen einer Partie oder nur auf Antippen */
+  voice: 'immer' | 'partie' | 'tippen'
   /** So viele eigene Fehler je Runde, 0 = alle */
   mistakeRound: 5 | 10 | 20 | 0
   /** Hinweis auf die Eröffnungsstatistik ausgeblendet */
@@ -44,7 +45,7 @@ export const DEFAULTS: Settings = {
   chesscomUser: '',
   explorerToken: '',
   coachId: '',
-  coachVoice: false,
+  voice: 'partie',
   mistakeRound: 10,
   explorerHintOff: false,
   lastBackup: 0,

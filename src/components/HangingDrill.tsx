@@ -5,7 +5,8 @@ import type { Puzzle } from '../lib/db'
 import { puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
 import { Board } from './Board'
-import { BoardLayout, Button, Note } from './ui'
+import { CoachNote } from './Coach'
+import { BoardLayout, Button } from './ui'
 import { useKeys } from './useKeys'
 
 /** Warum ist die Figur auf `sq` zu gewinnen? Rein aus Angreifern, Verteidigern und Figurenwert. */
@@ -83,11 +84,11 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
         </p>
       </div>
       {checked && (
-        <Note tone={right ? 'good' : 'bad'} title={right ? 'Alles gefunden' : missed.length ? `${missed.length} übersehen` : 'Nicht alles davon hängt'}>
+        <CoachNote line={right ? 'richtig' : 'falsch'} seed={fen} tone={right ? 'good' : 'bad'} title={right ? 'Alles gefunden' : missed.length ? `${missed.length} übersehen` : 'Nicht alles davon hängt'}>
           {solution.map((s) => <p key={s}>{whyHanging(fen, s)}</p>)}
           {wrongPicks.map((s) => <p key={s}>{whySafe(fen, s)}</p>)}
           {solution.length === 0 && <p>Hier hängt nichts.</p>}
-        </Note>
+        </CoachNote>
       )}
       {checked ? <Button variant="primary" onClick={onNext}>Weiter</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : 'Es hängt nichts'}</Button>}
     </BoardLayout>

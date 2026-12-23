@@ -112,7 +112,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
         </div>
       )}
       {step < 2 && checked && (
-        <Note tone={right ? 'good' : 'bad'} title={right ? 'Genau' : missed.length ? `${missed.length} übersehen` : 'Nicht ganz'}>
+        <CoachNote line={right ? 'richtig' : 'falsch'} seed={fen + step} tone={right ? 'good' : 'bad'} title={right ? 'Genau' : missed.length ? `${missed.length} übersehen` : 'Nicht ganz'}>
           {step === 0 && (danger.length ? danger.map((d) => <p key={d.square}>{d.text}</p>) : <p>Es droht kein direkter Verlust.</p>)}
           {step === 0 && wrongPicks.map((x) => <p key={x}>{whySafe(fen, x)}</p>)}
           {step === 1 && (
@@ -124,7 +124,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
               {wrongPicks.map((x) => <p key={x}>{names([x])}: {new Chess(fen).get(x)!.color === me ? 'gehört dir.' : new Chess(fen).get(x)!.type === 'k' ? 'Der König zählt nicht.' : `wird gedeckt (${names(new Chess(fen).attackers(x, start.color))}).`}</p>)}
             </>
           )}
-        </Note>
+        </CoachNote>
       )}
       {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Es droht nichts' : 'Alles ist gedeckt'}</Button>)}
       {step === 3 && (

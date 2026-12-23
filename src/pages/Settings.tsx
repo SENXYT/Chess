@@ -6,7 +6,6 @@ import { syncText } from '../components/KontoStatus'
 import { OfflinePuzzles } from '../components/OfflinePuzzles'
 import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { importAll, saveBackupFile } from '../lib/backup'
-import { canSpeak } from '../lib/coach'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { saveSettings, useSettings } from '../lib/settings'
 import { formatDate } from '../lib/time'
@@ -69,7 +68,13 @@ export default function SettingsPage() {
 
         <Panel title="Dein Coach">
           <CoachPicker />
-          {canSpeak() && s.coachId !== 'aus' && <div className="mt-3"><Toggle label="Von selbst vorlesen" hint="Sonst nur, wenn du auf den Lautsprecher tippst." checked={s.coachVoice} onChange={(coachVoice) => void saveSettings({ coachVoice })} /></div>}
+          {s.coachId !== 'aus' && (
+            <>
+              <p className="mb-2 mt-4 font-semibold">Wann soll der Coach sprechen?</p>
+              <Segmented label="Wann soll der Coach sprechen?" value={s.voice} onChange={(voice) => void saveSettings({ voice })} options={[{ value: 'immer', label: 'Immer' }, { value: 'partie', label: 'Bei Partien' }, { value: 'tippen', label: 'Auf Tippen' }]} />
+              <p className="mt-2 text-sm text-muted">{{ immer: 'Der Coach spricht überall von selbst.', partie: 'Der Coach spricht von selbst, wenn ihr eine Partie durchgeht. Sonst tippst du auf den Lautsprecher.', tippen: 'Du hörst den Coach nur, wenn du auf den Lautsprecher tippst.' }[s.voice]}</p>
+            </>
+          )}
         </Panel>
 
         <Panel title="Aussehen">

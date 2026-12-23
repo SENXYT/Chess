@@ -94,6 +94,8 @@ export interface GameRow {
   state: AnalysisState
   evals: PlyEval[]
   report?: GameReport
+  /** Wann die Partie zuletzt mit dem Coach durchgegangen wurde */
+  reviewedAt?: number
 }
 
 export type MoveClass = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'

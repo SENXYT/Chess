@@ -3,11 +3,13 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
 import { autoResume } from './lib/analysis'
+import { coachById } from './lib/coach'
 import { startKonto } from './lib/konto'
 import { prefetchPuzzles } from './lib/puzzles'
 import { currentRating } from './lib/rating'
 import { getSettings, saveSettings, useSettings } from './lib/settings'
 import { setSound } from './lib/sound'
+import { prepareVoice } from './lib/stimme'
 
 const AnalysisBoard = lazy(() => import('./pages/AnalysisBoard'))
 const Tactics = lazy(() => import('./pages/Tactics'))
@@ -26,6 +28,7 @@ const Training = lazy(() => import('./pages/Training'))
 const Start = lazy(() => import('./pages/Start'))
 const Games = lazy(() => import('./pages/Games'))
 const GameDetail = lazy(() => import('./pages/GameDetail'))
+const Review = lazy(() => import('./pages/Review'))
 const MistakeTraining = lazy(() => import('./pages/MistakeTraining'))
 const Computer = lazy(() => import('./pages/Computer'))
 const Endgames = lazy(() => import('./pages/Endgames'))
@@ -35,7 +38,7 @@ const Account = lazy(() => import('./pages/Account'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
 /** Auf Übungsseiten stört das Hauptmenü nur. */
-const FOCUS = /^\/(start|training|partien\/(computer|fehler)|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
+const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/durchgehen)|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
 
 const NAV: { to: string; label: string; icon: ReactNode; desktop?: boolean }[] = [
   { to: '/', label: 'Heute', icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
@@ -93,6 +96,13 @@ function useApplySettings() {
     const t = setTimeout(() => void currentRating(s.startRating).then((r) => prefetchPuzzles(r.rating)).catch(() => {}), 4000)
     return () => clearTimeout(t)
   }, [s?.onboarded])
+  // Auch die Stimme des Coaches (rund 3 MB), damit er im Flugmodus sprechen kann
+  const coach = s?.onboarded && s.coachId !== 'aus' ? coachById(s.coachId || 'merlin').id : null
+  useEffect(() => {
+    if (!coach) return
+    const t = setTimeout(() => void prepareVoice(coach).catch(() => {}), 5000)
+    return () => clearTimeout(t)
+  }, [coach])
   useEffect(() => {
     if (!s) return
     setSound(s.sound)
@@ -130,6 +140,7 @@ export default function App() {
               <Route path="/partien" element={<Games />} />
               <Route path="/partien/computer" element={<Computer key={loc.search} />} />
               <Route path="/partien/fehler" element={<MistakeTraining />} />
+              <Route path="/partien/:id/durchgehen" element={<Review />} />
               <Route path="/partien/:id" element={<GameDetail />} />
               <Route path="/endspiele" element={<Endgames />} />
               <Route path="/endspiele/:id/:n" element={<EndgamePage />} />

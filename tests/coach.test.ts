@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildReport } from '../src/lib/analysis'
-import { COACHES, gameStory, say, sayMove, type Say } from '../src/lib/coach'
+import { COACHES, SAY_KEYS } from '../src/data/coaches'
+import { coachById, gameStory, say, sayMove } from '../src/lib/coach'
 import { playMoves, START_FEN } from '../src/lib/chess'
 import type { GameRow, PlyEval } from '../src/lib/db'
 
@@ -30,12 +31,18 @@ describe('Coach', () => {
   it('sagt zum selben Anlass immer dasselbe und wechselt sonst ab', () => {
     for (const c of COACHES) {
       expect(say(c.id, 'richtig', 'p1')).toBe(say(c.id, 'richtig', 'p1'))
-      expect(new Set(Array.from({ length: 60 }, (_, i) => say(c.id, 'richtig', `p${i}`))).size).toBe(5)
+      expect(new Set(Array.from({ length: 60 }, (_, i) => say(c.id, 'richtig', `p${i}`))).size).toBe(c.lines.richtig.length)
     }
   })
   it('behauptet in Sprüchen nichts über die Stellung', () => {
-    const keys: Say[] = ['richtig', 'falsch', 'hilfe', 'gezeigt', 'warnung', 'patzer', 'fehler', 'glanz', 'geschenk', 'stand', 'gleich']
-    for (const c of COACHES) for (const k of keys) for (let i = 0; i < 40; i++) expect(say(c.id, k, i)).not.toMatch(/\b[a-h][1-8]\b|\bMatt\b|Gabel|Fesselung/)
+    for (const c of COACHES) for (const k of SAY_KEYS) {
+      expect(c.lines[k].length, `${c.id} ${k}`).toBeGreaterThan(0)
+      for (const l of c.lines[k]) expect(l).not.toMatch(/\b[a-h][1-8]\b|\bMatt\b|Gabel|Fesselung|Schach!/)
+    }
+  })
+  it('versteht noch gespeicherte frühere Trainer', () => {
+    expect(coachById('konrad').id).toBe('herzkoenigin')
+    expect(coachById('gibtsnicht').id).toBe('merlin')
   })
   it('kommentiert nur auffällige Züge', () => {
     expect(sayMove('blunder', true)).toBe('patzer')

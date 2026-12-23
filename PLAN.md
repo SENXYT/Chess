@@ -13,9 +13,12 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 9. ☑ **Konten** – Anmelden, Abgleich zwischen Geräten, Konto löschen (README, Abschnitt „Konten“)
 10. ☑ **Aufräumen und Platz sparen** – Partien auswählen und löschen, Fehler-Übungen in kleinen Mengen, drei Fragen überarbeitet, Konto gepackt, Anleitung für den Lichess-Schlüssel
 11. ☑ **Coaches und neues Aussehen** – Frieda, Konrad und Jojo mit Vorlesen, Partie und Fortschritt mit Überblick zuerst, Tagesplan als Weg über das Brett, Zahl der Fehler-Übungen frei wählbar
+12. ☑ **Mehr Coaches, echte Stimmen, Partie durchgehen** – acht bekannte Figuren, aufgenommene Stimmen, der Coach führt durch die eigene Partie
 
 ## Entscheidungen
-- Coaches sind eigene Figuren (Bauer, Turm, Springer) mit festen Sprüchen, keine KI: kostenlos, offline, und sie können nichts Falsches über eine Stellung behaupten.
+- Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.
+- Coaches stammen aus rechtefreien Büchern und Sagen, weil die Seite öffentlich ist.
+- Coaches haben feste Sprüche, keine KI: kostenlos, offline, und sie können nichts Falsches über eine Stellung behaupten.
 - Drei Fragen: Bei „ungedeckt“ zählen auch Bauern. Verlangt wird nur, was man schlagen oder mit dem nächsten Zug angreifen kann; der Turm in der Ecke hinter seinem Bauern ist freiwillig. Die frühere Frage nach allen Schachs und Schlagzügen ist weg, weil die meisten davon schlecht waren.
 - Kein gemeinsamer Lichess-Schlüssel für alle: Er stünde für jeden lesbar in der Seite.
 - `@lichess-org/chessground` statt `chessground`: gleiches Brett, aber die aktuell gepflegte Fassung.

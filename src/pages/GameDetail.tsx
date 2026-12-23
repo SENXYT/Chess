@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Board, type Arrow } from '../components/Board'
 import { EvalChart } from '../components/Charts'
-import { CoachNote, CoachSays } from '../components/Coach'
+import { CoachNote, CoachSays, useCoach } from '../components/Coach'
 import { EvalBar } from '../components/EvalBar'
 import { useLinePlayer } from '../components/LinePlayer'
 import { ClassBadge, MoveList } from '../components/Moves'
@@ -13,7 +13,7 @@ import { BackLink, BoardLayout, Button, Fold, LinkButton, Loading, Note, Panel, 
 import { openingById } from '../data/openings'
 import { gameMoves, queueGames } from '../lib/analysis'
 import { colorName, START_FEN, tryMove, uciOf } from '../lib/chess'
-import { gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
+import { coachById, gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
 import { db, type MoveClass } from '../lib/db'
 import { CLASS_INFO, CLASS_ORDER, forColor, isErrorClass, scoreOf, winPercent } from '../lib/eval'
 import { explainGood, explainMistake } from '../lib/explain'
@@ -26,6 +26,7 @@ const pct = (x: number | null | undefined) => (x === null || x === undefined ? '
 export default function GameDetail() {
   const { id } = useParams()
   const nav = useNavigate()
+  const coach = useCoach()
   const g = useLiveQuery(async () => (await db.games.get(id ?? '')) ?? null, [id])
   /** null = noch nichts gewählt: Der Überblick zeigt dann den wichtigsten Moment. */
   const [chosen, setPly] = useState<number | null>(null)
@@ -81,7 +82,7 @@ export default function GameDetail() {
   const swap = async () => {
     // Andere Seite: Auswertung neu aus den gespeicherten Bewertungen ableiten
     await db.cards.where('id').startsWith(`mi:${g.id}:`).delete()
-    await db.games.update(g.id, { myColor: g.myColor === 'w' ? 'b' : 'w', report: undefined, state: 'pending' })
+    await db.games.update(g.id, { myColor: g.myColor === 'w' ? 'b' : 'w', report: undefined, state: 'pending', reviewedAt: undefined })
     if (g.state !== 'pending') await queueGames([g.id])
   }
 
@@ -112,7 +113,8 @@ export default function GameDetail() {
             <div><dd className="display text-4xl font-extrabold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
             <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
           </dl>
-          {r.moments.length > 0 && <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
+          <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/${encodeURIComponent(g.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
+          {r.moments.length > 0 && <LinkButton to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
           {(errors.length > 0 || top >= 0) && (
             <Panel title="Die wichtigsten Momente">
               <div className="grid grid-cols-1 gap-1">

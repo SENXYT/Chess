@@ -50,6 +50,14 @@ Wer die Seite für andere öffnet, speichert deren E-Mail-Adressen und braucht d
 
 **Testen ohne echtes Projekt:** `npm run e2e:konto` startet den Firebase-Emulator (braucht Java 21) und prüft Anmelden, Abgleich, Löschen und die Zugriffsregeln.
 
+## Stimmen der Coaches
+
+Die Stimmen sind fertige Aufnahmen in `public/stimmen` (je Coach rund 3 MB, geladen wird nur der gewählte). Erzeugt hat sie das freie Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) mit `npm run stimmen`. Kosten und geheime Schlüssel gibt es dadurch keine.
+
+- **Neue Sprüche** (`src/data/coaches.ts`) oder Erklärsätze (`src/data/stimmen-saetze.ts`): danach `npm run stimmen`. Aufgenommen wird nur, was noch fehlt. Was keine Aufnahme hat, bleibt stumm.
+- **Andere Stimme:** Beschreibung in `scripts/stimmen/stimmen.json` ändern, damit in Qwen3-TTS (VoiceDesign) eine neue Probe erzeugen und als `scripts/stimmen/<coach>.mp3` ablegen. Danach `npm run stimmen -- neu <coach>`.
+- **Andere Quelle, z. B. ElevenLabs:** Die Aufnahmen als WAV in den Zwischenspeicher `scripts/stimmen/cache/<coach>/` legen (Dateiname siehe `key` in `aufnehmen.py`) und `npm run stimmen -- packen` ausführen. An der App selbst ändert sich nichts. Der Schlüssel eines bezahlten Dienstes darf nie in die Seite, dort könnte ihn jeder auslesen.
+
 ## Zu zweit arbeiten
 
 Jede Person arbeitet auf einem eigenen Branch und führt ihn über einen Pull Request nach `main` zusammen. Alle, die die Seite öffnen, haben ihren eigenen Lernstand auf ihrem Gerät und in ihrem eigenen Konto. Regeln für den Code stehen in `CLAUDE.md`.

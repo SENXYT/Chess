@@ -40,6 +40,12 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'aufgaben-v1', cacheableResponse: { statuses: [200] } },
           },
+          {
+            // Stimmen der Coaches: Der Dateiname enthält eine Prüfsumme, alte Fassungen fallen nach und nach heraus.
+            urlPattern: ({ url }) => url.pathname.includes('/stimmen/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'stimmen-v1', cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 10 } },
+          },
         ],
       },
     }),

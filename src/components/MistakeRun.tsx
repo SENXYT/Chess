@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { tryMove, turnOf, uciOf, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { db, type SrsCard } from '../lib/db'
@@ -18,7 +18,14 @@ import { useKeys } from './useKeys'
 type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
 
 /** Eigene Fehler: erst selbst suchen, dann auflösen. */
-export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[]; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
+export function MistakeRun({ cards, title, talk, onDone, onExit }: {
+  cards: Pick<SrsCard, 'id' | 'mistake'>[]
+  title: string
+  /** Der Coach geht gerade die Partie durch: eine Stellung, ohne Abfrage-Kartei, mit eigener Frage und Fortschritt. */
+  talk?: { ask: ReactNode; progress: ReactNode }
+  onDone: (s: RunSummary) => void
+  onExit: () => void
+}) {
   const [queue, setQueue] = useState(() => cards.map((c) => ({ c, again: false })))
   const [i, setI] = useState(0)
   const [fb, setFb] = useState<Fb>(null)
@@ -47,6 +54,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
     if (graded.current) return
     graded.current = true
     if (cur.again) return
+    if (talk) { if (ok) solved.current++; return void logTime(performance.now() - t0.current) }
     if (ok) solved.current++
     else setQueue((q) => [...q, { c: cur.c, again: true }])
     void answerCard(cur.c.id, ok ? (hint ? 'hard' : 'good') : 'again')
@@ -101,10 +109,10 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
       top={
         <>
           <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
+          {talk ? talk.progress : <div className="flex-1">
             <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
             <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
+          </div>}
         </>
       }
       board={
@@ -121,7 +129,8 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
         />
       }
     >
-      {!over && !wrong && (
+      {!over && !wrong && talk?.ask}
+      {!over && !wrong && !talk && (
         <div>
           <p className="text-lg font-bold">Finde hier einen besseren Zug</p>
           <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
@@ -129,7 +138,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
       )}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
-        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>
+        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san} talk={!!talk}>
           {ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
           {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
           {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
@@ -137,7 +146,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
       )}
       {over && !player.active && (
         <>
-          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id}>
+          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id} talk={!!talk} also={talk && ['Das war das Problem an deinem Zug.', ...(d.explanation.length ? d.explanation : ['Deine Gewinnchance ist dadurch gesunken.'])]}>
             {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>
@@ -165,7 +174,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
           </>
         )}
       </div>
-      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
+      {fb?.kind !== 'checking' && !talk && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
     </BoardLayout>
   )
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { endgameById } from '../data/endgames'
 import { recordEndgame } from '../lib/endgames-store'
 import { PlayGame } from './PlayGame'
+import { CoachNote } from './Coach'
 import { Button, Note } from './ui'
 
 /** `id` = Endspiel:Nummer. Erst kurze Erklärung, dann gegen Stockfish ausspielen. */
@@ -39,7 +40,7 @@ export function EndgamePlay({ id, onDone, onExit }: { id: string; onDone: (ok: b
       onExit={onExit}
       after={
         <>
-          {ok !== null && <Note tone={ok ? 'good' : 'bad'} title={ok ? 'Ziel erreicht' : 'Ziel verfehlt'}><p>{ok ? 'Das Endspiel kommt zur Wiederholung zurück, damit es sitzt.' : 'Morgen kommt es wieder. Lies die Schritte noch einmal und versuche es gleich erneut.'}</p></Note>}
+          {ok !== null && <CoachNote line={ok ? 'richtig' : 'falsch'} seed={id + round} tone={ok ? 'good' : 'bad'} title={ok ? 'Ziel erreicht' : 'Ziel verfehlt'}><p>{ok ? 'Das Endspiel kommt zur Wiederholung zurück, damit es sitzt.' : 'Morgen kommt es wieder. Lies die Schritte noch einmal und versuche es gleich erneut.'}</p></CoachNote>}
           <div className="flex flex-wrap gap-2">
             <Button variant={ok ? 'primary' : 'secondary'} onClick={() => onDone(!!ok)}>Weiter</Button>
             <Button variant={ok ? 'secondary' : 'primary'} onClick={() => { setOk(null); setRound(round + 1) }}>Noch einmal</Button>

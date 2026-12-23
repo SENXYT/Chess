@@ -132,12 +132,12 @@ test('Drei Fragen: alles Ungedeckte zählt, Eingebautes ist freiwillig, jeder Zu
   const me = fen.split(' ')[1] as Color
   for (const t of threats(fen, me)) await tap(page, t.square)
   await page.getByRole('button', { name: /^Prüfen|^Es droht nichts/ }).click()
-  await expect(page.getByText('Genau')).toBeVisible()
+  await expect(page.getByText('✓Genau')).toBeVisible()
   await page.getByRole('button', { name: 'Nächste Frage' }).click()
   await expect(page.getByText('2. Was ist beim Gegner ungedeckt?')).toBeVisible()
   for (const x of loosePieces(fen, me === 'w' ? 'b' : 'w')) if (x.reach !== 'eingebaut') await tap(page, x.square)
   await page.getByRole('button', { name: /^Prüfen|^Alles ist gedeckt/ }).click()
-  await expect(page.getByText('Genau')).toBeVisible()
+  await expect(page.getByText('✓Genau')).toBeVisible()
   await page.getByRole('button', { name: 'Nächste Frage' }).click()
   await expect(page.getByText('3. Was ist dein bester Zug?')).toBeVisible()
   const quiet = new Chess(fen).moves({ verbose: true }).find((m) => !m.captured && !m.promotion && !/[+#]/.test(m.san))!

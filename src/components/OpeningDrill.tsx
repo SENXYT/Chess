@@ -8,6 +8,7 @@ import { moveWords } from '../lib/words'
 import { answerCard, ensureCard } from '../lib/srs'
 import type { DrillItem } from '../lib/repertoire'
 import { Board } from './Board'
+import { CoachNote } from './Coach'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import type { RunSummary } from './PuzzleRun'
 import { useKeys } from './useKeys'
@@ -140,11 +141,11 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'other' && <Note tone="info" title={moveWords(fb.move)}><p>{fb.text} Versuche es noch einmal.</p></Note>}
       {fb?.kind === 'wrong' && !player.active && (
-        <Note tone="bad" title={fb.move ? `Passt hier nicht: ${moveWords(fb.move)}` : `Hier kommt: ${words}`}>
+        <CoachNote tone="bad" line={fb.move ? 'falsch' : 'gezeigt'} seed={it.fen} title={fb.move ? `Passt hier nicht: ${moveWords(fb.move)}` : `Hier kommt: ${words}`}>
           {fb.verdict?.text.map((t) => <p key={t}>{t}</p>)}
           <p>{fb.move && `Richtig ist: ${words}. `}{it.why}</p>
           <p>Spiele den grünen Pfeil jetzt auf dem Brett.</p>
-        </Note>
+        </CoachNote>
       )}
       {player.panel}
       {!player.active && fb?.kind !== 'checking' && (
@@ -153,7 +154,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
           {ready && it.before.length > 0 && <Button onClick={() => player.start({ title: 'So kam es zu dieser Stellung', fen: START_FEN, moves: it.before, max: 99 })}>▶ Wie kam es dazu?</Button>}
         </div>
       )}
-      {right && <Note tone="good" title={`Richtig: ${words}`}><p>{it.why}</p></Note>}
+      {right && <CoachNote tone="good" line="richtig" seed={it.fen} title={`Richtig: ${words}`}><p>{it.why}</p></CoachNote>}
       {right ? <Button variant="primary" onClick={next}>Weiter</Button> : fb?.kind !== 'wrong' && <Button variant="ghost" onClick={reveal}>Weiß ich nicht</Button>}
     </BoardLayout>
   )

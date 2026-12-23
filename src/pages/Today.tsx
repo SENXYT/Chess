@@ -5,7 +5,7 @@ import { KontoHint } from '../components/KontoStatus'
 import { CoachFace, CoachPicker, useCoach } from '../components/Coach'
 import { Button, LinkButton, Loading, Panel } from '../components/ui'
 import { backupDue, saveBackupFile } from '../lib/backup'
-import { say } from '../lib/coach'
+import { coachById, outcomeText, resultOf, say } from '../lib/coach'
 import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
 import { kontoEnabled, useKonto } from '../lib/konto'
@@ -27,6 +27,7 @@ export default function Today() {
       plan: session?.plan ?? (await makePlan(0, now)),
       seconds: days.find((d) => d.day === dayKey(now))?.seconds ?? 0,
       streak: streak(days.filter((d) => d.planDone || d.seconds >= MIN_SECONDS).map((d) => d.day), now),
+      game: (await db.games.orderBy('at').reverse().limit(5).toArray()).find((g) => g.state === 'done' && !g.reviewedAt && now - g.addedAt < 14 * 86_400_000),
       started: (await db.attempts.count()) + (await db.cards.count()) > 0,
     }
   }, [s?.minutes, s?.style])
@@ -97,6 +98,12 @@ export default function Today() {
                 </li>
               </ol>
             </section>
+          )}
+          {data.game && (
+            <Panel title="Deine letzte Partie">
+              <p className="mb-3 text-muted">{data.game.white} – {data.game.black}, {outcomeText(resultOf(data.game), data.game.myColor)}</p>
+              <LinkButton to={`/partien/${encodeURIComponent(data.game.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
+            </Panel>
           )}
           <KontoHint />
           <AnalysisStatus />

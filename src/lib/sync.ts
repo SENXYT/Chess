@@ -101,7 +101,9 @@ export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row
       const [a, b] = [mine, theirs] as unknown as [GameRow, GameRow]
       if (a.myColor !== b.myColor) return fallback
       const score = (g: GameRow) => (g.state === 'done' ? 1 + (g.report?.v ?? 0) : 0)
-      return score(a) === score(b) ? fallback : score(a) > score(b) ? mine : theirs
+      const row = score(a) === score(b) ? fallback : score(a) > score(b) ? mine : theirs
+      const seen = Math.max(a.reviewedAt ?? 0, b.reviewedAt ?? 0)
+      return seen ? { ...row, reviewedAt: seen } : row
     }
     case 'days': {
       const [a, b] = [mine, theirs] as unknown as [DayRow, DayRow]

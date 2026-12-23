@@ -22,6 +22,9 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Partien nur über `deleteGames` löschen: Es nimmt die Übungen mit, wirkt auf allen Geräten und verhindert, dass die Partie beim nächsten Laden zurückkommt.
 - Eigene Fehler: alle stehen bereit, der Nutzer wählt die Menge je Runde (`mistakeRound`) und kann Gruppen löschen (`mistakeGroups`). Die Gesamtzahl nie als Rückstand oder Pflicht darstellen; im Tagesplan begrenzt die Zeit.
 - Coaches (`src/lib/coach.ts`, `src/components/Coach.tsx`): Sprüche bringen nur den Ton, nie eine Aussage über die Stellung. Fachliches kommt aus `explain.ts`, `facts.ts`, `gameStory`. Neue Rückmeldungen mit `CoachNote` statt `Note`, wenn der Coach sprechen soll; „Ohne Coach“ muss überall gehen.
+- Coaches sind nur Figuren, deren Rechte abgelaufen sind (Sagen, alte Bücher). Keine Film- oder Spielfiguren, keine Stimmen echter Menschen. Sprüche stehen in `src/data/coaches.ts`.
+- Stimmen (`src/lib/stimme.ts`): fertige Aufnahmen in `public/stimmen`, nie die Computerstimme des Geräts. Fachsätze laufen über `spokenForm` in eine kurze Form ohne Feldnamen aus `src/data/stimmen-saetze.ts`; was keine Aufnahme hat, bleibt stumm. Nach neuen Sprüchen oder Erklärsätzen `npm run stimmen` (`scripts/stimmen/aufnehmen.py`).
+- Partie durchgehen (`src/lib/review.ts`, `src/pages/Review.tsx`): Der Coach fragt erst, dann erklärt er. Vor der Frage nie den besseren Zug verraten.
 - Aussehen (`src/styles.css`): Tintenblau trägt, Gelb (`marker`, `variant="primary"`) zeigt genau den einen wichtigsten Schritt je Ansicht. Überschriften in Jost, Text in Atkinson Hyperlegible. Flächen ohne Rahmen.
 - Auswertungen: zuerst ein Überblick mit höchstens drei Zahlen und einem nächsten Schritt, Einzelheiten hinter Reitern oder `Fold`.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.

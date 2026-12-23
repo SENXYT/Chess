@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { runQueue } from '../lib/analysis'
 import { levelName } from '../lib/bot'
 import { saveCurrent, storeComputerGame, type CurrentGame } from '../lib/games-store'
+import { coachById } from '../lib/coach'
+import { useCoach } from './Coach'
 import { PlayGame } from './PlayGame'
 import { Button } from './ui'
 
 /** Partie gegen den Computer: jeder Zug wird gespeichert, danach geht es mit einem Tipp zur Analyse. */
 export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExit: () => void; after: ReactNode }) {
   const nav = useNavigate()
+  const coach = useCoach()
   const [gameId, setGameId] = useState<string | null>(null)
   return (
     <PlayGame
@@ -30,9 +33,9 @@ export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExi
       onExit={onExit}
       after={
         <>
-          {gameId && <p className="text-muted">Sieh dir gleich an, wo die Partie gekippt ist. Aus deinen Fehlern werden Übungen.</p>}
+          {gameId && <p className="text-muted">Schau gleich nach, wo es gut lief und wo nicht. Aus deinen Fehlern werden Übungen.</p>}
           <div className="flex flex-wrap gap-2">
-            {gameId && <Button variant="primary" onClick={() => nav(`/partien/${encodeURIComponent(gameId)}`)}>Partie ansehen und lernen</Button>}
+            {gameId && <Button variant="primary" onClick={() => nav(`/partien/${encodeURIComponent(gameId)}/durchgehen`)}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</Button>}
             {after}
           </div>
         </>

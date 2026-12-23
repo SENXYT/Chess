@@ -1,0 +1,34 @@
+{
+  "merlin": {
+    "voice": "Very old wise wizard, man in his eighties, deep warm gravelly voice, slow, gentle and patient, kind grandfatherly storyteller with a soft smile. Native German speaker.",
+    "sample": "Komm, setz dich zu mir. Ich habe schon Könige unterrichtet, und die haben auch einmal ganz klein angefangen."
+  },
+  "sherlock": {
+    "voice": "Low male baritone voice, a gentleman detective in his forties. Calm, deep, precise and unhurried, dry wit, coolly superior but polite, never excited. Clean studio recording. Native German speaker.",
+    "sample": "Ein neuer Fall also. Ausgezeichnet. Sie sehen das Brett, aber beobachten Sie es auch? Das ist nämlich ein Unterschied."
+  },
+  "robin": {
+    "voice": "Young man in his late twenties with a warm masculine mid-low voice, relaxed, charming and cheerful, confident grin, talks casually to a good friend at a campfire, not shouting. Native German speaker.",
+    "sample": "Schön, dich zu sehen, mein Freund! Bogen gespannt, Augen auf, heute treffen wir mitten ins Schwarze."
+  },
+  "mulan": {
+    "voice": "Confident young woman, warm clear alto, calm, strong and encouraging, like a supportive team captain, natural and sincere. Native German speaker.",
+    "sample": "Schön, dass du da bist. Ein ruhiger Kopf gewinnt. Schritt für Schritt, und du wirst sehen: Du schaffst das."
+  },
+  "herzkoenigin": {
+    "voice": "Bossy theatrical queen, woman in her fifties, loud shrill commanding voice, easily outraged, comical villain, dramatic exaggerated emphasis. Native German speaker.",
+    "sample": "Du bist spät! Mein Schachbrett, meine Regeln! Und wer hier schlampig zieht, dem ist nicht mehr zu helfen!"
+  },
+  "dracula": {
+    "voice": "Dark elegant vampire count, man, very deep velvety bass voice, slow, sinister and seductive, aristocratic, slight whisper, dry black humour. Native German speaker.",
+    "sample": "Guten Abend. Willkommen in meinem Schloss. Tritt ruhig näher, ich habe dich bereits erwartet."
+  },
+  "hook": {
+    "voice": "Old pirate captain, man in his fifties, low rough gravelly bass voice, growling and rolling, boastful and theatrical with grim humour. Deep chest voice. Native German speaker.",
+    "sample": "An Deck mit dir, Matrose! Die Segel sind gesetzt, und heute kapern wir uns einen König."
+  },
+  "grinsekatze": {
+    "voice": "Mischievous sly trickster cat, androgynous playful voice, purring, teasing sing-song intonation, stretched vowels, always audibly grinning. Native German speaker.",
+    "sample": "Oh, du bist wieder da. Oder war ich weg? Nun ja, wir sind hier doch alle ein bisschen seltsam."
+  }
+}

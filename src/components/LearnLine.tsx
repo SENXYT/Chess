@@ -6,6 +6,7 @@ import { cardId, type Line } from '../lib/repertoire'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board } from './Board'
+import { CoachNote } from './Coach'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 
@@ -101,9 +102,9 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
         </div>
       )}
       {wrong && step && (
-        <Note tone="bad" title={`Nicht ${wrong}`}>
+        <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>
           <p>Hier kommt: {words}. {step.why}</p>
-        </Note>
+        </CoachNote>
       )}
       {!step && round === 1 && (
         <>
@@ -113,9 +114,9 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       )}
       {round === 3 && (
         <>
-          <Note tone="good" title="Variante gelernt">
+          <CoachNote tone="good" title="Variante gelernt" line="richtig" seed={missed.current.size}>
             <p>{missed.current.size === 0 ? 'Alles richtig.' : `${missed.current.size} ${missed.current.size === 1 ? 'Stellung war' : 'Stellungen waren'} noch unsicher und ${missed.current.size === 1 ? 'kommt' : 'kommen'} morgen wieder.`} Die übrigen Stellungen fragt dich die App in den nächsten Tagen ab.</p>
-          </Note>
+          </CoachNote>
           <Button variant="primary" onClick={onDone}>Weiter</Button>
         </>
       )}

@@ -1,98 +1,62 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { canSpeak, COACHES, coachById, hush, say, speak, type CoachId, type Mood, type Say } from '../lib/coach'
+import { COACHES } from '../data/coaches'
+import { coachById, say, type CoachId, type Mood, type Say } from '../lib/coach'
 import { saveSettings, useSettings } from '../lib/settings'
+import { hasVoice, hush, speak } from '../lib/stimme'
+import { CoachFace } from './CoachFace'
 import { Note, NOTE, type Tone } from './ui'
+
+export { CoachFace } from './CoachFace'
 
 /** null = ohne Coach */
 export function useCoach(): CoachId | null {
   const c = useSettings()?.coachId
-  return c === 'aus' ? null : c || 'frieda'
+  return c === 'aus' ? null : coachById(c || 'merlin').id
 }
 
-const INK = '#131c33'
-/** Die Trainer sind Schachfiguren mit Gesicht: Bauer, Turm und Springer. Selbst gezeichnet. */
-export function CoachFace({ id, mood = 'normal', className = 'h-14 w-14' }: { id: CoachId; mood?: Mood; className?: string }) {
-  const eye = (x: number, y: number, r = 3.4) => (mood === 'froh' ? <path d={`M${x - 4.5} ${y + 1.5}q4.500 -6 9 0`} fill="none" /> : <circle cx={x} cy={y} r={r} fill={INK} stroke="none" />)
-  const mouth = (x: number, y: number, w = 8) => <path d={mood === 'froh' ? `M${x - w} ${y - 1}q${w} ${w * 1.5} ${w * 2} 0z` : mood === 'ernst' ? `M${x - w * 0.8} ${y + 3}q${w * 0.8} -5 ${w * 1.6} 0` : `M${x - w * 0.8} ${y}q${w * 0.8} 5 ${w * 1.6} 0`} fill={mood === 'froh' ? '#fff' : 'none'} />
-  return (
-    <svg viewBox="0 0 100 100" className={`shrink-0 ${className}`} role="img" aria-label={`${coachById(id).name}, dein Coach`} stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
-      {id === 'frieda' && (
-        <>
-          <path d="M34 60c-2 12-7 18-14 25h60c-7-7-12-13-14-25z" fill="#f2a900" />
-          <rect x="14" y="84" width="72" height="12" rx="3" fill="#ffd84a" />
-          <circle cx="50" cy="36" r="29" fill="#ffd84a" />
-          <rect x="29" y="61" width="42" height="8" rx="4" fill="#ffd84a" />
-          <circle cx="32" cy="43" r="4.500" fill="#f58b6b" stroke="none" />
-          <circle cx="68" cy="43" r="4.500" fill="#f58b6b" stroke="none" />
-          {eye(40, 34)}{eye(60, 34)}{mouth(50, 46)}
-        </>
-      )}
-      {id === 'konrad' && (
-        <>
-          <path d="M28 40h44l4 45H24z" fill="#5d86e8" />
-          <rect x="14" y="84" width="72" height="12" rx="3" fill="#8fb0ff" />
-          <path d="M20 6h14v9h9V6h14v9h9V6h14v26l-8 10H28l-8-10z" fill="#8fb0ff" />
-          <path d="M32 50l13 3M68 50l-13 3" strokeWidth="5" />
-          {eye(40, 60)}{eye(60, 60)}
-          <path d="M50 67c-5-4-14-2-17 4 6 2 13 2 17-1 4 3 11 3 17 1-3-6-12-8-17-4z" fill={INK} stroke="none" />
-          {mood !== 'normal' && <path d={mood === 'froh' ? 'M44 76q6 5 12 0' : 'M44 79q6 -4 12 0'} fill="none" />}
-        </>
-      )}
-      {id === 'jojo' && (
-        <>
-          <path d="M33 85c-2-16 12-20 13-32-6 3-10 4-15 9-5 5-15 3-16-6-1-7 14-19 18-32L30 7l13 9c26-3 42 18 42 43 0 11-2 17-2 26z" fill="#ff8a65" />
-          <path d="M46 16c22 2 32 22 27 44 6-4 10-2 13 0 0-26-16-47-40-44z" fill="#c2410c" />
-          <rect x="14" y="84" width="72" height="12" rx="3" fill="#ff8a65" />
-          {eye(46, 33, 4)}
-          <circle cx="21" cy="55" r="2" fill={INK} stroke="none" />
-          {mood === 'froh' ? <path d="M23 63q9 1 14 -8l3 5q-6 9 -14 8z" fill="#fff" /> : <path d={mood === 'ernst' ? 'M25 62q6 -5 11 -4' : 'M24 62q8 1 13 -6'} fill="none" />}
-        </>
-      )}
-    </svg>
-  )
-}
-
-function useVoice() {
-  const [ok, setOk] = useState(canSpeak)
+/** Gibt es Aufnahmen für diesen Coach? */
+function useVoice(id: CoachId) {
+  const [ok, setOk] = useState(false)
   useEffect(() => {
-    if (typeof speechSynthesis === 'undefined') return
-    const on = () => setOk(canSpeak()) // Stimmen laden in manchen Browsern erst später
-    speechSynthesis.addEventListener?.('voiceschanged', on)
-    return () => speechSynthesis.removeEventListener?.('voiceschanged', on)
-  }, [])
+    let live = true
+    void hasVoice(id).then((x) => live && setOk(x))
+    return () => { live = false }
+  }, [id])
   return ok
 }
 
 function SpeakButton({ id, text }: { id: CoachId; text: () => string }) {
-  if (!useVoice()) return null
+  const s = useSettings()
+  if (!useVoice(id) || !s) return null
   return (
-    <button type="button" aria-label="Vorlesen" onClick={() => speak(id, text())} className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-surface/60">
+    <button type="button" aria-label="Anhören" onClick={() => void speak(id, text())} className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-surface/60">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8.500 8.500 0 0 1 0 11" /></svg>
     </button>
   )
 }
 
-/** Liest von selbst vor, wenn das eingeschaltet ist und sich der Text ändert. */
-function useAutoSpeak(id: CoachId | null, text: () => string) {
-  const on = useSettings()?.coachVoice
+/** Spricht von selbst, wenn das eingeschaltet ist und sich der Text ändert. `talk` = die Partie wird gerade durchgegangen. */
+function useAutoSpeak(id: CoachId | null, text: () => string, talk = false) {
+  const v = useSettings()?.voice
+  const on = v === 'immer' || (talk && v === 'partie')
   const last = useRef('')
   useEffect(() => {
     if (!on || !id) return
     const now = text()
-    if (!now || now === last.current) return
-    last.current = now
-    const t = setTimeout(() => speak(id, now), 250)
+    if (!now.trim() || now === last.current) return
+    // Erst sprechen, wenn der Text kurz stehen bleibt (die Antwort des Gegners kommt oft etwas später dazu)
+    const t = setTimeout(() => { last.current = now; void speak(id, now) }, 250)
     return () => clearTimeout(t)
   })
   useEffect(() => hush, [])
 }
 
 /** Wie `Note`, aber gesagt vom Coach. Ohne Coach bleibt der normale Hinweis. */
-export function CoachNote({ tone, title, icon, line, seed = '', mood, children, actions }: { tone: Tone; title: string; icon?: string; line?: Say | null; seed?: string | number; mood?: Mood; children?: ReactNode; actions?: ReactNode }) {
+export function CoachNote({ tone, title, icon, line, seed = '', mood, talk, also, children, actions }: { talk?: boolean; /** wird mitgesprochen, steht aber woanders auf der Seite */ also?: string[]; tone: Tone; title: string; icon?: string; line?: Say | null; seed?: string | number; mood?: Mood; children?: ReactNode; actions?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
-  const text = () => box.current?.innerText ?? ''
-  useAutoSpeak(id, text)
+  const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
+  useAutoSpeak(id, text, talk)
   const n = NOTE[tone]
   if (!id) return <Note tone={tone} title={title} icon={icon}>{children}{actions}</Note>
   return (
@@ -116,11 +80,11 @@ export function CoachNote({ tone, title, icon, line, seed = '', mood, children, 
 }
 
 /** Freie Sprechblase, z. B. für Zusammenfassungen */
-export function CoachSays({ line, seed, mood = 'normal', children }: { line: Say | null; seed: string | number; mood?: Mood; children?: ReactNode }) {
+export function CoachSays({ line, seed, mood = 'normal', talk, also, children }: { talk?: boolean; also?: string[]; line: Say | null; seed: string | number; mood?: Mood; children?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
-  const text = () => box.current?.innerText ?? ''
-  useAutoSpeak(id, text)
+  const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
+  useAutoSpeak(id, text, talk)
   if (!id) return children ? <div className="space-y-1">{children}</div> : null
   return (
     <div className="flex items-end gap-3">
@@ -136,23 +100,32 @@ export function CoachSays({ line, seed, mood = 'normal', children }: { line: Say
   )
 }
 
-/** Auswahl mit Gesicht und Vorstellung */
-export function CoachPicker({ onPick }: { onPick?: () => void }) {
+/** Auswahl mit Gesicht und Vorstellung. Beim Antippen stellt sich der Coach vor. */
+export function CoachPicker() {
   const s = useSettings()
   if (!s) return null
-  const pick = (coachId: CoachId | 'aus') => void saveSettings({ coachId }).then(onPick)
+  const chosen = s.coachId && s.coachId !== 'aus' ? coachById(s.coachId) : null
+  const pick = (coachId: CoachId | 'aus') => {
+    if (coachId === 'aus') hush()
+    else void speak(coachId, say(coachId, 'vorstellung', 0))
+    void saveSettings({ coachId })
+  }
   return (
-    <div role="radiogroup" aria-label="Coach" className="grid grid-cols-1 gap-2">
-      {COACHES.map((c) => (
-        <button key={c.id} role="radio" aria-checked={s.coachId === c.id} onClick={() => pick(c.id)} className={`flex min-h-20 items-center gap-3 rounded-xl p-3 text-left ${s.coachId === c.id ? 'bg-accent-soft ring-2 ring-accent' : 'bg-sunken hover:bg-accent-soft'}`}>
-          <CoachFace id={c.id} mood={s.coachId === c.id ? 'froh' : 'normal'} className="h-16 w-16" />
-          <span className="min-w-0">
-            <b>{s.coachId === c.id ? '✓ ' : ''}{c.name}</b>, {c.kind}
-            <span className="block text-muted">„{say(c.id, 'vorstellung', 0)}“</span>
-          </span>
-        </button>
-      ))}
-      <button role="radio" aria-checked={s.coachId === 'aus'} onClick={() => pick('aus')} className={`min-h-11 rounded-xl px-3 text-left font-semibold ${s.coachId === 'aus' ? 'bg-accent-soft ring-2 ring-accent' : 'text-muted hover:bg-accent-soft'}`}>{s.coachId === 'aus' ? '✓ ' : ''}Ohne Coach</button>
+    <div className="space-y-3">
+      <div role="radiogroup" aria-label="Coach" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {COACHES.map((c) => {
+          const on = c.id === chosen?.id
+          return (
+            <button key={c.id} role="radio" aria-checked={on} onClick={() => pick(c.id)} className={`flex flex-col items-center rounded-xl px-1 pb-2 pt-3 text-center ${on ? 'bg-accent-soft ring-2 ring-accent' : 'bg-sunken hover:bg-accent-soft'}`}>
+              <CoachFace id={c.id} mood={on ? 'froh' : 'normal'} className="h-20 w-20" />
+              <b className="mt-1 leading-tight">{on ? '✓ ' : ''}{c.name}</b>
+              <span className="text-sm leading-tight text-muted">{c.kind}</span>
+            </button>
+          )
+        })}
+      </div>
+      {chosen && <div className="flex items-start gap-1 rounded-xl bg-accent-soft p-3"><p className="min-w-0 flex-1">„{say(chosen.id, 'vorstellung', 0)}“</p><SpeakButton id={chosen.id} text={() => say(chosen.id, 'vorstellung', 0)} /></div>}
+      <button role="radio" aria-checked={s.coachId === 'aus'} onClick={() => pick('aus')} className={`min-h-11 w-full rounded-xl px-3 text-left font-semibold ${s.coachId === 'aus' ? 'bg-accent-soft ring-2 ring-accent' : 'text-muted hover:bg-accent-soft'}`}>{s.coachId === 'aus' ? '✓ ' : ''}Ohne Coach</button>
     </div>
   )
 }
