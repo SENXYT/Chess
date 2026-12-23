@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { tryMove } from '../lib/chess'
 import { moveWords } from '../lib/words'
-import { useSettings } from '../lib/settings'
-import { Panel } from './ui'
+import { saveSettings, useSettings } from '../lib/settings'
+import { Button, LinkButton, Panel } from './ui'
 
 interface Move { uci: string; san: string; white: number; draws: number; black: number }
 interface Reply { moves: Move[] }
 
 /** Freiwillige Eröffnungsstatistik (nur mit eigenem Lichess-Schlüssel, nur online). */
 export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) => void }) {
-  const key = useSettings()?.explorerToken
+  const s = useSettings()
+  const key = s?.explorerToken
   const [st, setSt] = useState<{ moves: Move[] } | { error: string } | null>(null)
   useEffect(() => {
     if (!key) return
@@ -32,7 +33,17 @@ export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) =
       ac.abort()
     }
   }, [fen, key])
-  if (!key) return null
+  if (!s || (!key && s.explorerHintOff)) return null
+  if (!key)
+    return (
+      <Panel title="So spielen andere">
+        <p className="text-muted">Hier kannst du sehen, was andere in dieser Stellung spielen und wie oft sie damit gewinnen. Dafür brauchst du einen kostenlosen Schlüssel von Lichess.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <LinkButton to="/einstellungen?zu=lichess">Anleitung ansehen</LinkButton>
+          <Button variant="ghost" onClick={() => void saveSettings({ explorerHintOff: true })}>Nicht mehr zeigen</Button>
+        </div>
+      </Panel>
+    )
   const n = (m: Move) => m.white + m.draws + m.black
   return (
     <Panel title="So spielen andere" aside="Lichess, bis etwa 1200">

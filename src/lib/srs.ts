@@ -52,11 +52,28 @@ export async function ensureCard(id: string, kind: CardKind, payload: Payload, a
   })
 }
 
+/** So viele eigene Fehler kommen pro Tag neu dazu. Der Rest wartet, ohne als Rückstand zu zählen. */
+export const NEW_MISTAKES = 5
+const isNew = (c: SrsCard) => c.kind === 'mistake' && !c.lastDay
+const cost = (c: SrsCard) => (c.mistake?.drop ? c.mistake.drop[0] - c.mistake.drop[1] : 0)
+
 /** Alle Karten, die heute (bis zum Ende des Trainingstages) dran sind. Älteste zuerst. */
 export async function dueCards(kinds?: CardKind[], now = Date.now(), d: TrainerDb = db): Promise<SrsCard[]> {
   const today = dayKey(now)
   const cards = await d.cards.where('due').below(dayEnd(now)).sortBy('due')
-  return cards.filter((c) => c.lastDay !== today && (!kinds || kinds.includes(c.kind)))
+  const due = cards.filter((c) => c.lastDay !== today && (!kinds || kinds.includes(c.kind)))
+  const fresh = due.filter(isNew)
+  if (!fresh.length) return due
+  // Heute schon begonnene zählen mit, sonst käme nach jeder Runde Nachschub.
+  const begun = await d.cards.where('kind').equals('mistake').filter((c) => c.lastDay === today && c.fsrs.reps === 1).count()
+  fresh.sort((a, b) => cost(b) - cost(a) || b.createdAt - a.createdAt)
+  return [...due.filter((c) => !isNew(c)), ...fresh.slice(0, Math.max(0, NEW_MISTAKES - begun))]
+}
+
+/** Nummern der eigenen Fehler, die noch nie geübt wurden und auch heute nicht dran sind */
+export async function waitingMistakes(now = Date.now(), d: TrainerDb = db): Promise<string[]> {
+  const today = new Set((await dueCards(['mistake'], now, d)).map((c) => c.id))
+  return (await d.cards.where('kind').equals('mistake').filter((c) => isNew(c) && !today.has(c.id)).primaryKeys()) as string[]
 }
 
 /** „Sitzt“ = FSRS erwartet, dass die Stellung mindestens etwa eine Woche im Kopf bleibt. */

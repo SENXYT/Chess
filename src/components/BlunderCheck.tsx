@@ -1,40 +1,49 @@
 import { useMemo, useState } from 'react'
-import { Chess, colorName, PIECE, tryMove, uciOf, type Move, type Square } from '../lib/chess'
+import { Chess, colorName, PIECE, tryMove, type Move, type Square } from '../lib/chess'
 import { explainGood } from '../lib/explain'
-import { forcingMoves, undefended } from '../lib/facts'
+import { loosePieces } from '../lib/facts'
 import { verdictText } from '../lib/judge'
 import { moveWords } from '../lib/words'
 import type { Puzzle } from '../lib/db'
 import { isSolution, puzzleStart } from '../lib/puzzles'
 import { play } from '../lib/sound'
 import { Board } from './Board'
-import { threats } from './HangingDrill'
+import { threats, whySafe } from './HangingDrill'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
-import { MoveIcon } from './Moves'
 import { useRefutation } from './useRefutation'
+
+/** Passt die Stellung zu den drei Fragen? Ohne Schach (sonst ist Frage 1 sinnlos), mit etwas zu finden, aber nicht zu viel. */
+export function suitsCheck(p: Puzzle): boolean {
+  const s = puzzleStart(p)
+  if (new Chess(s.after).isCheck()) return false
+  const danger = threats(s.after, s.color === 'w' ? 'b' : 'w').length
+  const loose = loosePieces(s.after, s.color).filter((x) => x.reach !== 'eingebaut').length
+  return danger + loose > 0 && danger <= 3 && loose <= 4
+}
 
 /** Die drei Fragen vor jedem Zug – jede Antwort wird auf dem Brett gegeben und nachgerechnet. */
 export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle; top: React.ReactNode; onResult: (r: { correct: boolean; ms: number }) => void; onNext: () => void }) {
   const start = useMemo(() => puzzleStart(puzzle), [puzzle])
   const fen = start.after
   const me = start.color === 'w' ? 'b' : 'w'
-  const inCheck = useMemo(() => new Chess(fen).isCheck(), [fen])
   const danger = useMemo(() => threats(fen, me), [fen, me])
-  const loose = useMemo(() => undefended(fen, start.color), [fen, start.color])
-  const forcing = useMemo(() => forcingMoves(fen), [fen])
+  const loose = useMemo(() => loosePieces(fen, start.color), [fen, start.color])
   const [step, setStep] = useState(0)
   const [picked, setPicked] = useState<Square[]>([])
   const [checked, setChecked] = useState(false)
-  const [found, setFound] = useState<Move[]>([])
   const [final, setFinal] = useState<Move | null>(null)
   const ref = useRefutation(me)
   const player = useLinePlayer(me, step)
   const [t0] = useState(() => performance.now())
 
-  const solution = step === 0 ? danger.map((d) => d.square) : loose
-  const right = solution.length === picked.length && solution.every((s) => picked.includes(s))
+  const solution = step === 0 ? danger.map((d) => d.square) : loose.filter((x) => x.reach !== 'eingebaut').map((x) => x.square)
+  /** Stimmt, wird aber nicht verlangt */
+  const extra = step === 1 ? loose.filter((x) => x.reach === 'eingebaut').map((x) => x.square) : []
+  const wrongPicks = picked.filter((s) => !solution.includes(s) && !extra.includes(s))
+  const missed = solution.filter((s) => !picked.includes(s))
+  const right = !wrongPicks.length && !missed.length
   const advance = () => {
     setStep(step + 1)
     setPicked([])
@@ -46,38 +55,31 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   }
   const onMove = (m: Move) => {
     if (step === 2) {
-      if (forcing.some((x) => uciOf(x) === uciOf(m)) && !found.some((x) => uciOf(x) === uciOf(m))) {
-        setFound([...found, m])
-        play('good')
-      }
-      return
-    }
-    if (step === 3) {
       setFinal(m)
       const ok = isSolution(puzzle, 1, m)
       play(ok ? 'good' : 'bad')
       onResult({ correct: ok, ms: performance.now() - t0 })
-      setStep(4)
+      setStep(3)
       if (!ok) void ref.show(fen, m)
     }
   }
-  useKeys({ Enter: step === 4 ? onNext : step < 2 ? (checked ? advance : check) : step === 2 ? () => setStep(3) : undefined })
+  useKeys({ Enter: step === 3 ? onNext : step < 2 ? (checked ? advance : check) : undefined })
 
   const marks: Record<string, 'good' | 'bad' | 'hint'> = {}
   if (step < 2) {
-    for (const s of picked) marks[s] = checked ? (solution.includes(s) ? 'good' : 'bad') : 'hint'
+    for (const s of picked) marks[s] = checked ? (wrongPicks.includes(s) ? 'bad' : 'good') : 'hint'
     if (checked) for (const s of solution) marks[s] ??= 'hint'
   }
   const ok = final && isSolution(puzzle, 1, final)
   const sol = tryMove(fen, puzzle.moves[1]!)!
-  const missedForcing = forcing.filter((m) => !found.some((x) => uciOf(x) === uciOf(m)))
   const Q = [
-    { q: '1. Was droht der Gegner?', t: inCheck ? 'Du stehst im Schach. Tippe trotzdem alles an, was der Gegner sonst noch mit Gewinn schlagen könnte.' : 'Tippe alle deine Figuren und Bauern an, die der Gegner jetzt mit Gewinn schlagen könnte.' },
-    { q: '2. Welche Figur ist ungedeckt?', t: 'Tippe alle gegnerischen Figuren an, die niemand deckt. Bauern und König zählen nicht. Solche Figuren sind die besten Ziele.' },
-    { q: '3. Schachs, Schlagzüge, Drohungen?', t: 'Spiele auf dem Brett jedes Schach und jeden Schlagzug an, den du siehst. Drohungen merkst du dir.' },
-    { q: 'Jetzt dein Zug', t: 'Du kennst die Stellung. Spiele den besten Zug.' },
+    { q: '1. Was droht der Gegner?', t: 'Tippe alle deine Figuren und Bauern an, die der Gegner jetzt mit Gewinn schlagen könnte.' },
+    { q: '2. Was ist beim Gegner ungedeckt?', t: 'Tippe alle gegnerischen Figuren und Bauern an, die niemand deckt. Was hinter anderen Figuren eingebaut ist, darfst du weglassen.' },
+    { q: '3. Was ist dein bester Zug?', t: 'Sieh dir zuerst an, ob du Schach geben oder etwas schlagen kannst. Spiele dann deinen besten Zug. Jeder erlaubte Zug geht.' },
   ][step]
 
+  const names = (l: Square[]) => l.map((x) => `${PIECE[new Chess(fen).get(x)!.type].name} auf ${x}`).join(', ')
+  const reach = (r: string) => loose.filter((x) => x.reach === r).map((x) => x.square)
   return (
     <BoardLayout
       top={top}
@@ -87,7 +89,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
           orientation={me}
           lastMove={final ? [final.from, final.to] : [start.from, start.to]}
           marks={marks}
-          movable={step === 2 || step === 3 ? me : null}
+          movable={step === 2 ? me : null}
           onMove={onMove}
           onSquare={
             step < 2
@@ -97,8 +99,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
                 }
               : undefined
           }
-          arrows={step === 2 ? found.map((m) => ({ from: m.from, to: m.to })) : step === 3 ? missedForcing.map((m) => ({ from: m.from, to: m.to, color: 'yellow' as const })) : []}
-          {...(step === 4 ? ref.board : null)}
+          {...(step === 3 ? ref.board : null)}
           {...player.board}
         />
       }
@@ -110,25 +111,22 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
         </div>
       )}
       {step < 2 && checked && (
-        <Note tone={right ? 'good' : 'bad'} title={right ? 'Genau' : 'Nicht ganz'}>
-          {step === 0 && (danger.length ? danger.map((d) => <p key={d.square}>{d.text}</p>) : <p>{inCheck ? 'Außer dem Schach droht kein Materialverlust.' : 'Es droht kein direkter Materialverlust.'}</p>)}
-          {step === 1 && (loose.length ? <p>Ungedeckt: {loose.map((s) => `${PIECE[new Chess(fen).get(s)!.type].name} ${s}`).join(', ')}</p> : <p>Alle Figuren des Gegners sind gedeckt.</p>)}
+        <Note tone={right ? 'good' : 'bad'} title={right ? 'Genau' : missed.length ? `${missed.length} übersehen` : 'Nicht ganz'}>
+          {step === 0 && (danger.length ? danger.map((d) => <p key={d.square}>{d.text}</p>) : <p>Es droht kein direkter Verlust.</p>)}
+          {step === 0 && wrongPicks.map((x) => <p key={x}>{whySafe(fen, x)}</p>)}
+          {step === 1 && (
+            <>
+              {reach('schlagen').length > 0 && <p><b>Kannst du sofort schlagen:</b> {names(reach('schlagen'))}</p>}
+              {reach('angreifen').length > 0 && <p><b>Kannst du mit dem nächsten Zug angreifen:</b> {names(reach('angreifen'))}</p>}
+              {solution.length === 0 && <p>Es ist nichts ungedeckt, was du erreichen kannst.</p>}
+              {extra.length > 0 && <p><b>Auch ungedeckt, aber gerade nicht erreichbar</b> (musstest du nicht nennen): {names(extra)}</p>}
+              {wrongPicks.map((x) => <p key={x}>{names([x])}: {new Chess(fen).get(x)!.color === me ? 'gehört dir.' : new Chess(fen).get(x)!.type === 'k' ? 'Der König zählt nicht.' : `wird gedeckt (${names(new Chess(fen).attackers(x, start.color))}).`}</p>)}
+            </>
+          )}
         </Note>
       )}
-      {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : 'Keine'}</Button>)}
-      {step === 2 && (
-        <>
-          <p className="font-semibold">{found.length} von {forcing.length} gefunden</p>
-          {found.length > 0 && <p className="flex flex-wrap gap-x-3">{found.map((m) => <MoveIcon key={uciOf(m)} m={m} />)}</p>}
-          <Button variant="primary" onClick={() => setStep(3)}>{found.length === forcing.length ? 'Weiter' : 'Mehr sehe ich nicht'}</Button>
-        </>
-      )}
-      {step === 3 && missedForcing.length > 0 && (
-        <Note tone="warn" title="Das gab es auch noch">
-<p>Die gelben Pfeile zeigen die Schachs und Schlagzüge, die du nicht genannt hast.</p>
-        </Note>
-      )}
-      {step === 4 && (
+      {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Es droht nichts' : 'Alles ist gedeckt'}</Button>)}
+      {step === 3 && (
         <>
           <Note tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`}>
             {ok && explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}

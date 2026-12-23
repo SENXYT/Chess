@@ -7,7 +7,8 @@ import { queueGames, runQueue } from '../lib/analysis'
 import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
-import { dueCards } from '../lib/srs'
+import { dueCards, NEW_MISTAKES, waitingMistakes } from '../lib/srs'
+import { deleteGames, forgetDeleted } from '../lib/sync'
 import { formatDate } from '../lib/time'
 
 export const outcomeOf = (g: Pick<GameRow, 'result' | 'myColor'>) => (g.result === '*' ? 'offen' : g.result === '1/2-1/2' ? 'Remis' : (g.result === '1-0') === (g.myColor === 'w') ? 'Sieg' : 'Niederlage')
@@ -22,7 +23,7 @@ function ImportPanel() {
   const [count, setCount] = useState(20)
   const [pgn, setPgn] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ tone: Tone; title: string; text?: string } | null>(null)
+  const [msg, setMsg] = useState<{ tone: Tone; title: string; text?: string; again?: () => void } | null>(null)
   const file = useRef<HTMLInputElement>(null)
   if (!s) return null
   const saved = src === 'lichess' ? s.lichessUser : src === 'chesscom' ? s.chesscomUser : s.lichessUser || s.chesscomUser
@@ -36,7 +37,8 @@ function ImportPanel() {
       setMsg({
         tone: r.added ? 'good' : 'info',
         title: r.added ? `${r.added} neue ${r.added === 1 ? 'Partie' : 'Partien'} geladen` : 'Keine neuen Partien',
-        text: [r.known && `${r.known} waren schon da.`, r.skipped && `${r.skipped} wurden übersprungen (zu kurz, andere Regeln oder nicht lesbar).`].filter(Boolean).join(' ') || undefined,
+        text: [r.known && `${r.known} waren schon da.`, r.skipped && `${r.skipped} wurden übersprungen (zu kurz, andere Regeln oder nicht lesbar).`, r.deleted.length && `${r.deleted.length} hattest du gelöscht, die bleiben draußen.`].filter(Boolean).join(' ') || undefined,
+        ...(r.deleted.length ? { again: () => void forgetDeleted(db, r.deleted).then(() => run(job)) } : {}),
       })
       void runQueue()
     } catch (e) {
@@ -71,13 +73,44 @@ function ImportPanel() {
           {src === 'pgn' && <Button disabled={busy} onClick={() => file.current?.click()}>PGN-Datei wählen</Button>}
         </div>
         <Toggle label="Gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
-        {msg && <Note tone={msg.tone} title={msg.title}>{msg.text && <p>{msg.text}</p>}</Note>}
+        {msg && <Note tone={msg.tone} title={msg.title}>{msg.text && <p>{msg.text}</p>}{msg.again && <Button className="mt-1" onClick={msg.again}>Gelöschte doch laden</Button>}</Note>}
       </div>
     </Panel>
   )
 }
 
+/** Wartende Fehler auf einmal wegwerfen */
+function Waiting({ ids }: { ids: string[] }) {
+  const n = ids.length
+  const [sure, setSure] = useState(false)
+  if (!sure) return <p className="mt-3 text-sm text-muted">{n} weitere {n === 1 ? 'wartet' : 'warten'}, jeden Tag kommen höchstens {NEW_MISTAKES} dazu. <button className="min-h-8 font-semibold text-accent underline" onClick={() => setSure(true)}>Wartende löschen</button></p>
+  return (
+    <div className="mt-3 space-y-2">
+      <Note tone="warn" title={n === 1 ? 'Eine Übung löschen?' : `${n} Übungen löschen?`}>Deine Partien und ihre Analyse bleiben. Was du schon geübt hast, bleibt auch.</Note>
+      <div className="flex gap-2">
+        <Button variant="danger" onClick={() => void db.cards.bulkDelete(ids).then(() => setSure(false))}>Löschen</Button>
+        <Button onClick={() => setSure(false)}>Abbrechen</Button>
+      </div>
+    </div>
+  )
+}
+
+const MONTH = 30 * 86_400_000
+
 export default function Games() {
+  /** null = normale Liste, sonst die zum Löschen markierten Partien */
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const [sure, setSure] = useState(false)
+  const [gone, setGone] = useState(0)
+  const pick = (ids: Iterable<string>) => { setSure(false); setPicked(new Set(ids)) }
+  const toggle = (id: string) => { const next = new Set(picked); if (!next.delete(id)) next.add(id); pick(next) }
+  const remove = async () => {
+    const ids = [...picked!]
+    await deleteGames(db, ids)
+    setGone(ids.length)
+    setPicked(null)
+    setSure(false)
+  }
   const [limit, setLimit] = useState(20)
   const data = useLiveQuery(async () => ({
     games: await db.games.orderBy('at').reverse().limit(limit).toArray(),
@@ -85,6 +118,7 @@ export default function Games() {
     pending: await db.games.where('state').equals('pending').primaryKeys(),
     due: (await dueCards(['mistake'])).length,
     cards: await db.cards.where('kind').equals('mistake').count(),
+    waiting: await waitingMistakes(),
   }), [limit])
   if (!data) return <Loading />
   return (
@@ -97,8 +131,9 @@ export default function Games() {
               <p className="text-muted">Sobald eine deiner Partien analysiert ist, werden deine Fehler hier zu Übungen.</p>
             ) : (
               <>
-                <p className="mb-3 text-muted">{data.due ? `${data.due} ${data.due === 1 ? 'Stellung ist' : 'Stellungen sind'} heute dran.` : 'Heute ist nichts fällig. Du kannst trotzdem üben.'}</p>
+                <p className="mb-3 text-muted">{data.due ? `Heute ${data.due === 1 ? 'ist eine Stellung' : `sind ${data.due} Stellungen`} dran. Die teuersten Fehler kommen zuerst.` : 'Heute ist nichts fällig. Du kannst trotzdem üben.'}</p>
                 <LinkButton to="/partien/fehler" variant={data.due ? 'primary' : 'secondary'}>Fehler üben</LinkButton>
+                {data.waiting.length > 0 && <Waiting ids={data.waiting} />}
               </>
             )}
           </Panel>
@@ -111,24 +146,51 @@ export default function Games() {
           </Panel>
           <ImportPanel />
         </div>
-        <Panel title="Deine Partien" aside={data.total ? `${data.total} gespeichert` : undefined}>
+        <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-8 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
           {data.games.length === 0 && <p className="text-muted">Noch keine Partien. Lade welche von Lichess oder Chess.com, oder spiele gegen den Computer.</p>}
-          {data.pending.length > 0 && <Button className="mb-3" onClick={() => void queueGames(data.pending as string[])}>{data.pending.length} {data.pending.length === 1 ? 'Partie' : 'Partien'} analysieren</Button>}
+          {gone > 0 && !picked && <div className="mb-3"><Note tone="good" title={gone === 1 ? 'Eine Partie gelöscht' : `${gone} Partien gelöscht`} /></div>}
+          {picked && (
+            <div className="sticky top-0 z-10 -mx-1 mb-2 space-y-2 border-b border-line bg-surface px-1 py-2">
+              <p className="font-semibold">Was möchtest du löschen?</p>
+              <div className="flex flex-wrap gap-2">
+                <Button className="!min-h-10 !text-sm" onClick={() => void db.games.toCollection().primaryKeys().then(pick)}>Alle</Button>
+                <Button className="!min-h-10 !text-sm" onClick={() => void db.games.where('at').below(Date.now() - MONTH).primaryKeys().then(pick)}>Älter als 30 Tage</Button>
+                {picked.size > 0 && <Button className="!min-h-10 !text-sm" onClick={() => pick([])}>Keine</Button>}
+              </div>
+              {sure && <Note tone="warn" title={picked.size === 1 ? 'Eine Partie endgültig löschen?' : `${picked.size} Partien endgültig löschen?`}>Analyse und Übungen dazu verschwinden auch, hier und im Konto. Im Fortschritt zählen sie dann nicht mehr mit.</Note>}
+              <div className="flex gap-2">
+                {sure ? <Button variant="danger" onClick={() => void remove()}>Ja, löschen</Button> : <Button variant="danger" className="disabled:opacity-50" disabled={!picked.size} onClick={() => setSure(true)}>{picked.size} löschen</Button>}
+                <Button onClick={() => { setSure(false); setPicked(null) }}>Abbrechen</Button>
+              </div>
+            </div>
+          )}
+          {!picked && data.pending.length > 0 && <Button className="mb-3" onClick={() => void queueGames(data.pending as string[])}>{data.pending.length} {data.pending.length === 1 ? 'Partie' : 'Partien'} analysieren</Button>}
           <ul className="divide-y divide-line">
             {data.games.map((g) => {
               const o = outcomeOf(g)
+              const cls = 'flex min-h-16 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-accent-soft'
+              const row = (
+                <>
+                  <span aria-hidden className={`w-6 text-center text-lg font-bold ${MARK[o][1]}`}>{MARK[o][0]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{g.myColor === 'w' ? '○' : '●'} gegen {g.myColor === 'w' ? g.black : g.white}</span>
+                    <span className="block truncate text-sm text-muted">{o}, {formatDate(g.at)}{g.openingName ? `, ${g.openingName}` : ''}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-sm text-muted">
+                    {g.report ? <><b className="text-ink tabular-nums">{Math.round(g.report.accuracy)} %</b><br />{g.report.blunders} Patzer</> : g.state === 'running' ? `${Math.round((g.evals.length / (g.moves.length + 1)) * 100)} %` : 'offen'}
+                  </span>
+                </>
+              )
               return (
                 <li key={g.id}>
-                  <Link to={`/partien/${encodeURIComponent(g.id)}`} className="flex min-h-16 items-center gap-3 rounded-xl px-1 py-2 hover:bg-accent-soft">
-                    <span aria-hidden className={`w-6 text-center text-lg font-bold ${MARK[o][1]}`}>{MARK[o][0]}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{g.myColor === 'w' ? '○' : '●'} gegen {g.myColor === 'w' ? g.black : g.white}</span>
-                      <span className="block truncate text-sm text-muted">{o}, {formatDate(g.at)}{g.openingName ? `, ${g.openingName}` : ''}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-sm text-muted">
-                      {g.report ? <><b className="text-ink tabular-nums">{Math.round(g.report.accuracy)} %</b><br />{g.report.blunders} Patzer</> : g.state === 'running' ? `${Math.round((g.evals.length / (g.moves.length + 1)) * 100)} %` : 'offen'}
-                    </span>
-                  </Link>
+                  {picked ? (
+                    <label className={`${cls} cursor-pointer`}>
+                      <input type="checkbox" className="h-6 w-6 shrink-0 accent-[var(--accent)]" checked={picked.has(g.id)} onChange={() => toggle(g.id)} />
+                      {row}
+                    </label>
+                  ) : (
+                    <Link to={`/partien/${encodeURIComponent(g.id)}`} className={cls}>{row}</Link>
+                  )}
                 </li>
               )
             })}

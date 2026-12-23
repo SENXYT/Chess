@@ -15,6 +15,8 @@ export interface Settings {
   lichessUser: string
   chesscomUser: string
   explorerToken: string
+  /** Hinweis auf die Eröffnungsstatistik ausgeblendet */
+  explorerHintOff: boolean
   lastBackup: number
   installedAt: number
   backupSnooze: number
@@ -35,6 +37,7 @@ export const DEFAULTS: Settings = {
   lichessUser: '',
   chesscomUser: '',
   explorerToken: '',
+  explorerHintOff: false,
   lastBackup: 0,
   installedAt: 0,
   backupSnooze: 0,

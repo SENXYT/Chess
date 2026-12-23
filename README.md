@@ -41,7 +41,8 @@ Mit einem Konto (E-Mail und Passwort) liegen Fortschritt, Partien, eigene Varian
 2. *Authentication → Sign-in method*: **E-Mail/Passwort** aktivieren.
 3. *Firestore Database → Datenbank erstellen*: Standort `europe-west3` (Frankfurt), **Produktionsmodus**. Der Standort lässt sich später nicht ändern.
 4. Dort unter *Regeln* den Inhalt von `firestore.rules` einfügen und veröffentlichen. Ohne diese Regeln lehnt der Speicher alles ab.
-5. *Projekteinstellungen → Meine Apps → Web-App (`</>`)* registrieren, ohne Hosting. Die Werte `apiKey`, `authDomain`, `projectId` und `appId` in `src/konto-config.ts` eintragen. Sie sind nicht geheim.
+5. Platz sparen: In der [Google-Cloud-Konsole](https://console.cloud.google.com/firestore/databases) die Datenbank öffnen, *Indexes → Automatic → Add exemption*: Sammlung `daten`, Feld `d`, alle Haken aus. Die App sucht nie in diesem Feld, die Suchliste dafür kostet sonst rund die Hälfte des Platzes ([Anleitung](https://docs.cloud.google.com/firestore/native/docs/standard-indexing)).
+6. *Projekteinstellungen → Meine Apps → Web-App (`</>`)* registrieren, ohne Hosting. Die Werte `apiKey`, `authDomain`, `projectId` und `appId` in `src/konto-config.ts` eintragen. Sie sind nicht geheim.
 
 Kostenlos sind derzeit 50.000 Lese- und 20.000 Schreibvorgänge am Tag und 1 GB Speicher ([Grenzen](https://firebase.google.com/docs/firestore/quotas)). Ein Trainingstag braucht einige Hundert Schreibvorgänge. Ist die Grenze erreicht, bleibt alles auf dem Gerät und wird später gesendet.
 

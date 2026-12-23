@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { tryMove } from '../src/lib/chess'
-import { expectFen, fenOf, move, swReady } from './helpers'
+import { Chess, tryMove, type Color } from '../src/lib/chess'
+import { threats } from '../src/components/HangingDrill'
+import { loosePieces } from '../src/lib/facts'
+import { expectFen, fenOf, move, swReady, tap } from './helpers'
 
 // Echte Aufgaben: Stellung nach dem gegnerischen Zug → Lösung
 const book = new Map<string, string[]>()
@@ -120,4 +122,27 @@ test('Training im Flugmodus', async ({ page, context }) => {
   await expect(page.getByText('1 / 10')).toBeVisible()
   await page.goto('./#/taktik/zeit?min=3')
   await expect(page.locator('.board').first()).toBeVisible()
+})
+
+/** Beantwortet Frage 1 und 2 aus der Stellung und spielt dann einen Zug, der weder schlägt noch Schach gibt. */
+test('Drei Fragen: alles Ungedeckte zählt, Eingebautes ist freiwillig, jeder Zug wird angenommen', async ({ page }) => {
+  await page.goto('./#/taktik/patzer')
+  await expect(page.getByText('1. Was droht der Gegner?')).toBeVisible()
+  const fen = (await fenOf(page))!
+  const me = fen.split(' ')[1] as Color
+  for (const t of threats(fen, me)) await tap(page, t.square)
+  await page.getByRole('button', { name: /^Prüfen|^Es droht nichts/ }).click()
+  await expect(page.getByText('Genau')).toBeVisible()
+  await page.getByRole('button', { name: 'Nächste Frage' }).click()
+  await expect(page.getByText('2. Was ist beim Gegner ungedeckt?')).toBeVisible()
+  for (const x of loosePieces(fen, me === 'w' ? 'b' : 'w')) if (x.reach !== 'eingebaut') await tap(page, x.square)
+  await page.getByRole('button', { name: /^Prüfen|^Alles ist gedeckt/ }).click()
+  await expect(page.getByText('Genau')).toBeVisible()
+  await page.getByRole('button', { name: 'Nächste Frage' }).click()
+  await expect(page.getByText('3. Was ist dein bester Zug?')).toBeVisible()
+  const quiet = new Chess(fen).moves({ verbose: true }).find((m) => !m.captured && !m.promotion && !/[+#]/.test(m.san))!
+  await move(page, quiet.from + quiet.to)
+  await expect(page.getByText(/Nicht der beste Zug|Bester Zug gefunden/)).toBeVisible()
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByText('2 / 5')).toBeVisible()
 })

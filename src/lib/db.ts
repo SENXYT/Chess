@@ -150,7 +150,15 @@ export interface EndgameResult { id?: number; at: number; endgameId: string; suc
 export interface Kv { key: string; value: unknown }
 
 /** Merkzettel für den Abgleich mit dem Konto: Fingerabdruck jedes Datensatzes beim letzten Abgleich. Nur für dieses Gerät. */
-export interface SyncRow { id: string; h?: string; uid?: string; rev?: number }
+export interface SyncRow {
+  id: string
+  h?: string
+  /** 1 = im Konto noch ungepackt, einmal neu senden */
+  p?: 1
+  uid?: string
+  rev?: number
+  fmt?: number
+}
 
 export class TrainerDb extends Dexie {
   kv!: Table<Kv, string>

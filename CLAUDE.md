@@ -18,7 +18,9 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Es gibt **eine** Engine-Instanz (`src/lib/engine.ts`) mit Warteschlange: Spiel/Training hat Vorrang vor der Hintergrundanalyse.
 - Datenbankschema (`src/lib/db.ts`): Änderungen nur mit neuer Dexie-Version; neue Tabellen landen automatisch im Backup.
 - Konten: `src/lib/sync.ts` gleicht ab (ohne Firebase, testbar), `src/lib/konto-firebase.ts` ist die einzige Stelle mit Firebase und wird nur bei Bedarf geladen, `src/lib/konto.ts` steuert beides. Geschrieben wird immer zuerst lokal; Seiten merken vom Abgleich nichts.
-- Neue Tabelle oder neues Feld: in `sync.ts` prüfen, ob es ins Konto gehört (`outgoing`) und was bei Änderungen auf zwei Geräten gilt (`merge`). Fortlaufende Nummern (`++id`) unterscheiden sich je Gerät, deshalb nach `at` sortieren, nicht nach `id`.
+- Neue Tabelle oder neues Feld: in `sync.ts` prüfen, ob es ins Konto gehört (`outgoing`) und was bei Änderungen auf zwei Geräten gilt (`merge`). Protokolle (`LOG`) liegen im Konto gebündelt je Tag, Inhalte gepackt (`src/lib/pack.ts`, bleibt Text, damit die veröffentlichten Regeln gelten). Fortlaufende Nummern (`++id`) unterscheiden sich je Gerät, deshalb nach `at` sortieren, nicht nach `id`.
+- Partien nur über `deleteGames` löschen: Es nimmt die Übungen mit, wirkt auf allen Geräten und verhindert, dass die Partie beim nächsten Laden zurückkommt.
+- Eigene Fehler: höchstens 3 Übungen je Partie und `NEW_MISTAKES` neue am Tag (`src/lib/srs.ts`). Nie einen Rückstand in dreistelliger Höhe anzeigen.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.
 - Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
 - Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.

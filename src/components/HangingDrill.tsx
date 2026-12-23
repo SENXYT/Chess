@@ -15,11 +15,25 @@ export function whyHanging(fen: string, sq: Square): string {
   const enemy = p.color === 'w' ? 'b' : 'w'
   const def = c.attackers(sq, p.color).length
   const att = c.attackers(sq, enemy)
-  const name = `${PIECE[p.type].name} ${sq}`
+  const name = at(c, sq)
   if (def === 0) return `${name}: angegriffen und von niemandem gedeckt.`
   const cheapest = att.map((s) => c.get(s)!.type).sort((a, b) => PIECE[a].value - PIECE[b].value)[0]
   if (cheapest && PIECE[cheapest].value < PIECE[p.type].value) return `${name}: gedeckt, aber ${PIECE[cheapest].nom} greift an und ist weniger wert.`
   return `${name}: ${att.length} Angreifer gegen ${def} Verteidiger.`
+}
+
+const at = (c: Chess, s: Square) => `${PIECE[c.get(s)!.type].name} auf ${s}`
+
+/** Warum ist auf `sq` nichts zu gewinnen? */
+export function whySafe(fen: string, sq: Square): string {
+  const c = new Chess(fen, { skipValidation: true })
+  const p = c.get(sq)!
+  const def = c.attackers(sq, p.color)
+  const att = c.attackers(sq, p.color === 'w' ? 'b' : 'w')
+  if (p.type === 'k') return `${at(c, sq)}: Ein König wird nie geschlagen.`
+  if (!att.length) return `${at(c, sq)}: ${def.length ? 'wird gerade nicht angegriffen.' : 'ist zwar ungedeckt, wird aber gerade nicht angegriffen.'}`
+  if (!def.length) return `${at(c, sq)}: wird angegriffen, aber der Angreifer darf gerade nicht schlagen.`
+  return `${at(c, sq)}: ist gedeckt (${def.map((s) => at(c, s)).join(', ')}). Schlagen lohnt sich nicht.`
 }
 
 /** Stellung antippen: Welche Figuren einer Seite sind gerade zu gewinnen? */
@@ -65,13 +79,13 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
       <div>
         <p className="text-lg font-bold">{side === 'mine' ? 'Welche deiner Figuren hängen?' : 'Was kannst du sofort gewinnen?'}</p>
         <p className="text-muted">
-          Du spielst {colorName(me)}. Tippe alle {side === 'mine' ? 'eigenen' : 'gegnerischen'} Figuren und Bauern an, die mit Gewinn geschlagen werden können. Vielleicht ist es auch keine.
+          Du spielst {colorName(me)}. Tippe alle {side === 'mine' ? 'eigenen' : 'gegnerischen'} Figuren und Bauern an, die {side === 'mine' ? 'der Gegner jetzt' : 'du jetzt'} mit Gewinn schlagen {side === 'mine' ? 'könnte' : 'kannst'}. Vielleicht ist es auch nichts.
         </p>
       </div>
       {checked && (
         <Note tone={right ? 'good' : 'bad'} title={right ? 'Alles gefunden' : missed.length ? `${missed.length} übersehen` : 'Nicht alles davon hängt'}>
           {solution.map((s) => <p key={s}>{whyHanging(fen, s)}</p>)}
-          {wrongPicks.map((s) => <p key={s}>{PIECE[new Chess(fen).get(s)!.type].name} {s}: nicht mit Gewinn zu schlagen.</p>)}
+          {wrongPicks.map((s) => <p key={s}>{whySafe(fen, s)}</p>)}
           {solution.length === 0 && <p>Hier hängt nichts.</p>}
         </Note>
       )}

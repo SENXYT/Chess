@@ -1,16 +1,23 @@
 import { reviveDates } from './backup'
-import { dataTables, type Attempt, type DayRow, type GameRow, type LineState, type OpeningState, type SessionRow, type SrsCard, type SyncRow, type TrainerDb } from './db'
+import { dataTables, type DayRow, type GameRow, type LineState, type OpeningState, type SessionRow, type SrsCard, type SyncRow, type TrainerDb } from './db'
 import type { CurrentGame } from './games-store'
 import type { Settings } from './settings'
 
 /**
  * Abgleich zwischen Gerät und Konto.
  * - Jeder Datensatz ist im Konto ein eigenes Dokument. Gesendet wird nur, was sich geändert hat.
+ * - Protokolle (gelöste Aufgaben, Wertungen …) haben sehr viele kleine Zeilen. Sie liegen gebündelt in einem Dokument je Tag,
+ *   sonst kostet die Verwaltung im Konto mehr Platz als der Inhalt.
  * - Geändert heißt: Der Fingerabdruck weicht von dem ab, der beim letzten Abgleich in `db.sync` notiert wurde.
  * - Das Konto zählt bei jedem Schreiben `rev` hoch. Geschrieben wird nur, wenn das Gerät den neuesten Stand kennt.
  * - Haben zwei Geräte denselben Datensatz geändert, werden beide Fassungen sinnvoll zusammengeführt (`merge`).
  */
-export interface RemoteDoc { id: string; d: string | null }
+export interface RemoteDoc {
+  id: string
+  d: string | null
+  /** ganz entfernen, ohne Vermerk „gelöscht“ – nur wenn andere Geräte es anders erfahren */
+  purge?: boolean
+}
 export interface Remote {
   /** Letzter Stand im Konto, 0 = leer */
   head(): Promise<number>
@@ -29,6 +36,10 @@ const LOCAL_SETTINGS = ['explorerToken', 'installedAt', 'lastBackup', 'backupSno
 const LOCAL_KV = new Set(['analysis:paused'])
 const META = '#konto'
 const MAX_DOC = 900_000
+/** 2 = gepackt und Protokolle je Tag gebündelt */
+const FORMAT = 2
+export const DELETED_GAMES = 'games:deleted'
+const DAY = 86_400_000
 
 const omit = (o: Row, keys: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
 
@@ -53,7 +64,6 @@ const keyOf = (t: TableName, r: Row): string => (LOG[t] !== undefined ? `${r.at}
 
 /** Was von einem Datensatz ins Konto geht. null = bleibt nur auf dem Gerät. */
 function outgoing(t: TableName, r: Row): Row | null {
-  if (LOG[t] !== undefined) return omit(r, ['id'])
   if (t === 'kv') {
     if (LOCAL_KV.has(r.key as string)) return null
     return r.key === 'settings' ? { ...r, value: omit(r.value as Row, LOCAL_SETTINGS) } : r
@@ -65,7 +75,6 @@ function outgoing(t: TableName, r: Row): Row | null {
 
 /** Baut aus den Kontodaten die Zeile für dieses Gerät. */
 function incoming(t: TableName, d: Row, local: Row | undefined): Row {
-  if (LOG[t] !== undefined) return local ? { ...d, id: local.id } : d
   if (t === 'cards') return reviveDates([d])[0] as Row
   if (t === 'kv' && d.key === 'settings') {
     const own = (local?.value ?? {}) as Row
@@ -119,6 +128,7 @@ export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row
         const [a, b] = [mine.value, theirs.value] as [Settings, Settings]
         return a.onboarded === b.onboarded ? fallback : a.onboarded ? mine : theirs
       }
+      if (key === DELETED_GAMES) return { ...mine, value: [...new Set([...(theirs.value as string[]), ...(mine.value as string[])])] }
       if (key.startsWith('felder:')) {
         const [a, b] = [mine.value, theirs.value] as { hits: number; ms: number }[] as [{ hits: number; ms: number }, { hits: number; ms: number }]
         return a.hits > b.hits || (a.hits === b.hits && a.ms <= b.ms) ? mine : theirs
@@ -138,9 +148,81 @@ export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row
 const rid = (t: string, key: string) => `${t}:${key}`
 const split = (id: string): [string, string] => [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)]
 
-async function find(d: TrainerDb, t: TableName, key: string): Promise<Row | undefined> {
-  if (LOG[t] === undefined) return (await d.table(t).get(key)) as Row | undefined
-  return (await d.table(t).where('at').equals(Number(key.slice(0, key.indexOf('~')))).filter((r: Attempt) => keyOf(t, r as unknown as Row) === key).first()) as Row | undefined
+// ---- Protokolle: ein Dokument je Tag, id z. B. „attempts:t20079“ ----
+const isLog = (t: TableName) => LOG[t] !== undefined
+const bundleKey = (at: number) => `t${Math.floor(at / DAY)}`
+/** Frühere Fassung: jede Zeile einzeln, id mit „~“ */
+const isOldLog = (t: TableName, key: string) => isLog(t) && key.includes('~')
+
+function bundle(t: TableName, rows: Row[]): Row {
+  const m = new Map(rows.map((r) => [keyOf(t, r), omit(r, ['id'])]))
+  return { rows: [...m].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, r]) => r) }
+}
+const bundleRows = (d: TrainerDb, t: TableName, key: string) => {
+  const day = Number(key.slice(1)) * DAY
+  return d.table(t).where('at').between(day, day + DAY, true, false).toArray() as Promise<Row[]>
+}
+
+/** Übernimmt ein Tagesbündel. Gibt den Fingerabdruck zurück, der zu merken ist. */
+async function applyBundle(d: TrainerDb, t: TableName, key: string, theirs: Row[], base: string | undefined): Promise<string> {
+  const local = await bundleRows(d, t, key)
+  const have = new Set(local.map((r) => keyOf(t, r)))
+  const want = new Set(theirs.map((r) => keyOf(t, r)))
+  const h = fingerprint(t, bundle(t, theirs))
+  const mineH = local.length ? fingerprint(t, bundle(t, local)) : undefined
+  if (base === h && mineH !== h) return h // nur hier geändert, wird noch gesendet
+  await d.table(t).bulkAdd(theirs.filter((r) => !have.has(keyOf(t, r))))
+  // Entfernt wird nur, wenn hier seit dem letzten Abgleich nichts passiert ist.
+  if (base !== undefined && base === mineH) await d.table(t).bulkDelete(local.filter((r) => !want.has(keyOf(t, r))).map((r) => r.id as number))
+  return h
+}
+
+/** Alle Datensätze einer Tabelle, wie sie im Konto stehen sollen */
+function units(t: TableName, rows: Row[]): Map<string, Row> {
+  const out = new Map<string, Row>()
+  if (isLog(t)) {
+    const days = new Map<string, Row[]>()
+    for (const r of rows) {
+      const k = bundleKey(r.at as number)
+      days.set(k, [...(days.get(k) ?? []), r])
+    }
+    for (const [k, list] of days) out.set(rid(t, k), bundle(t, list))
+    return out
+  }
+  for (const r of rows) {
+    const o = outgoing(t, r)
+    if (o) out.set(rid(t, keyOf(t, r)), o)
+  }
+  return out
+}
+
+// ---- Gelöschte Partien ----
+// Eine gemeinsame Liste ersetzt einen Löschvermerk je Partie und Übung. Sie verhindert auch, dass Gelöschtes beim nächsten Laden zurückkommt.
+export async function deletedGames(d: TrainerDb): Promise<Set<string>> {
+  return new Set(((await d.kv.get(DELETED_GAMES))?.value as string[] | undefined) ?? [])
+}
+/** Gehört dieser Datensatz zu einer gelöschten Partie? */
+function ofDeleted(id: string, gone: Set<string>): boolean {
+  if (id.startsWith('games:')) return gone.has(id.slice(6))
+  return id.startsWith('cards:mi:') && gone.has(id.slice(9, id.lastIndexOf(':')))
+}
+async function dropGames(d: TrainerDb, ids: string[]): Promise<void> {
+  const gone = new Set(ids)
+  await d.games.bulkDelete(ids)
+  await d.cards.where('id').startsWith('mi:').filter((c) => ofDeleted(`cards:${c.id}`, gone)).delete()
+}
+export async function deleteGames(d: TrainerDb, ids: string[]): Promise<void> {
+  await d.transaction('rw', d.games, d.cards, d.kv, async () => {
+    await dropGames(d, ids)
+    await d.kv.put({ key: DELETED_GAMES, value: [...(await deletedGames(d)), ...ids].slice(-5000) })
+  })
+}
+export async function forgetDeleted(d: TrainerDb, ids: string[]): Promise<void> {
+  await d.transaction('rw', d.kv, async () => {
+    const list = await deletedGames(d)
+    ids.forEach((x) => list.delete(x))
+    await d.kv.put({ key: DELETED_GAMES, value: [...list] })
+  })
 }
 
 // ---- Verknüpfung Gerät ↔ Konto ----
@@ -154,7 +236,7 @@ export async function link(d: TrainerDb, uid: string, keepLocal: boolean): Promi
   await d.transaction('rw', d.tables, async () => {
     if (!keepLocal) await wipe(d)
     await d.sync.clear()
-    await d.sync.put({ id: META, uid, rev: 0 })
+    await d.sync.put({ id: META, uid, rev: 0, fmt: FORMAT })
   })
 }
 export const unlink = (d: TrainerDb) => d.sync.clear()
@@ -184,21 +266,20 @@ export async function localChanges(d: TrainerDb, uid: string, only?: Iterable<st
   const names = only ? new Set(only) : null
   const tables = dataTables(d).filter((t) => !names || names.has(t.name))
   if (!tables.length) return []
-  return d.transaction('r', [...tables, d.sync], async () => {
+  return d.transaction('r', [...new Set([...tables, d.sync, d.kv])], async () => {
     await requireLink(d, uid)
+    const gone = await deletedGames(d)
     const out: Change[] = []
     for (const table of tables) {
       const t = table.name as TableName
-      const known = new Map((await d.sync.where('id').startsWith(`${t}:`).toArray()).map((s) => [s.id, s.h]))
-      for (const r of (await table.toArray()) as Row[]) {
-        const o = outgoing(t, r)
-        if (!o) continue
-        const id = rid(t, keyOf(t, r))
+      const known = new Map((await d.sync.where('id').startsWith(`${t}:`).toArray()).map((s) => [s.id, s]))
+      for (const [id, o] of units(t, (await table.toArray()) as Row[])) {
         const h = fingerprint(t, o)
-        if (known.get(id) !== h) out.push({ doc: { id, d: canonical(o) }, h })
+        const s = known.get(id)
+        if (s?.h !== h || s.p) out.push({ doc: { id, d: canonical(o) }, h })
         known.delete(id)
       }
-      for (const id of known.keys()) out.push({ doc: { id, d: null }, h: null })
+      for (const id of known.keys()) out.push({ doc: { id, d: null, ...(ofDeleted(id, gone) || isOldLog(t, split(id)[1]) ? { purge: true } : {}) }, h: null })
     }
     return out
   })
@@ -212,13 +293,25 @@ export async function applyRemote(d: TrainerDb, uid: string, docs: RemoteDoc[]):
       const [name, key] = split(doc.id)
       if (!dataTables(d).some((t) => t.name === name)) continue // aus einer neueren App-Version
       const t = name as TableName
-      const local = await find(d, t, key)
+      if (isLog(t)) {
+        const rows = doc.d === null ? [] : isOldLog(t, key) ? [JSON.parse(doc.d) as Row] : (JSON.parse(doc.d) as { rows: Row[] }).rows
+        if (isOldLog(t, key)) {
+          // Zeile übernehmen und vormerken: Das alte Einzeldokument wird beim Senden entfernt, die Zeile steckt dann im Bündel.
+          for (const r of rows) if (!(await d.table(t).where('at').equals(r.at as number).filter((x: Row) => keyOf(t, x) === key).count())) await d.table(t).add(r)
+          await d.sync.put({ id: doc.id, h: '' })
+          continue
+        }
+        const h = await applyBundle(d, t, key, rows, (await d.sync.get(doc.id))?.h)
+        await (doc.d === null ? d.sync.delete(doc.id) : d.sync.put({ id: doc.id, h }))
+        continue
+      }
+      const local = (await d.table(t).get(key)) as Row | undefined
       const mine = local ? (JSON.parse(canonical(outgoing(t, local))) as Row) : null
       const mineH = mine && fingerprint(t, mine)
       const base = (await d.sync.get(doc.id))?.h
       if (doc.d === null) {
         // Gelöscht wird nur, was hier unverändert ist.
-        if (local && base === mineH) await d.table(t).delete(LOG[t] !== undefined ? (local.id as number) : key)
+        if (local && base === mineH) await d.table(t).delete(key)
         await d.sync.delete(doc.id)
         continue
       }
@@ -234,6 +327,12 @@ export async function applyRemote(d: TrainerDb, uid: string, docs: RemoteDoc[]):
         await save(base === mineH ? theirs : merge(t, mine, theirs, base !== undefined))
       }
       await remember()
+      if (doc.id === `kv:${DELETED_GAMES}`) {
+        const list = theirs.value as string[]
+        const gone = new Set(list)
+        await dropGames(d, list)
+        await d.sync.filter((s) => ofDeleted(s.id, gone)).delete()
+      }
     }
   })
 }
@@ -259,8 +358,15 @@ export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promi
   let pulled = 0, pushed = 0
   const setRev = (rev: number) => d.transaction('rw', d.sync, async () => {
     await requireLink(d, uid)
-    await d.sync.put({ id: META, uid, rev })
+    await d.sync.put({ id: META, uid, rev, fmt: FORMAT })
   })
+  if ((await d.sync.get(META))?.fmt !== FORMAT)
+    // Früher Gespeichertes einmal gepackt neu senden
+    await d.transaction('rw', d.sync, async () => {
+      const { rev } = await requireLink(d, uid)
+      await d.sync.filter((s) => /^(games|cards):/.test(s.id)).modify({ p: 1 })
+      await d.sync.put({ id: META, uid, rev, fmt: FORMAT })
+    })
   for (let round = 0; round < 8; round++) {
     let { rev } = await requireLink(d, uid)
     const head = await remote.head()
@@ -289,7 +395,7 @@ export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promi
       await d.transaction('rw', d.sync, async () => {
         await requireLink(d, uid)
         for (const c of batch) await (c.h ? d.sync.put({ id: c.doc.id, h: c.h }) : d.sync.delete(c.doc.id))
-        await d.sync.put({ id: META, uid, rev: next })
+        await d.sync.put({ id: META, uid, rev: next, fmt: FORMAT })
       })
     }
     if (!beaten) return { pulled, pushed }

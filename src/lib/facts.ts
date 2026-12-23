@@ -50,13 +50,25 @@ export function hangingSquares(fen: string, color: Color): Square[] | null {
   return [...new Set(winningCaptures(f).map((w) => (w.move.isEnPassant() ? ((w.move.to[0]! + w.move.from[1]!) as Square) : w.move.to)))]
 }
 
-/** Figuren (ohne Bauern und König), die von keiner eigenen Figur gedeckt sind. */
-export function undefended(fen: string, color: Color): Square[] {
+export type Reach = 'schlagen' | 'angreifen' | 'eingebaut'
+/**
+ * Alles von `color` (auch Bauern, ohne König), was niemand deckt, und wie gut die Seite am Zug herankommt:
+ * sofort schlagen, mit dem nächsten Zug angreifen oder gerade gar nicht (z. B. der Turm in der Ecke hinter seinem Bauern).
+ */
+export function loosePieces(fen: string, color: Color): { square: Square; reach: Reach }[] {
   const c = new Chess(fen, { skipValidation: true })
-  return SQUARES_ALL.filter((sq) => {
+  const me = opposite(color)
+  const loose = SQUARES_ALL.filter((sq) => {
     const p = c.get(sq)
-    return p && p.color === color && p.type !== 'p' && p.type !== 'k' && c.attackers(sq, color).length === 0
+    return p && p.color === color && p.type !== 'k' && c.attackers(sq, color).length === 0
   })
+  if (!loose.length) return []
+  const moves = new Chess(fen).moves({ verbose: true })
+  const after = moves.map((m) => new Chess(m.after))
+  return loose.map((square) => ({
+    square,
+    reach: moves.some((m) => m.to === square) ? 'schlagen' : after.some((a) => a.get(square)?.color === color && a.attackers(square, me).length > 0) ? 'angreifen' : 'eingebaut',
+  }))
 }
 
 export function mateInOne(fen: string): Move | null {
@@ -64,11 +76,6 @@ export function mateInOne(fen: string): Move | null {
 }
 
 export const isCheckMove = (m: Move) => m.san.endsWith('+') || m.san.endsWith('#')
-
-/** Alle Schachs und Schlagzüge der Seite am Zug. */
-export function forcingMoves(fen: string): Move[] {
-  return new Chess(fen).moves({ verbose: true }).filter((m) => (m.captured || isCheckMove(m)) && (!m.promotion || m.promotion === 'q'))
-}
 
 function attackedBy(c: Chess, from: Square, color: Color): Square[] {
   return SQUARES_ALL.filter((sq) => {

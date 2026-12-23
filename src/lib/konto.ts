@@ -245,7 +245,7 @@ const TEXT: Record<string, string> = {
   'auth/user-disabled': 'Dieses Konto ist gesperrt.',
   'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten.',
   'auth/quota-exceeded': 'Heute gab es zu viele Anfragen. Versuch es morgen wieder.',
-  'resource-exhausted': 'Der kostenlose Speicher ist für heute ausgelastet. Deine Daten bleiben hier und werden morgen gesendet.',
+  'resource-exhausted': 'Der kostenlose Speicher ist gerade ausgelastet. Deine Daten bleiben auf diesem Gerät und werden später gesendet. Hört das nach ein paar Tagen nicht auf, ist der Platz voll.',
   'permission-denied': 'Der Speicher lehnt den Zugriff ab. Die Regeln im Firebase-Projekt fehlen oder sind falsch.',
 }
 export function message(e: unknown): string {

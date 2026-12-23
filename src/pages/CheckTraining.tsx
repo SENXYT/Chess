@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BlunderCheck } from '../components/BlunderCheck'
+import { BlunderCheck, suitsCheck } from '../components/BlunderCheck'
 import { HangingDrill, hangingCount } from '../components/HangingDrill'
 import { RunResult, type RunSummary } from '../components/PuzzleRun'
 import { Bar, Button, Loading, Note } from '../components/ui'
@@ -14,8 +14,13 @@ interface Item { p: Puzzle; side: 'mine' | 'theirs' }
 async function loadItems(kind: 'check' | 'hanging', count: number): Promise<Item[]> {
   const { rating } = await currentRating((await getSettings()).startRating)
   if (kind === 'check') {
-    const l = await findPuzzles({ rating, count, themes: ['hangingPiece', 'fork', 'mateIn1', 'defensiveMove', 'pin'], exclude: await recentIds() })
-    return l.map((p) => ({ p, side: 'mine' }))
+    const l = await findPuzzles({ rating, count: count * 4, themes: ['hangingPiece', 'fork', 'mateIn1', 'defensiveMove', 'pin'], exclude: await recentIds() })
+    const out: Item[] = []
+    for (const p of l) {
+      if (out.length === count) break
+      if (suitsCheck(p)) out.push({ p, side: 'mine' })
+    }
+    return out
   }
   const pool = await findPuzzles({ rating, count: 80, exclude: await recentIds() })
   const items = pool.map((p, i): Item => ({ p, side: i % 2 ? 'mine' : 'theirs' }))

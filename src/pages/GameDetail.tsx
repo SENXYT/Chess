@@ -15,6 +15,7 @@ import { colorName, START_FEN, tryMove, uciOf } from '../lib/chess'
 import { db, type MoveClass } from '../lib/db'
 import { CLASS_INFO, CLASS_ORDER, forColor, isErrorClass, scoreOf, winPercent } from '../lib/eval'
 import { explainGood, explainMistake } from '../lib/explain'
+import { deleteGames } from '../lib/sync'
 import { moveWords } from '../lib/words'
 import { outcomeOf } from './Games'
 
@@ -187,7 +188,7 @@ export default function GameDetail() {
         <LinkButton to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${g.myColor}`}>Stellung untersuchen</LinkButton>
         {g.source === 'pgn' && <Button onClick={() => void swap()}>Ich war {colorName(g.myColor === 'w' ? 'b' : 'w')}</Button>}
         {confirm ? (
-          <Button variant="danger" onClick={async () => { await db.cards.where('id').startsWith(`mi:${g.id}:`).delete(); await db.games.delete(g.id); nav('/partien') }}>Wirklich löschen</Button>
+          <Button variant="danger" onClick={async () => { await deleteGames(db, [g.id]); nav('/partien') }}>Wirklich löschen</Button>
         ) : (
           <Button variant="ghost" onClick={() => setConfirm(true)}>Partie löschen</Button>
         )}

@@ -78,6 +78,15 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
     setFb(null)
   }
   const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: cards.length }))
+  /** Übung wegwerfen, auch ihre Wiederholung in dieser Runde */
+  const drop = () => {
+    const id = cur.c.id
+    void db.cards.delete(id)
+    const rest = queue.filter((x, j) => j <= i || x.c.id !== id)
+    setQueue(rest)
+    if (i + 1 < rest.length) setI(i + 1)
+    else onDone({ solved: solved.current, total: cards.length })
+  }
   const over = fb?.kind === 'right' || fb?.kind === 'shown'
   const wrong = fb?.kind === 'wrong'
   useKeys({ Enter: over ? next : wrong ? retry : undefined, Space: over ? next : undefined })
@@ -155,6 +164,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: { cards: SrsCard[];
           </>
         )}
       </div>
+      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
     </BoardLayout>
   )
 }

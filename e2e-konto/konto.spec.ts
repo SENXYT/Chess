@@ -99,7 +99,7 @@ test('Offline üben, danach wird gespeichert; Abmelden warnt vor Verlust', async
   await expect(a.getByRole('radio', { name: '60 Min.' })).toBeChecked()
 })
 
-test('Gerät mit eigenem Stand: zusammenführen behält beide Partien', async ({ browser }, info) => {
+test('Gerät mit eigenem Stand: zusammenführen behält beide Partien, Löschen gilt überall', async ({ browser }, info) => {
   const email = mail(info)
   const [a, b] = [await device(browser, info), await device(browser, info)]
   await Promise.all([begin(a).then(() => addGame(a, 'Anna')), begin(b).then(() => addGame(b, 'Bert'))])
@@ -113,6 +113,22 @@ test('Gerät mit eigenem Stand: zusammenführen behält beide Partien', async ({
   await today(b)
   await b.goto('./#/partien')
   await expect(b.getByRole('link', { name: /gegen Gegner/ })).toHaveCount(2)
+  await saved(b)
+
+  // Löschen gilt auf beiden Geräten
+  await b.goto('./#/partien')
+  await b.getByRole('button', { name: 'Aufräumen' }).click()
+  await b.getByRole('checkbox', { name: /gegen Gegner/ }).first().check()
+  await b.getByRole('button', { name: '1 löschen' }).click()
+  await b.getByRole('button', { name: 'Ja, löschen' }).click()
+  await expect(b.getByText('Eine Partie gelöscht')).toBeVisible()
+  await b.waitForTimeout(6500)
+  await saved(b)
+  await a.goto('./#/konto')
+  await a.reload()
+  await saved(a)
+  await a.goto('./#/partien')
+  await expect(a.getByRole('link', { name: /gegen Gegner/ })).toHaveCount(1)
 })
 
 test('Fehler werden erklärt, Konto löschen entfernt die Daten im Internet, nicht hier', async ({ browser }, info) => {

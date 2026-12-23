@@ -5,6 +5,7 @@ import {
 } from 'firebase/auth'
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, startAfter, where, writeBatch, type QueryDocumentSnapshot } from 'firebase/firestore/lite'
 import type { KontoConfig } from '../konto-config'
+import { pack, unpack } from './pack'
 import type { Remote, RemoteDoc } from './sync'
 
 /** Einzige Stelle, die Firebase kennt. Wird erst geladen, wenn Konten gebraucht werden. */
@@ -28,20 +29,29 @@ export function connect(config: KontoConfig, emulator: boolean) {
       for (;;) {
         const s = await getDocs(query(data(uid), where('rev', '>', since), orderBy('rev'), ...(last ? [startAfter(last)] : []), limit(PAGE)))
         if (s.empty) return
-        await onPage(s.docs.map((x) => ({ id: decodeURIComponent(x.id), d: x.data().d as string | null })))
+        await onPage(await Promise.all(s.docs.map(async (x) => {
+          const d = x.data().d as string | null
+          return { id: decodeURIComponent(x.id), d: d && (await unpack(d)) }
+        })))
         if (s.size < PAGE) return
         last = s.docs.at(-1)
       }
     },
-    push: (base, docs: RemoteDoc[]) =>
-      runTransaction(store, async (tx) => {
+    push: async (base, docs: RemoteDoc[]) => {
+      const packed = await Promise.all(docs.map(async (x) => ({ ...x, d: x.d && (await pack(x.d)) })))
+      return runTransaction(store, async (tx) => {
         const now = ((await tx.get(head(uid))).data()?.rev as number | undefined) ?? 0
         if (now !== base) return null
         const rev = base + 1
         tx.set(head(uid), { rev })
-        for (const x of docs) tx.set(doc(data(uid), encodeURIComponent(x.id)), { rev, d: x.d })
+        for (const x of packed) {
+          const at = doc(data(uid), encodeURIComponent(x.id))
+          if (x.purge) tx.delete(at)
+          else tx.set(at, { rev, d: x.d })
+        }
         return rev
-      }),
+      })
+    },
   })
 
   return {

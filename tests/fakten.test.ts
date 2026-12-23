@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess, posKey, tryMove } from '../src/lib/chess'
-import { discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, undefended, winningCaptures } from '../src/lib/facts'
+import { discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, loosePieces, winningCaptures } from '../src/lib/facts'
 
 describe('Stellungen', () => {
   it('erkennt Zugumstellungen', () => {
@@ -21,8 +21,14 @@ describe('Fakten', () => {
   it('zählt Schlagfolgen: gedeckter Bauer kostet die Dame', () => {
     expect(hangingSquares('4k3/2p5/3p4/8/8/8/3Q4/4K3 w - - 0 1', 'b')).toEqual([])
   })
-  it('findet ungedeckte Figuren', () => {
-    expect(undefended('4k3/8/8/4n3/8/3p4/8/4K2R w - - 0 1', 'b')).toEqual(['e5'])
+  it('findet alles Ungedeckte und sagt, ob man herankommt', () => {
+    const of = (fen: string) => Object.fromEntries(loosePieces(fen, 'b').map((x) => [x.square, x.reach]))
+    // Türme in der Ecke hinter ihren Bauern: ungedeckt, aber eingebaut.
+    expect(of('r1b1k2r/pppp1ppp/2n5/2b1p3/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1')).toMatchObject({ a8: 'eingebaut' })
+    expect(of('4k3/8/8/4n3/8/3p4/8/4K2R w - - 0 1')).toEqual({ e5: 'angreifen' }) // der Springer deckt den Bauern
+    expect(of('4k3/8/8/4p3/8/5N2/8/4K3 w - - 0 1')).toEqual({ e5: 'schlagen' })
+    // Gedeckt zählt nicht, auch wenn der König deckt
+    expect(of('4k3/3p4/8/8/8/8/8/3QK3 w - - 0 1')).toEqual({})
   })
   it('erkennt eine Springergabel', () => {
     const m = tryMove('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', 'd5c7')!

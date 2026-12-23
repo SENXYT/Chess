@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createEmptyCard } from 'ts-fsrs'
 import { exportAll, importAll } from '../src/lib/backup'
 import { TrainerDb, type GameRow, type SrsCard } from '../src/lib/db'
-import { applyRemote, getLink, hasLocalData, link, localChanges, merge, syncOnce, unlink, wipe, type Remote, type RemoteDoc } from '../src/lib/sync'
+import { pack, unpack } from '../src/lib/pack'
+import { applyRemote, canonical, deleteGames, forgetDeleted, getLink, hasLocalData, link, localChanges, merge, syncOnce, unlink, wipe, type Remote, type RemoteDoc } from '../src/lib/sync'
 
 /** Konto im Speicher mit denselben Regeln wie das echte */
 class Konto implements Remote {
@@ -24,7 +25,8 @@ class Konto implements Remote {
     if (base !== this.rev) return null
     this.rev++
     this.writes += docs.length
-    for (const x of docs) this.docs.set(x.id, { d: x.d, rev: this.rev })
+    for (const x of docs) if (x.purge) this.docs.delete(x.id)
+    else this.docs.set(x.id, { d: x.d, rev: this.rev })
     return this.rev
   }
 }
@@ -182,5 +184,80 @@ describe('Abgleich mit dem Konto', () => {
   it('merge: gleiche Tageseinheit vereint erledigte Blöcke', () => {
     const s = (done: string[], p: number) => ({ day: 'd', createdAt: 1, done, plan: { blocks: [], progress: { x: p } } })
     expect(merge('sessions', s(['a'], 2), s(['b'], 5), true)).toEqual(s(['b', 'a'], 5))
+  })
+
+  it('bündelt Protokolle je Tag, statt jede Zeile einzeln zu speichern', async () => {
+    const day = Math.floor(T / 86_400_000) * 86_400_000
+    await a.attempts.bulkAdd(Array.from({ length: 30 }, (_, i) => attempt(day + i * 1000, `p${i}`)))
+    await a.attempts.add(attempt(day + 86_400_000))
+    await sync(a, b)
+    expect(konto.docs.size).toBe(2)
+    expect(await b.attempts.count()).toBe(31)
+    // Beide üben am selben Tag offline weiter
+    await a.attempts.add(attempt(day + 90_000, 'x'))
+    await b.attempts.add(attempt(day + 91_000, 'y'))
+    await sync(a, b, a)
+    expect(await a.attempts.count()).toBe(33)
+    expect(await b.attempts.count()).toBe(33)
+    expect(konto.docs.size).toBe(2)
+  })
+
+  it('stellt ein Konto aus der ersten Fassung um: nichts geht verloren, alte Einzeleinträge verschwinden', async () => {
+    const old = (id: string, row: object) => konto.docs.set(id, { d: canonical(row), rev: 1 })
+    konto.rev = 1
+    old(`attempts:${T}~p1`, attempt(T))
+    old(`attempts:${T + 5}~p2`, attempt(T + 5, 'p2'))
+    old('games:g1', game('g1'))
+    // Gerät a war schon mit der alten Fassung verbunden, b kommt neu dazu
+    await a.attempts.bulkAdd([attempt(T), attempt(T + 5, 'p2')])
+    await a.games.put(game('g1'))
+    await a.sync.bulkPut([{ id: '#konto', uid: 'u1', rev: 1 }, { id: `attempts:${T}~p1`, h: 'alt' }, { id: `attempts:${T + 5}~p2`, h: 'alt' }, { id: 'games:g1', h: 'alt' }])
+    const w = konto.writes
+    await sync(a, b, a)
+    expect([...konto.docs.keys()].filter((k) => k.includes('~'))).toEqual([])
+    expect(konto.docs.get('games:g1')!.rev).toBeGreaterThan(1) // einmal neu (gepackt) gesendet
+    for (const d of [a, b]) {
+      expect((await d.attempts.toArray()).map((x) => x.puzzleId).sort()).toEqual(['p1', 'p2'])
+      expect(await d.games.count()).toBe(1)
+    }
+    const after = konto.writes
+    expect(after).toBeGreaterThan(w)
+    await sync(a, b)
+    expect(konto.writes).toBe(after)
+  })
+
+  it('ein neues Gerät liest ein Konto aus der ersten Fassung und räumt es auf', async () => {
+    konto.rev = 1
+    konto.docs.set(`attempts:${T}~p1`, { d: canonical(attempt(T)), rev: 1 })
+    await sync(b, a)
+    expect([...konto.docs.keys()]).toEqual([`attempts:t${Math.floor(T / 86_400_000)}`])
+    expect(await a.attempts.count()).toBe(1)
+  })
+
+  it('gelöschte Partien verschwinden samt Übungen überall und hinterlassen nur die Liste', async () => {
+    const mi = (g: string, ply: number): SrsCard => ({ ...card(`mi:${g}:${ply}`), kind: 'mistake' })
+    await a.games.bulkPut([game('lichess:x'), game('lichess:xy')])
+    await a.cards.bulkPut([mi('lichess:x', 3), mi('lichess:x', 12), mi('lichess:xy', 3)])
+    await sync(a, b)
+    await deleteGames(a, ['lichess:x'])
+    await sync(a, b)
+    expect([...konto.docs.keys()].sort()).toEqual(['cards:mi:lichess:xy:3', 'games:lichess:xy', 'kv:games:deleted'])
+    expect(await b.games.toCollection().primaryKeys()).toEqual(['lichess:xy'])
+    expect(await b.cards.toCollection().primaryKeys()).toEqual(['mi:lichess:xy:3'])
+    // Doch wieder geladen: kommt auch auf dem anderen Gerät zurück
+    await forgetDeleted(b, ['lichess:x'])
+    await b.games.put(game('lichess:x'))
+    await sync(b, a, b)
+    expect(await a.games.count()).toBe(2)
+    expect(await b.games.count()).toBe(2)
+  })
+
+  it('packt und entpackt ohne Verlust, alte Einträge bleiben lesbar', async () => {
+    const text = canonical({ rows: Array.from({ length: 200 }, (_, i) => attempt(T + i)), name: 'Ünïcode ♞ „“' })
+    const z = await pack(text)
+    expect(z.length).toBeLessThan(text.length / 3)
+    expect(await unpack(z)).toBe(text)
+    expect(await unpack(text)).toBe(text)
+    expect(await pack('{"a":1}')).toBe('{"a":1}')
   })
 })

@@ -3,8 +3,9 @@ import { db, type GameRow } from './db'
 import { nameOpening } from './opening-names'
 import { splitPgn } from './repertoire'
 import { getSettings } from './settings'
+import { deletedGames } from './sync'
 
-export interface ImportResult { added: number; known: number; skipped: number }
+export interface ImportResult { added: number; known: number; skipped: number; /** früher gelöscht, deshalb ausgelassen */ deleted: string[] }
 
 export function parseGame(pgn: string, user: string, source: GameRow['source'], now: number): GameRow | null {
   const c = new Chess()
@@ -50,10 +51,15 @@ export function timeClass(tc: string): string {
 
 export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Promise<ImportResult> {
   const good = rows.filter((r): r is GameRow => r !== null)
-  const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length }
+  const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length, deleted: [] }
+  const gone = await deletedGames(db)
   for (const g of good) {
     if (await db.games.get(g.id)) {
       res.known++
+      continue
+    }
+    if (gone.has(g.id)) {
+      res.deleted.push(g.id)
       continue
     }
     const o = await nameOpening(g.moves, g.startFen).catch(() => null)
@@ -122,6 +128,6 @@ export async function importPgnText(text: string, user: string, analyse: boolean
   const games = splitPgn(text)
   if (!games.length) throw new Error('Der Text ist leer.')
   const res = await saveGames(games.map((p) => parseGame(p, user, 'pgn', now)), analyse)
-  if (!res.added && !res.known) throw new Error('Darin habe ich keine lesbare Partie gefunden.')
+  if (!res.added && !res.known && !res.deleted.length) throw new Error('Darin habe ich keine lesbare Partie gefunden.')
   return res
 }

@@ -11,8 +11,11 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 7. ☑ **Auffrischen, freischaltbare Eröffnungen, Fortschritt, Feinschliff**
 8. ☑ **Rückmeldungen nach dem ersten Einsatz** – Pfeile und Worte statt Kurzschrift, Folgen zum Abspielen, Begründungen für schlechte und bessere Züge, Zugarten mit Sprung zum Zug, Genauigkeit nah an Chess.com, Antwort des Gegners nach falschem Zug, Brett ohne Zurückspringen, Tipp und „Was droht?“ gegen den Computer, Felder finden
 9. ☑ **Konten** – Anmelden, Abgleich zwischen Geräten, Konto löschen (README, Abschnitt „Konten“)
+10. ☑ **Aufräumen und Platz sparen** – Partien auswählen und löschen, Fehler-Übungen in kleinen Mengen, drei Fragen überarbeitet, Konto gepackt, Anleitung für den Lichess-Schlüssel
 
 ## Entscheidungen
+- Drei Fragen: Bei „ungedeckt“ zählen auch Bauern. Verlangt wird nur, was man schlagen oder mit dem nächsten Zug angreifen kann; der Turm in der Ecke hinter seinem Bauern ist freiwillig. Die frühere Frage nach allen Schachs und Schlagzügen ist weg, weil die meisten davon schlecht waren.
+- Kein gemeinsamer Lichess-Schlüssel für alle: Er stünde für jeden lesbar in der Seite.
 - `@lichess-org/chessground` statt `chessground`: gleiches Brett, aber die aktuell gepflegte Fassung.
 - Aufgaben liegen in kleinen JSON-Dateien je 100 Wertungspunkte; die Dateien rund um die eigene Wertung werden im Hintergrund für den Flugmodus gespeichert.
 - Karten im Eröffnungstrainer hängen an Stellung **und** erwartetem Zug. So bleibt 1.e4 (Schottisch) von 1.d4 (London) unterscheidbar, Zugumstellungen fallen trotzdem zusammen.

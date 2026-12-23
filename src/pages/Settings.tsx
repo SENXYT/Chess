@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { syncText } from '../components/KontoStatus'
 import { OfflinePuzzles } from '../components/OfflinePuzzles'
@@ -10,7 +11,31 @@ import { formatDate } from '../lib/time'
 
 const DEMO = 'r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4'
 
+/** Fragt die Statistik der Grundstellung ab: Nimmt Lichess den Schlüssel an? */
+function KeyCheck({ value }: { value: string }) {
+  const [r, setR] = useState<{ tone: Tone; title: string } | 'busy' | null>(null)
+  useEffect(() => setR(null), [value])
+  const run = async () => {
+    setR('busy')
+    try {
+      const res = await fetch('https://explorer.lichess.ovh/lichess?moves=1&topGames=0&recentGames=0', { headers: { Authorization: `Bearer ${value}` } })
+      setR(res.ok ? { tone: 'good', title: 'Der Schlüssel funktioniert' } : res.status === 401 ? { tone: 'bad', title: 'Lichess nimmt den Schlüssel nicht an' } : { tone: 'warn', title: `Lichess meldet einen Fehler (${res.status})` })
+    } catch {
+      setR({ tone: 'warn', title: 'Lichess ist gerade nicht erreichbar' })
+    }
+  }
+  if (!value) return null
+  return (
+    <div className="mt-3 space-y-2">
+      <Button disabled={r === 'busy'} onClick={() => void run()}>{r === 'busy' ? 'Wird geprüft …' : 'Schlüssel prüfen'}</Button>
+      {r && r !== 'busy' && <Note tone={r.tone} title={r.title} />}
+    </div>
+  )
+}
+
 export default function SettingsPage() {
+  const [params] = useSearchParams()
+  const jumped = useRef(false)
   const s = useSettings()
   const k = useKonto()
   const signedIn = k.status === 'angemeldet'
@@ -93,16 +118,23 @@ export default function SettingsPage() {
           {msg && <div className="mt-3"><Note tone={msg.tone} title={msg.title}>{msg.text}</Note></div>}
         </Panel>
 
+        <div className="scroll-mt-4" ref={(el) => { if (el && params.get('zu') === 'lichess' && !jumped.current) { jumped.current = true; el.scrollIntoView() } }}>
         <Panel title="Eröffnungsstatistik von Lichess">
           <p className="mb-3 text-muted">Freiwillig: Zeigt auf dem Analysebrett, wie oft andere Spieler welchen Zug spielen. Lichess verlangt dafür einen persönlichen Schlüssel. Alles andere in der App geht auch ohne.</p>
           <label className="block">
             <span className="font-semibold">Lichess-Schlüssel</span>
             <input type="password" autoComplete="off" className={inputCls} defaultValue={s.explorerToken} onChange={(e) => void saveSettings({ explorerToken: e.target.value.trim() })} placeholder="lip_…" />
           </label>
-          <p className="mt-2 text-sm text-muted">
-            <a className="font-semibold text-accent underline" href="https://lichess.org/account/oauth/token/create" target="_blank" rel="noreferrer">Schlüssel bei Lichess erstellen</a>. Du brauchst dort nichts anzukreuzen. Er bleibt auf diesem Gerät, steckt aber auch in deiner Sicherungsdatei.
-          </p>
+          <ol className="mt-3 list-decimal space-y-1 pl-5">
+            <li><a className="font-semibold text-accent underline" href="https://lichess.org/account/oauth/token/create?description=Schach-Trainer" target="_blank" rel="noreferrer">Diese Seite bei Lichess öffnen</a> und dort anmelden.</li>
+            <li><b>Nichts ankreuzen.</b> Je weniger der Schlüssel darf, desto sicherer ist er.</li>
+            <li>Ganz unten auf den Knopf zum Erstellen drücken.</li>
+            <li>Den Schlüssel kopieren (er beginnt mit „lip_“) und oben einfügen. Lichess zeigt ihn nur einmal.</li>
+          </ol>
+          <p className="mt-2 text-sm text-muted">Er bleibt auf diesem Gerät, steckt aber auch in deiner Sicherungsdatei. Gib ihn niemandem weiter.</p>
+          <KeyCheck value={s.explorerToken} />
         </Panel>
+        </div>
 
         <Panel title="Ohne Internet">
           <OfflinePuzzles />
