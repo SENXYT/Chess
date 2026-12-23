@@ -10,7 +10,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 6. ☑ **Computergegner und Endspiele**
 7. ☑ **Auffrischen, freischaltbare Eröffnungen, Fortschritt, Feinschliff**
 8. ☑ **Rückmeldungen nach dem ersten Einsatz** – Pfeile und Worte statt Kurzschrift, Folgen zum Abspielen, Begründungen für schlechte und bessere Züge, Zugarten mit Sprung zum Zug, Genauigkeit nah an Chess.com, Antwort des Gegners nach falschem Zug, Brett ohne Zurückspringen, Tipp und „Was droht?“ gegen den Computer, Felder finden
-9. ◐ **Konten** – Anmelden, Abgleich zwischen Geräten, Konto löschen sind fertig und getestet. Es fehlt das Firebase-Projekt (README, Abschnitt „Konten“).
+9. ☑ **Konten** – Anmelden, Abgleich zwischen Geräten, Konto löschen (README, Abschnitt „Konten“)
 
 ## Entscheidungen
 - `@lichess-org/chessground` statt `chessground`: gleiches Brett, aber die aktuell gepflegte Fassung.

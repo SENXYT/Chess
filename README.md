@@ -33,9 +33,9 @@ npm run preview    # fertige Seite ansehen (http://localhost:4173)
 
 ## Konten
 
-Mit einem Konto (E-Mail und Passwort) liegen Fortschritt, Partien, eigene Varianten und Einstellungen im Internet und gleichen sich zwischen Geräten ab. Die App bleibt offline benutzbar. Als Speicher dient [Firebase](https://firebase.google.com). Solange in `src/konto-config.ts` der Wert `null` steht, zeigt die App nichts von Konten.
+Mit einem Konto (E-Mail und Passwort) liegen Fortschritt, Partien, eigene Varianten und Einstellungen im Internet und gleichen sich zwischen Geräten ab. Die App bleibt offline benutzbar. Als Speicher dient [Firebase](https://firebase.google.com). Welches Firebase-Projekt benutzt wird, steht in `src/konto-config.ts`. Mit dem Wert `null` zeigt die App nichts von Konten.
 
-**Einmalig einrichten** (Tarif „Spark“, kostenlos, ohne Zahlungsdaten; Bezeichnungen in der Konsole können leicht abweichen):
+**Ein eigenes Firebase-Projekt einrichten** (Tarif „Spark“, kostenlos, ohne Zahlungsdaten; Bezeichnungen in der Konsole können leicht abweichen):
 
 1. Auf <https://console.firebase.google.com> ein Projekt anlegen. Google Analytics wird nicht gebraucht.
 2. *Authentication → Sign-in method*: **E-Mail/Passwort** aktivieren.
