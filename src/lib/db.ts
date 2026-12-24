@@ -125,6 +125,8 @@ export interface LineState {
   id: string
   unlocked: boolean
   learnedAt?: number
+  /** vom Nutzer als „kann ich schon“ markiert, seit wann */
+  knownAt?: number
 }
 
 export interface UserLine {
@@ -139,7 +141,9 @@ export interface UserLine {
   hidden?: boolean
 }
 
-export interface OpeningState { id: string; unlocked: boolean }
+/** lernen = kommt ins Training · kann = kennt der Nutzer schon · aus = gerade nicht */
+export type OpeningMode = 'lernen' | 'kann' | 'aus'
+export interface OpeningState { id: string; /** frühere Fassung ohne `mode` */ unlocked: boolean; mode?: OpeningMode; at?: number }
 
 export interface OpeningResult { id?: number; at: number; openingId: string; correct: number; total: number; mode: 'drill' | 'real'; outcome?: 'win' | 'loss' | 'draw' }
 

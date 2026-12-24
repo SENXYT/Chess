@@ -8,7 +8,7 @@ export type { CoachId, Say } from '../data/coaches'
 export type Mood = 'normal' | 'froh' | 'ernst'
 
 /** Frühere Trainer, die noch in gespeicherten Einstellungen stehen können */
-const FORMER: Record<string, CoachId> = { frieda: 'merlin', konrad: 'herzkoenigin', jojo: 'grinsekatze' }
+const FORMER: Record<string, CoachId> = { frieda: 'merlin', konrad: 'kleopatra', jojo: 'loki', mulan: 'medusa', herzkoenigin: 'kleopatra', grinsekatze: 'loki' }
 export const coachById = (id: string) => COACHES.find((c) => c.id === (FORMER[id] ?? id)) ?? COACHES[0]!
 
 /** Gleicher `seed` = gleicher Spruch. So springt der Text beim Neuzeichnen nicht. */

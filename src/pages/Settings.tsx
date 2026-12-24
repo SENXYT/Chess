@@ -71,8 +71,8 @@ export default function SettingsPage() {
           {s.coachId !== 'aus' && (
             <>
               <p className="mb-2 mt-4 font-semibold">Wann soll der Coach sprechen?</p>
-              <Segmented label="Wann soll der Coach sprechen?" value={s.voice} onChange={(voice) => void saveSettings({ voice })} options={[{ value: 'immer', label: 'Immer' }, { value: 'partie', label: 'Bei Partien' }, { value: 'tippen', label: 'Auf Tippen' }]} />
-              <p className="mt-2 text-sm text-muted">{{ immer: 'Der Coach spricht überall von selbst.', partie: 'Der Coach spricht von selbst, wenn ihr eine Partie durchgeht. Sonst tippst du auf den Lautsprecher.', tippen: 'Du hörst den Coach nur, wenn du auf den Lautsprecher tippst.' }[s.voice]}</p>
+              <Segmented label="Wann soll der Coach sprechen?" value={s.voice} onChange={(voice) => void saveSettings({ voice })} options={[{ value: 'immer', label: 'Immer sofort' }, { value: 'tippen', label: 'Erst auf Tippen' }]} />
+              <p className="mt-2 text-sm text-muted">{s.voice === 'immer' ? 'Der Coach spricht überall von selbst. Nach dem Öffnen der App braucht der Browser manchmal ein erstes Antippen, bevor er Ton erlaubt.' : 'Du hörst den Coach nur, wenn du auf den Lautsprecher tippst.'}</p>
             </>
           )}
         </Panel>

@@ -199,11 +199,9 @@ test('Der Coach geht die eigene Partie durch: fragen, prüfen, erklären, mitneh
   await page.getByRole('button', { name: 'Laden', exact: true }).click()
   await page.getByRole('link', { name: /gegen Anna/ }).click()
   await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click({ timeout: 60_000 })
-  await expect(page.getByText('2 Stellen sehen wir uns genauer an.')).toBeVisible()
+  await expect(page.getByText('Eine Stelle sehen wir uns genauer an.')).toBeVisible()
   await expect(page.getByText(/Springer nach f6/)).toHaveCount(0) // nichts vorab verraten
   await page.getByRole('button', { name: 'Los geht’s' }).click()
-  await expect(page.getByText('Hier hast du deine gelernte Eröffnung verlassen')).toBeVisible()
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
   await expect(page.getByText('Zug 3: Finde einen besseren Zug.')).toBeVisible()
   await expectFen(page, 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b')
   await move(page, 'g8f6')
@@ -216,6 +214,37 @@ test('Der Coach geht die eigene Partie durch: fragen, prüfen, erklären, mitneh
   await expect(page.getByRole('link', { name: 'Genau das üben' })).toBeVisible()
   await page.getByRole('button', { name: 'Fertig' }).click()
   await expect(page.getByText('Die wichtigsten Momente')).toBeVisible()
+})
+
+test('Der Coach spricht von selbst, auch im täglichen Training, und lässt sich auf Tippen umstellen', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { gespielt: number[] }
+    w.gespielt = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer) w.gespielt.push(this.buffer.duration); return start.apply(this, a) }
+  })
+  const played = () => page.evaluate(() => (window as unknown as { gespielt: number[] }).gespielt.filter((d) => d > 0.6).length)
+  await ready(page)
+  await page.goto('./#/')
+  await page.getByRole('radio', { name: /Sherlock/ }).click()
+  await expect.poll(played, { timeout: 15_000 }).toBeGreaterThan(0)
+  // Falscher Zug beim Lernen: Der Coach sagt etwas, ohne dass man den Lautsprecher antippt
+  await page.goto('./#/eroeffnungen/schottisch/lernen/sco-1')
+  await expect(page.getByText('Spiele: Bauer nach e4')).toBeVisible()
+  await page.waitForTimeout(400)
+  const wrong = async (uci: string) => { const n = await played(); await move(page, uci); await expect(page.getByRole('button', { name: 'Anhören' })).toBeVisible(); return n }
+  let n = await wrong('a2a3')
+  await expect.poll(played, { timeout: 15_000 }).toBeGreaterThan(n)
+  await page.goto('./#/einstellungen')
+  await page.getByRole('radio', { name: 'Erst auf Tippen' }).click()
+  await page.goto('./#/eroeffnungen/schottisch/lernen/sco-1')
+  await expect(page.getByText('Spiele: Bauer nach e4')).toBeVisible()
+  await page.waitForTimeout(400)
+  n = await wrong('h2h3')
+  await page.waitForTimeout(1500)
+  expect(await played()).toBe(n)
+  await page.getByRole('button', { name: 'Anhören' }).click()
+  await expect.poll(played, { timeout: 15_000 }).toBeGreaterThan(n)
 })
 
 test('Der Coach spricht mit seiner Aufnahme, auch ohne Internet', async ({ page, context }) => {

@@ -100,6 +100,29 @@ export const prepareVoice = async (id: CoachId): Promise<boolean> => {
 export const hasVoice = async (id: CoachId) => !!(await loadIndex())[id]
 
 let ctx: AudioContext | null = null
+/**
+ * Browser geben den Ton erst nach dem ersten Antippen der Seite frei. Dieses Antippen darf überall sein:
+ * Was der Coach bis dahin sagen wollte, holt er dann nach, falls es noch auf dem Bildschirm steht.
+ */
+const PATIENCE = 45_000
+function unlocked(c: AudioContext): Promise<unknown> {
+  if (c.state === 'running') return Promise.resolve()
+  return new Promise<void>((done) => {
+    const events = ['pointerup', 'touchend', 'click', 'keydown'] as const
+    const tap = () => void c.resume().catch(() => {})
+    const check = () => { if (c.state === 'running') end() }
+    const end = () => {
+      events.forEach((e) => removeEventListener(e, tap, true))
+      c.removeEventListener('statechange', check)
+      clearTimeout(t)
+      done()
+    }
+    const t = setTimeout(end, PATIENCE)
+    events.forEach((e) => addEventListener(e, tap, true))
+    c.addEventListener('statechange', check)
+    tap() // reicht, wenn gerade getippt wurde
+  })
+}
 let run = 0
 let current: AudioBufferSourceNode | null = null
 export const hush = () => {
@@ -109,27 +132,26 @@ export const hush = () => {
 }
 
 /** Spielt die Aufnahmen zu diesem Text nacheinander ab. Gibt zurück, wie viele es waren. */
-export async function speak(id: CoachId, text: string): Promise<number> {
+export async function speak(id: CoachId, text: string, onStart?: () => void): Promise<number> {
   hush()
   const me = run
   const parts = speechOf(id, text)
   if (!parts.length || typeof AudioContext === 'undefined') return 0
   ctx ??= new AudioContext()
-  // Muss noch im Antippen selbst passieren, sonst bleibt der Ton in manchen Browsern gesperrt
-  const wake = ctx.state === 'running' ? null : Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))])
+  const wake = unlocked(ctx) // sofort, noch im Antippen selbst
   const pack = (await loadIndex())[id]
   if (!pack) return 0
   let n = 0
   try {
     const data = await loadPack(pack.file)
     await wake
-    if (me !== run || ctx.state !== 'running') return 0 // Browser erlaubt Ton erst nach dem ersten Antippen
+    if (me !== run || ctx.state !== 'running') return 0
     for (const part of parts) {
       const at = pack.clips[part]
       if (!at) continue
       const buf = await ctx.decodeAudioData(data.slice(at[0], at[0] + at[1]))
       if (me !== run) return n
-      n++
+      if (!n++) onStart?.()
       await new Promise<void>((done) => {
         const src = ctx!.createBufferSource()
         src.buffer = buf

@@ -1,6 +1,6 @@
 import { OPENINGS, type LineDef, type OpeningDef } from '../data/openings'
 import { Chess, posKey, START_FEN, turnOf, tryMove, type Color } from './chess'
-import type { LineState, OpeningState, SrsCard, UserLine } from './db'
+import type { LineState, OpeningMode, OpeningState, SrsCard, UserLine } from './db'
 
 export interface Step {
   san: string
@@ -104,38 +104,31 @@ export function positionBook(lines: Line[]): Map<string, { san: string; openingI
   return book
 }
 
-export const DEFAULT_UNLOCKED = new Set(['schottisch', 'london', 'caro-kann', 'damengambit_abgelehnt', 'italienisch', 'koenigsindisch'])
-
-export function isOpeningUnlocked(o: OpeningDef, states: Map<string, OpeningState>): boolean {
-  return states.get(o.id)?.unlocked ?? DEFAULT_UNLOCKED.has(o.id)
+/** Was der Nutzer mit dieser Eröffnung vorhat. Ohne Auswahl: die Start-Eröffnungen und alles, was schon begonnen wurde. */
+export function openingMode(o: OpeningDef, state: OpeningState | undefined, started: boolean): OpeningMode {
+  return state?.mode ?? ((state?.unlocked ?? (o.group === 'start' || started)) ? 'lernen' : 'aus')
 }
 
-export interface LineProgress { line: Line; state: 'gesperrt' | 'neu' | 'gelernt' | 'sicher'; solid: number; total: number }
+/** bekannt = laut Nutzer schon gekonnt, in der App aber noch nicht geübt */
+export interface LineProgress { line: Line; state: 'gesperrt' | 'neu' | 'bekannt' | 'gelernt' | 'sicher'; solid: number; total: number }
+/** Kann abgefragt werden */
+export const isKnown = (l: LineProgress) => l.state !== 'neu' && l.state !== 'gesperrt'
 
 /**
  * Erste Variante ist offen; die nächste öffnet sich, wenn die davor gelernt ist (oder von Hand freigeschaltet wurde).
  * „Sicher“ = mindestens 80 % ihrer Stellungen sitzen laut Wiederholungsplan.
  */
-export function progress(lines: Line[], states: Map<string, LineState>, cards: Map<string, SrsCard>, solid: (c: SrsCard) => boolean): LineProgress[] {
+export function progress(lines: Line[], states: Map<string, LineState>, cards: Map<string, SrsCard>, solid: (c: SrsCard) => boolean, allKnown = false): LineProgress[] {
   let open = true
   return lines.map((line) => {
     const st = states.get(line.id)
     const ids = [...new Set(line.steps.filter((s) => s.mine).map((s) => cardId(line.color, s.key, s.san)))]
     const n = ids.filter((id) => cards.has(id) && solid(cards.get(id)!)).length
     const learned = !!st?.learnedAt
+    const known = learned || allKnown || !!st?.knownAt
     const unlocked = open || !!st?.unlocked || line.custom || learned
-    if (!line.custom) open = learned
-    return { line, state: learned ? (n >= ids.length * 0.8 ? 'sicher' : 'gelernt') : unlocked ? 'neu' : 'gesperrt', solid: n, total: ids.length }
-  })
-}
-
-export const START_FOUR = ['schottisch', 'london', 'caro-kann', 'damengambit_abgelehnt']
-
-/** Neue Eröffnungen erst vorschlagen, wenn in allen vier Start-Eröffnungen die Kernvarianten sicher sitzen. */
-export function readyForMore(byOpening: Map<string, LineProgress[]>): boolean {
-  return START_FOUR.every((id) => {
-    const p = (byOpening.get(id) ?? []).filter((x) => x.line.section === 'haupt')
-    return p.length > 0 && p.every((x) => x.state === 'sicher')
+    if (!line.custom) open = known
+    return { line, state: known ? (n >= ids.length * 0.8 ? 'sicher' : learned ? 'gelernt' : 'bekannt') : unlocked ? 'neu' : 'gesperrt', solid: n, total: ids.length }
   })
 }
 

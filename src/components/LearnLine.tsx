@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { START_FEN, tryMove, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
-import { finishLine } from '../lib/openings-store'
+import { finishLine, markLineKnown } from '../lib/openings-store'
 import { cardId, type Line } from '../lib/repertoire'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
@@ -101,6 +101,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
           {!step.why && lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>}
         </div>
       )}
+      {round === 1 && i <= 2 && <Button variant="ghost" className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (
         <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>
           <p>Hier kommt: {words}. {step.why}</p>

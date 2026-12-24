@@ -17,7 +17,8 @@ export interface OpeningDef {
   id: string
   name: string
   color: Color
-  group: 'start' | 'bekannt' | 'spaeter'
+  /** start = ohne eigene Auswahl wird damit begonnen */
+  group: 'start' | 'spaeter'
   /** Zugfolge zum Erkennen, in deutscher Notation */
   short: string
   idea: string

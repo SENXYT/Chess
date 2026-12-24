@@ -4,7 +4,7 @@ import { coachById, type CoachId, type Mood } from '../lib/coach'
 const INK = '#131c33'
 const SKIN = '#ffd9b8'
 
-/** Die Trainer als Spielfiguren mit Sockel. Selbst gezeichnet, keine Vorlagen aus Filmen. */
+/** Die Trainer als Spielfiguren mit Sockel. Selbst entworfen nach den alten Sagen und Büchern, nicht nach Filmen, Comics oder Spielen. */
 export function CoachFace({ id: raw, mood = 'normal', className = 'h-14 w-14' }: { id: CoachId; mood?: Mood; className?: string }) {
   const { id, name } = coachById(raw)
   const happy = mood === 'froh', stern = mood === 'ernst'
@@ -60,33 +60,6 @@ export function CoachFace({ id: raw, mood = 'normal', className = 'h-14 w-14' }:
         {base('#7ccf95')}
       </>
     ),
-    mulan: (
-      <>
-        <path d="M27 40c-3 20-3 32 2 42h42c5-10 5-22 2-42z" fill="#2a2036" />
-        <circle cx="50" cy="13" r="9" fill="#2a2036" /><path d="M35 9l30 9" fill="none" stroke="#ffd23d" strokeWidth="4" />
-        <path d="M18 87c3-10 12-14 20-15h24c8 1 17 5 20 15z" fill="#d5383d" />
-        <path d="M36 72l14 15 14-15" fill="#ffd23d" /><path d="M42 72l8 9 8-9" fill="#fff" />
-        {head}
-        <path d="M27 54c0-22 10-33 23-33s23 11 23 33c-5-6-9-13-11-21-8 6-20 7-26 3-2 7-5 13-9 18z" fill="#2a2036" />
-        <circle cx="35" cy="59" r="3.500" fill="#f58b8b" stroke="none" /><circle cx="65" cy="59" r="3.500" fill="#f58b8b" stroke="none" />
-        {eyes(52)}{brows(45.500, stern ? 1.8 : 0.4, 9, 4)}{mouth(64, 6)}
-        {base('#f08a5d')}
-      </>
-    ),
-    herzkoenigin: (
-      <>
-        <path d="M16 87c0-12 9-20 18-22h32c9 2 18 10 18 22z" fill="#c81e3a" />
-        <path d="M22 66q28 18 56 0l-6-8H28z" fill="#fff" /><path d="M32 60l3 12M44 62l1 14M56 62l-1 14M68 60l-3 12" fill="none" strokeWidth="1.800" />
-        <path d="M24 40c-6 10-4 20 4 24h44c8-4 10-14 4-24z" fill="#3a1420" />
-        <ellipse cx="50" cy="47" rx="22" ry="22" fill="#ffdfcf" />
-        <circle cx="35" cy="54" r="4.500" fill="#ff7b7b" stroke="none" /><circle cx="65" cy="54" r="4.500" fill="#ff7b7b" stroke="none" />
-        {eyes(46)}{brows(39, happy ? 0.5 : stern ? 3.5 : 2.4)}
-        {happy ? mouth(57, 7) : <path d={stern ? 'M42 62q8 -10 16 0z' : 'M45 60q5 -4 10 0'} fill={stern ? '#7a1022' : 'none'} />}
-        <path d="M26 31L22 7l13 11L50 3l15 15L78 7l-4 24c-16-5-32-5-48 0z" fill="#ffd23d" />
-        <path d="M50 27c-8-5-7-11-3-11 2 0 3 2 3 3 0-1 1-3 3-3 4 0 5 6-3 11z" fill="#c81e3a" strokeWidth="1.800" />
-        {base('#f0566e')}
-      </>
-    ),
     dracula: (
       <>
         <path d="M10 87c4-16 10-30 14-44 6 8 12 20 14 29h24c2-9 8-21 14-29 4 14 10 28 14 44z" fill="#b3172f" />
@@ -117,18 +90,107 @@ export function CoachFace({ id: raw, mood = 'normal', className = 'h-14 w-14' }:
         {base('#e0a03a')}
       </>
     ),
-    grinsekatze: (
+    zeus: (
       <>
-        <path d="M24 87c0-10 8-16 16-18h20c8 2 16 8 16 18z" fill="#d94fa0" /><path d="M30 78h40" fill="none" stroke="#7b2d8e" strokeWidth="5" />
-        <path d="M20 34L18 8l20 12h24L82 8l-2 26z" fill="#d94fa0" /><path d="M25 25l-1-9 8 6zM75 25l1-9-8 6z" fill="#7b2d8e" strokeWidth="1.500" />
-        <ellipse cx="50" cy="46" rx="36" ry="28" fill="#f27cc0" />
-        <path d="M50 18v10M40 20l3 8M60 20l-3 8M14 42l11 2M15 54l10-3M86 42l-11 2M85 54l-10-3" fill="none" stroke="#7b2d8e" strokeWidth="5" />
-        <ellipse cx="37" cy="40" rx="7" ry={stern ? 5 : 7.500} fill="#fff27a" /><ellipse cx="63" cy="40" rx="7" ry={stern ? 5 : 7.500} fill="#fff27a" />
-        <path d={happy ? 'M34 40h6M60 40h6' : 'M37 35v10M63 35v10'} strokeWidth="4" />
-        <path d="M47 49h6l-3 3.500z" fill="#7b2d8e" strokeWidth="1.500" />
-        <path d={stern ? 'M28 56q22 12 44 0-6 12-22 12t-22-12z' : 'M22 51q28 14 56 0-5 22-28 22T22 51z'} fill="#fff" />
-        <path d={stern ? 'M39 60v6M50 62v6M61 60v6' : 'M32 55v11M41 57.500v14M50 58v15M59 57.500v14M68 55v11'} fill="none" strokeWidth="1.800" />
-        {base('#f7a8d6')}
+        <path d="M18 87c3-11 12-15 21-16h22c9 1 18 5 21 16z" fill="#fff" /><path d="M24 78q18 8 40-7l8 5q-22 16-46 11z" fill="#3b6fd6" />
+        <path d="M27 40c-9 6-10 20-4 30h54c6-10 5-24-4-30z" fill="#e9edf5" />
+        {head}
+        <path d="M27 55c-2 22 8 34 23 36 15-2 25-14 23-36-3 5-7 7-11 7-4-3-8-3-12-1-4-2-8-2-12 1-4 0-8-2-11-7z" fill="#e9edf5" />
+        <path d="M37 73q3 7 1 12M50 76v11M63 73q-3 7-1 12" fill="none" strokeWidth="1.800" />
+        {eyes(49)}<path d={stern ? 'M35 41l11 4M65 41l-11 4' : 'M35 43q5 -4 11 0M54 43q6 -4 11 0'} fill="none" stroke="#e9edf5" strokeWidth="5" />
+        {mouth(67, 6)}
+        <path d="M27 42c0-18 9-27 23-27s23 9 23 27c-7-8-14-11-23-11s-16 3-23 11z" fill="#e9edf5" />
+        <path d="M27 36q23 -14 46 0" fill="none" stroke="#e0a03a" strokeWidth="3" /><path d="M31 33l-4-6 7 1zM40 28l-2-7 6 4zM60 28l2-7-6 4zM69 33l4-6-7 1z" fill="#ffd23d" strokeWidth="1.800" />
+        <path d="M86 40l-10 19h7l-5 18 15-23h-7l6-14z" fill="#ffd23d" />
+        {base('#7ea4f0')}
+      </>
+    ),
+    thor: (
+      <>
+        <path d="M16 87c2-12 12-16 22-17h24c10 1 20 5 22 17z" fill="#6b4a35" /><path d="M20 80q8-10 20-10l10 6 10-6q12 0 20 10-8-1-12 3-8-5-18 0-10-5-18 0-4-4-12-3z" fill="#efe2cc" />
+        <path d="M27 40c-6 12-6 26-2 36h50c4-10 4-24-2-36z" fill="#d1492e" />
+        {head}
+        <path d="M28 54c-1 20 8 30 22 37 14-7 23-17 22-37-4 5-7 7-11 7-4-2-7-2-11 0-4-2-7-2-11 0-4 0-7-2-11-7z" fill="#e8613c" />
+        <path d="M42 77l4 8M58 77l-4 8" fill="none" strokeWidth="1.800" /><circle cx="50" cy="86" r="3" fill="#ffd23d" strokeWidth="1.800" />
+        {eyes(48)}<path d={stern ? 'M35 40l11 4M65 40l-11 4' : 'M35 42q5 -4 11 0M54 42q6 -4 11 0'} fill="none" stroke="#b93a20" strokeWidth="4.500" />
+        {happy ? mouth(65, 7) : mouth(66, 5)}
+        <path d="M27 42c-1-19 9-28 23-28s24 9 23 28c-6-6-10-10-13-14-8 5-19 6-26 4-1 4-4 7-7 10z" fill="#e8613c" />
+        <path d="M28 33q22 7 44 0" fill="none" stroke="#8a5a34" strokeWidth="4" /><path d="M50 32l4 4-4 4-4-4z" fill="#5fc4d8" strokeWidth="1.800" />
+        <path d="M87 87V58" stroke="#8a5a34" strokeWidth="5" /><path d="M76 44h20l-2 14H78z" fill="#9aa7bd" />
+        {base('#f0a05a')}
+      </>
+    ),
+    loki: (
+      <>
+        <path d="M18 87c3-11 12-15 21-16h22c9 1 18 5 21 16z" fill="#4b2a6b" /><path d="M36 72l14 14 14-14-6-3H42z" fill="#ff8a3d" />
+        {ears}{head}
+        <path d="M43 73l7 9 7-9q-7 4-14 0z" fill="#ff7a2b" />
+        <circle cx="41" cy="51" r="3" fill={INK} stroke="none" />{happy ? <path d="M54 52q5 -5 10 0" fill="none" /> : <circle cx="59" cy="51" r="3" fill={INK} stroke="none" />}
+        <path d={stern ? 'M35 43l10 3M65 43l-10 3' : 'M35 46l10 1M54 43q6 -5 11 -1'} fill="none" strokeWidth="3.500" />
+        <path d="M50 53l-2 7h4" fill="none" strokeWidth="2" />
+        <path d={happy ? 'M40 63q12 11 22-3-10 4-22 3z' : stern ? 'M43 67q8 -3 14 0' : 'M42 65q10 5 18 -4'} fill={happy ? '#fff' : 'none'} />
+        <path d="M27 50c-4-14-2-24 5-30-1 5 0 7 2 8 1-10 7-18 17-24-2 6-1 9 2 12 2-4 5-6 9-7-1 5 0 8 3 11 2-1 3-3 4-5 6 10 7 22 4 35-3-5-6-10-7-15-10 4-22 3-31-2-1 7-4 12-8 17z" fill="#ff7a2b" />
+        <path d="M45 15c-2 6 0 9 3 12M61 18c-1 4 0 7 2 9M35 26c0 3 1 5 3 6" fill="none" stroke="#ffd23d" strokeWidth="2.200" />
+        {base('#a77bd6')}
+      </>
+    ),
+    wukong: (
+      <>
+        <path d="M18 87c3-11 12-15 21-16h22c9 1 18 5 21 16z" fill="#e33b3b" /><path d="M36 72q14 14 28 0l4 5q-18 16-36 0z" fill="#ffd23d" />
+        <circle cx="23" cy="48" r="9" fill="#a8622f" /><circle cx="77" cy="48" r="9" fill="#a8622f" /><circle cx="23" cy="48" r="4.500" fill="#ffd9b8" stroke="none" /><circle cx="77" cy="48" r="4.500" fill="#ffd9b8" stroke="none" />
+        <path d="M24 54c-2-24 6-40 26-40s28 16 26 40c-1 15-11 24-26 24S25 69 24 54z" fill="#a8622f" />
+        <path d="M43 16q2-9 7-11-1 5 1 7 4-4 8-3-3 3-2 8z" fill="#a8622f" />
+        <path d="M50 42c-5-8-19-6-19 6 0 5 2 8 4 11 0 9 7 15 15 15s15-6 15-15c2-3 4-6 4-11 0-12-14-14-19-6z" fill="#ffd9b8" />
+        {eyes(49, 9, 3.4)}{brows(42, stern ? 2 : -0.6)}
+        <path d="M47 57.500h.1M53 57.500h.1" strokeWidth="3" />
+        {happy ? mouth(64, 9) : mouth(65, 7)}
+        <path d="M25 37q25 -15 50 0" fill="none" stroke={INK} strokeWidth="7.500" /><path d="M25 37q25 -15 50 0" fill="none" stroke="#ffd23d" strokeWidth="4" />
+        <path d="M46 28q4 5 8 0" fill="none" stroke="#ffd23d" strokeWidth="3" />
+        <path d="M89 87L79 20" stroke={INK} strokeWidth="8" /><path d="M89 87L79 20" stroke="#c81e3a" strokeWidth="4" /><path d="M80.500 30L79 20M89 87l-1.500-10" stroke="#ffd23d" strokeWidth="4.500" />
+        {base('#ffb347')}
+      </>
+    ),
+    medusa: (
+      <>
+        <path d="M18 87c3-11 12-15 21-16h22c9 1 18 5 21 16z" fill="#1f6f6b" /><path d="M38 71l12 13 12-13" fill="#d5efe0" />
+        <path d="M30 60c-12 2-14 12-8 16M70 60c12 2 14 12 8 16M30 45C16 46 10 36 15 28M70 45c14 1 20-9 15-17M35 32C27 26 26 15 33 10M65 32c8-6 9-17 2-22M50 28c-5-7-4-15 1-20" fill="none" stroke={INK} strokeWidth="10.500" />
+        <path d="M30 60c-12 2-14 12-8 16M70 60c12 2 14 12 8 16M30 45C16 46 10 36 15 28M70 45c14 1 20-9 15-17M35 32C27 26 26 15 33 10M65 32c8-6 9-17 2-22M50 28c-5-7-4-15 1-20" fill="none" stroke="#2fa39a" strokeWidth="6" />
+        {[[22, 77], [78, 77], [15, 27], [85, 27], [34, 9], [66, 9], [51, 8]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="5" fill="#2fa39a" /><path d={`M${x! - 1.7} ${y! - 1}v.1M${x! + 1.7} ${y! - 1}v.1`} strokeWidth="2" /></g>)}
+        <ellipse cx="50" cy="51" rx="21" ry="24" fill="#cfe8d4" />
+        <path d="M29 49c0-17 8-25 21-25s21 8 21 25c-6-3-10-8-12-13-5 3-13 3-18 0-2 5-6 10-12 13z" fill="#2fa39a" />
+        <path d="M35 51q6-7 12 0-6 5-12 0zM53 51q6-7 12 0-6 5-12 0z" fill="#ffe36b" strokeWidth="2" /><path d={happy ? 'M37 51h8M55 51h8' : 'M41 48v5.500M59 48v5.500'} strokeWidth="2.800" />
+        <path d={stern ? 'M34 43l12 3M66 43l-12 3' : 'M34 45q6 -4 12 -1M54 44q6 -3 12 1'} fill="none" strokeWidth="3" />
+        <path d={happy ? 'M42 63q8 9 16 0-8 2-16 0z' : 'M44 65q6 -4 12 0-6 4-12 0z'} fill="#8c2f5e" strokeWidth="2" />
+        {base('#7fd0c4')}
+      </>
+    ),
+    kleopatra: (
+      <>
+        <path d="M24 38c-5 16-6 32-4 46h60c2-14 1-30-4-46z" fill="#181a2b" />
+        <path d="M28 87c2-9 10-13 16-14h12c6 1 14 5 16 14z" fill="#d79a6a" />
+        <path d="M24 87c3-10 10-13 17-14 5 6 13 6 18 0 7 1 14 4 17 14z" fill="#ffd23d" /><path d="M30 82q20 10 40 0M36 77q14 9 28 0" fill="none" stroke="#1f7a8c" strokeWidth="3" />
+        <ellipse cx="50" cy="50" rx="20" ry="23" fill="#d79a6a" />
+        <path d="M27 58c-2-28 6-42 23-42s25 14 23 42l-6 0c0-9-1-15-3-20H36c-2 5-3 11-3 20z" fill="#181a2b" />
+        <path d="M29 34h42" stroke={INK} strokeWidth="7.500" /><path d="M29 34h42" stroke="#ffd23d" strokeWidth="4" />
+        <path d="M47 33c-4-6-3-12 3-13 6 1 7 7 3 13z" fill="#ffd23d" strokeWidth="2" /><path d="M48.500 25v.1M51.500 25v.1" strokeWidth="2" />
+        <path d="M29 45v24M71 45v24" stroke="#ffd23d" strokeWidth="3" strokeDasharray="0 6" />
+        {eyes(50, 9, 3)}<path d="M35 51q6-7 12-1M65 51q-6-7-12-1M35 51l-5 2M65 51l5 2" fill="none" strokeWidth="2.800" />
+        <path d={stern ? 'M35 42l11 3M65 42l-11 3' : 'M35 44q6 -4 11 -1M54 43q5 -3 11 1'} fill="none" strokeWidth="3" />
+        <path d={happy ? 'M42 62q8 9 16 0-8 2-16 0z' : 'M44 64q6 -4 12 0-6 4-12 0z'} fill="#b3172f" strokeWidth="2" />
+        {base('#3fa7b8')}
+      </>
+    ),
+    sensenmann: (
+      <>
+        <path d="M87 87V16" stroke={INK} strokeWidth="7.500" /><path d="M87 87V16" stroke="#8a5a34" strokeWidth="3.500" /><path d="M90 17C76 5 58 5 44 15c16-3 30 0 43 10z" fill="#c4cedd" />
+        <path d="M14 87c1-14 7-22 14-28h44c7 6 13 14 14 28z" fill="#2b2b3d" />
+        <path d="M50 14c-20 0-30 16-29 36 0 14 6 24 13 30h32c7-6 13-16 13-30 1-20-9-36-29-36z" fill="#2b2b3d" />
+        <path d="M50 24c-14 0-21 11-21 25 0 12 5 21 12 26h18c7-5 12-14 12-26 0-14-7-25-21-25z" fill="#11111c" />
+        <path d="M50 28c-12 0-17 9-17 19 0 6 2 10 5 13v8c0 5 5 8 12 8s12-3 12-8v-8c3-3 5-7 5-13 0-10-5-19-17-19z" fill="#f5f1e6" />
+        {happy ? <path d="M36 50q6-9 12 0M52 50q6-9 12 0" fill="none" strokeWidth="4" /> : <><ellipse cx="42" cy="48" rx="5.500" ry={stern ? 5 : 6.500} fill={INK} stroke="none" /><ellipse cx="58" cy="48" rx="5.500" ry={stern ? 5 : 6.500} fill={INK} stroke="none" /><path d="M43 47v.1M59 47v.1" stroke="#7fd4ff" strokeWidth="3.500" /></>}
+        {stern && <path d="M35 40l11 4M65 40l-11 4" fill="none" strokeWidth="3" />}
+        <path d="M50 54l-2.500 5h5z" fill={INK} strokeWidth="1.500" /><path d={happy ? 'M40 64q10 6 20 0M45 64v6M50 65v6M55 64v6' : 'M41 66h18M45 63v6M50 63v6M55 63v6'} fill="none" strokeWidth="2" />
+        {base('#6e7391')}
       </>
     ),
   }

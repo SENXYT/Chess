@@ -3,16 +3,19 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { MoveIcon } from '../components/Moves'
 import { LineViewer } from '../components/LineViewer'
-import { Button, LinkButton, Loading, Note, Page, Panel, type Tone } from '../components/ui'
+import { Button, LinkButton, Loading, Note, Page, Panel, Segmented, type Tone } from '../components/ui'
 import { playMoves, START_FEN } from '../lib/chess'
 import { download } from '../lib/backup'
 import { db } from '../lib/db'
-import { useRepertoire } from '../lib/openings-store'
-import { linesToPgn, pgnToLines, type LineProgress } from '../lib/repertoire'
+import { markLineKnown, useRepertoire } from '../lib/openings-store'
+import { isKnown, linesToPgn, pgnToLines, type LineProgress } from '../lib/repertoire'
+import { refreshOpeningBlock } from '../lib/session'
+import { chooseMode, MODES, ResetButton } from './OpeningChoice'
 
 const STATE: Record<LineProgress['state'], { icon: string; text: string; cls: string }> = {
   sicher: { icon: '✓', text: 'sitzt', cls: 'text-good' },
   gelernt: { icon: '◐', text: 'wird gefestigt', cls: 'text-accent' },
+  bekannt: { icon: '✓', text: 'kannst du', cls: 'text-good' },
   neu: { icon: '○', text: 'neu', cls: 'text-warn' },
   gesperrt: { icon: '–', text: 'später', cls: 'text-muted' },
 }
@@ -31,9 +34,10 @@ export default function OpeningDetail() {
   if (!rep) return <Loading />
   const o = rep.openings.find((x) => x.def.id === id)
   if (!o) return <Navigate to="/eroeffnungen" replace />
-  const { def, lines } = o
-  const learned = lines.filter((l) => l.state === 'gelernt' || l.state === 'sicher')
+  const { def, lines, mode } = o
+  const learned = lines.filter(isKnown)
   const next = lines.find((l) => l.state === 'neu')
+  const know = (id: string, yes: boolean) => void markLineKnown(id, yes).then(() => refreshOpeningBlock())
 
   const importPgn = async (text: string) => {
     try {
@@ -51,16 +55,20 @@ export default function OpeningDetail() {
     <Page title={def.name} lead={`${def.color === 'w' ? 'Weiß' : 'Schwarz'}: ${def.short}`} back="/eroeffnungen">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
+          <Panel title="Kannst du das schon?">
+            <Segmented label={def.name} value={mode} options={MODES} onChange={(m) => void chooseMode(def.id, m)} />
+            <p className="mt-2 text-sm text-muted">{{ kann: 'Kommt nicht mehr als neu dran. Prüfe ab und zu, ob es noch sitzt.', lernen: 'Kommt Variante für Variante in dein Training.', aus: 'Kommt gerade nicht im Training vor. Üben kannst du hier trotzdem.' }[mode]}</p>
+          </Panel>
           <Panel title="Üben">
             <div className="grid grid-cols-1 gap-2">
               {next && <LinkButton variant="primary" to={`/eroeffnungen/${def.id}/lernen/${next.line.id}`}>Lernen: {next.line.name}</LinkButton>}
               {learned.length > 0 ? (
                 <>
-                  <LinkButton to={`/eroeffnungen/abfragen?eroeffnung=${def.id}`}>Abfragen: alle gelernten Stellungen</LinkButton>
+                  <LinkButton to={`/eroeffnungen/abfragen?eroeffnung=${def.id}`}>{mode === 'kann' ? 'Prüfen, ob es sitzt' : 'Abfragen: alle gelernten Stellungen'}</LinkButton>
                   <LinkButton to={`/eroeffnungen/${def.id}/ernstfall`}>Ernstfall: Partie mit dieser Eröffnung</LinkButton>
                 </>
               ) : (
-                <p className="px-1 text-muted">Abfragen und Ernstfall öffnen sich, sobald du die erste Variante gelernt hast.</p>
+                <p className="px-1 text-muted">Abfragen und Ernstfall öffnen sich, sobald du die erste Variante gelernt oder als bekannt markiert hast.</p>
               )}
               <LinkButton to={`/taktik/ueben?eroeffnung=${def.id}`}>Taktikaufgaben aus dieser Eröffnung</LinkButton>
             </div>
@@ -90,6 +98,8 @@ export default function OpeningDetail() {
                               ) : (
                                 <LinkButton to={`/eroeffnungen/${def.id}/lernen/${x.line.id}`}>{x.state === 'neu' ? 'Lernen' : 'Noch einmal ansehen'}</LinkButton>
                               )}
+                              {(x.state === 'neu' || x.state === 'gesperrt') && <Button onClick={() => know(x.line.id, true)}>Kann ich schon</Button>}
+                              {x.state === 'bekannt' && mode !== 'kann' && <Button onClick={() => know(x.line.id, false)}>Doch noch lernen</Button>}
                               <LinkButton variant="ghost" to={`/eroeffnungen/${def.id}/bearbeiten/${x.line.id}`}>Ändern</LinkButton>
                             </div>
                           </div>
@@ -110,6 +120,12 @@ export default function OpeningDetail() {
           </Panel>
         </div>
         <div className="space-y-4">
+          {learned.length > 0 && (
+            <Panel title="Von vorn anfangen">
+              <p className="mb-3 text-muted">Vergisst, was du hier gelernt hast. Danach beginnst du wieder mit der ersten Variante.</p>
+              <ResetButton ids={[def.id]} label={`${def.name} neu anfangen`} text="Alle Varianten sind dann wieder neu. Das lässt sich nicht rückgängig machen." />
+            </Panel>
+          )}
           <Panel title="Grundidee"><p>{def.idea}</p></Panel>
           <Panel title="Typische Pläne">
             <h3 className="font-semibold">Deine</h3>

@@ -18,6 +18,7 @@ const TimedTactics = lazy(() => import('./pages/TimedTactics'))
 const Squares = lazy(() => import('./pages/Squares'))
 const CheckTraining = lazy(() => import('./pages/CheckTraining'))
 const Openings = lazy(() => import('./pages/Openings'))
+const OpeningChoice = lazy(() => import('./pages/OpeningChoice'))
 const OpeningDetail = lazy(() => import('./pages/OpeningDetail'))
 const LineEditor = lazy(() => import('./pages/LineEditor'))
 const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
@@ -153,6 +154,7 @@ export default function App() {
               <Route path="/taktik/haengend" element={<CheckTraining key="h" kind="hanging" />} />
               <Route path="/eroeffnungen" element={<Openings />} />
               <Route path="/eroeffnungen/abfragen" element={<DrillPage />} />
+              <Route path="/eroeffnungen/auswahl" element={<OpeningChoice />} />
               <Route path="/eroeffnungen/:id" element={<OpeningDetail />} />
               <Route path="/eroeffnungen/:id/lernen/:line" element={<LearnPage />} />
               <Route path="/eroeffnungen/:id/ernstfall" element={<RealPage />} />

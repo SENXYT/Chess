@@ -68,7 +68,8 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
     if (ok) solved.current++
     else setQueue((q) => [...q, { it, again: true }])
     const payload = { opening: { color: it.color, openingId: it.openingId, key: it.key, san: it.san } }
-    if (!(await answerCard(it.id, ok ? 'good' : 'again'))) await ensureCard(it.id, 'opening', payload, ok ? 'good' : 'again')
+    // Ohne Karte: eine Variante, die man laut eigener Angabe schon kann. Stimmt das, kommt sie erst spät wieder.
+    if (!(await answerCard(it.id, ok ? 'good' : 'again'))) await ensureCard(it.id, 'opening', payload, ok ? 'easy' : 'again')
     await logTime(performance.now() - t0.current)
   }
 

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { OPENINGS } from '../src/data/openings'
-import { newCard, schedule } from '../src/lib/srs'
-import { cardId, drillItems, linesToPgn, openingLines, parseMoves, pgnToLines, positionBook, progress, readyForMore, splitPgn } from '../src/lib/repertoire'
+import { playMoves, START_FEN } from '../src/lib/chess'
+import { OPENINGS, SIGNATURE } from '../src/data/openings'
+import { cardId, drillItems, linesToPgn, openingLines, parseMoves, pgnToLines, positionBook, progress, openingMode, splitPgn } from '../src/lib/repertoire'
 
 const all = OPENINGS.map((o) => openingLines(o))
 const name = (id: string) => id
 
 describe('Repertoire', () => {
-  it('hat die vier Start-Eröffnungen, zwei bekannte und sechs spätere', () => {
+  it('hat vier Start-Eröffnungen und acht weitere, ohne etwas als bekannt vorauszusetzen', () => {
     expect(OPENINGS.filter((o) => o.group === 'start').map((o) => o.id)).toEqual(['schottisch', 'london', 'caro-kann', 'damengambit_abgelehnt'])
-    expect(OPENINGS.filter((o) => o.group === 'bekannt')).toHaveLength(2)
-    expect(OPENINGS.filter((o) => o.group === 'spaeter')).toHaveLength(6)
+    expect(OPENINGS.filter((o) => o.group === 'spaeter')).toHaveLength(8)
+    for (const o of OPENINGS) expect(openingMode(o, undefined, false)).toBe(o.group === 'start' ? 'lernen' : 'aus')
     for (const o of OPENINGS) {
       expect(o.traps.length, o.id).toBeGreaterThan(0)
       expect(o.lines.length, o.id).toBeGreaterThanOrEqual(3)
@@ -46,15 +46,21 @@ describe('Repertoire', () => {
     const p1 = progress(lines, new Map([[lines[0]!.id, { id: lines[0]!.id, unlocked: true, learnedAt: 1 }]]), new Map(), () => false)
     expect(p1.map((x) => x.state).slice(0, 3)).toEqual(['gelernt', 'neu', 'gesperrt'])
   })
-  it('schlägt Neues erst vor, wenn alle vier sitzen', () => {
-    const now = new Date('2026-01-01T12:00').getTime()
-    const by = new Map(OPENINGS.map((o, i) => {
-      const cards = new Map(all[i]!.flatMap((l) => l.steps).filter((s) => s.mine).map((s) => [cardId(o.color, s.key, s.san), schedule(newCard('x', 'opening', {}, now), 'good', now)]))
-      return [o.id, progress(all[i]!, new Map(all[i]!.map((l) => [l.id, { id: l.id, unlocked: true, learnedAt: 1 }])), cards, () => true)]
-    }))
-    expect(readyForMore(by)).toBe(true)
-    by.set('london', progress(all[1]!, new Map(), new Map(), () => true))
-    expect(readyForMore(by)).toBe(false)
+  it('beachtet, was man laut eigener Angabe schon kann', () => {
+    const lines = all[0]!
+    const known = progress(lines, new Map(), new Map(), () => false, true)
+    expect(new Set(known.map((x) => x.state))).toEqual(new Set(['bekannt']))
+    const one = progress(lines, new Map([[lines[0]!.id, { id: lines[0]!.id, unlocked: true, knownAt: 5 }]]), new Map(), () => false)
+    expect(one.map((x) => x.state).slice(0, 3)).toEqual(['bekannt', 'neu', 'gesperrt'])
+    const o = OPENINGS[5]!
+    expect(openingMode(o, undefined, true)).toBe('lernen') // schon begonnen
+    expect(openingMode(o, { id: o.id, unlocked: true }, false)).toBe('lernen') // früher freigeschaltet
+    expect(openingMode(o, { id: o.id, unlocked: true, mode: 'kann', at: 1 }, true)).toBe('kann')
+  })
+  it('hat für jede Eröffnung ein eigenes Erkennungsbild', () => {
+    expect(new Set(Object.values(SIGNATURE).map((m) => playMoves(START_FEN, m).at(-1)!.after)).size).toBe(OPENINGS.length)
+    // Das Bild kommt in den eigenen Varianten auch wirklich vor
+    OPENINGS.forEach((o, i) => expect(all[i]!.some((l) => SIGNATURE[o.id]!.every((san, n) => l.steps[n]?.san === san)), o.id).toBe(true))
   })
 })
 

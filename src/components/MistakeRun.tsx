@@ -138,7 +138,7 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
       )}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
-        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san} talk={!!talk}>
+        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>
           {ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
           {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
           {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
@@ -146,7 +146,7 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
       )}
       {over && !player.active && (
         <>
-          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id} talk={!!talk} also={talk && ['Das war das Problem an deinem Zug.', ...(d.explanation.length ? d.explanation : ['Deine Gewinnchance ist dadurch gesunken.'])]}>
+          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id} also={talk && ['Das war das Problem an deinem Zug.', ...(d.explanation.length ? d.explanation : ['Deine Gewinnchance ist dadurch gesunken.'])]}>
             {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>

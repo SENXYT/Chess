@@ -4,7 +4,7 @@ import { endgameById } from '../data/endgames'
 import { LADDER } from '../data/themes'
 import { openingById } from '../data/openings'
 import { nextEndgame } from './endgames-store'
-import { loadRepertoire, nextNewLine } from './openings-store'
+import { dueOpeningItems, loadRepertoire, nextNewLine } from './openings-store'
 import { buildPlan, type Plan } from './plan'
 import { ladderStage, themeStats } from './puzzles'
 import { currentRating } from './rating'
@@ -14,7 +14,7 @@ import { dayKey, dayStart } from './time'
 import { analysedGames, enoughData, findWeaknesses } from './weakness'
 
 export async function makePlan(round = 0, now = Date.now()): Promise<Plan> {
-  const [s, attempts, games, rep, due, results] = await Promise.all([getSettings(), db.attempts.toArray(), db.games.toArray(), loadRepertoire(), dueCards(undefined, now), db.endgameResults.toArray()])
+  const [dueOpenings, s, attempts, games, rep, due, results] = await Promise.all([dueOpeningItems(undefined, now), getSettings(), db.attempts.toArray(), db.games.toArray(), loadRepertoire(), dueCards(undefined, now), db.endgameResults.toArray()])
   const { rating } = await currentRating(s.startRating)
   const count = (k: string) => due.filter((c) => c.kind === k).length
   const stats = themeStats(attempts)
@@ -27,7 +27,7 @@ export async function makePlan(round = 0, now = Date.now()): Promise<Plan> {
     minutes: s.minutes,
     dayIndex: Math.round(dayStart(now) / 86_400_000),
     round,
-    due: { puzzle: count('puzzle'), opening: count('opening'), mistake: count('mistake'), endgame: due.filter((c) => c.kind === 'endgame' && endgameById(c.endgameId!.split(':')[0]!)).map((c) => c.endgameId!) },
+    due: { puzzle: count('puzzle'), opening: dueOpenings.length, mistake: count('mistake'), endgame: due.filter((c) => c.kind === 'endgame' && endgameById(c.endgameId!.split(':')[0]!)).map((c) => c.endgameId!) },
     weaknesses: enoughData(attempts, games) ? findWeaknesses(attempts, games, rating) : [],
     stage,
     stageStat: st,
@@ -50,6 +50,20 @@ export async function startSession(now = Date.now()): Promise<Session> {
   const row: Session = { day: dayKey(now), plan: await makePlan(old ? old.plan.round + 1 : 0, now), done: [], createdAt: now }
   await db.sessions.put(row)
   return row
+}
+/** Nach einer neuen Auswahl der Eröffnungen: Der Block „Neue Züge“ im laufenden Training zieht mit. */
+export async function refreshOpeningBlock(now = Date.now()): Promise<void> {
+  const row = await loadSession(now)
+  const at = row?.plan.blocks.findIndex((b) => b.kind === 'opening-new' && !row.done.includes(b.id)) ?? -1
+  if (!row || at < 0) return
+  const rep = await loadRepertoire()
+  const b = row.plan.blocks[at]!
+  const o = rep.openings.find((x) => x.def.id === b.openingId)
+  if (o?.mode === 'lernen' && o.lines.some((l) => l.line.id === b.lineId && l.state === 'neu')) return
+  const block = (await makePlan(row.plan.round, now)).blocks.find((x) => x.kind === 'opening-new')
+  const blocks = row.plan.blocks.flatMap((x, i) => (i !== at ? [x] : block ? [{ ...block, id: b.id }] : []))
+  await db.sessions.update(row.day, { plan: { ...row.plan, blocks } })
+  if (isComplete({ ...row, plan: { ...row.plan, blocks } })) await markPlanDone(now)
 }
 export async function finishBlock(day: string, id: string, now = Date.now()): Promise<void> {
   await db.sessions.where('day').equals(day).modify((r) => {

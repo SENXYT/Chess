@@ -9,13 +9,13 @@ import { START_FEN } from '../lib/chess'
 import { db } from '../lib/db'
 import { storeComputerGame } from '../lib/games-store'
 import { dueOpeningItems, learnedItems, loadRepertoire, useRepertoire, type Repertoire } from '../lib/openings-store'
-import { cardId, positionBook, type DrillItem, type Line } from '../lib/repertoire'
+import { cardId, isKnown, positionBook, type DrillItem, type Line } from '../lib/repertoire'
 import { useSettings } from '../lib/settings'
 import { ensureCard } from '../lib/srs'
 
 /** Züge derselben Stellung aus anderen Eröffnungen, z. B. 1. d4 statt 1. e4 */
 export function otherMoves(rep: Repertoire) {
-  const book = positionBook(rep.openings.filter((o) => o.unlocked).flatMap((o) => o.lines.map((l) => l.line)))
+  const book = positionBook(rep.openings.filter((o) => o.mode !== 'aus').flatMap((o) => o.lines.map((l) => l.line)))
   const names = new Map(rep.openings.map((o) => [o.def.id, o.def.name]))
   return (key: string, color: string) => (book.get(`${color}|${key}`) ?? []).filter((m) => m.mine).map((m) => ({ san: m.san, name: names.get(m.openingId) ?? '' }))
 }
@@ -72,7 +72,7 @@ export function RealPage() {
   const book = useMemo(() => {
     const m = new Map<string, BookMove[]>()
     for (const l of o?.lines ?? []) {
-      if (l.state !== 'gelernt' && l.state !== 'sicher') continue
+      if (!isKnown(l)) continue
       for (const st of l.line.steps) {
         const list = m.get(st.key) ?? []
         if (!list.some((x) => x.san === st.san)) list.push({ san: st.san, why: st.why, mine: st.mine })

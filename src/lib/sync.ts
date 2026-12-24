@@ -120,10 +120,14 @@ export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row
     case 'lineStates': {
       const [a, b] = [mine, theirs] as unknown as [LineState, LineState]
       const learned = [a.learnedAt, b.learnedAt].filter((x) => x !== undefined)
-      return { ...a, unlocked: a.unlocked || b.unlocked, ...(learned.length ? { learnedAt: Math.min(...learned) } : {}) }
+      return { ...a, unlocked: a.unlocked || b.unlocked, ...(learned.length ? { learnedAt: Math.min(...learned) } : {}), ...(a.knownAt || b.knownAt ? { knownAt: Math.max(a.knownAt ?? 0, b.knownAt ?? 0) } : {}) }
     }
-    case 'openingStates':
-      return { ...mine, unlocked: (mine as unknown as OpeningState).unlocked || (theirs as unknown as OpeningState).unlocked }
+    case 'openingStates': {
+      const [a, b] = [mine, theirs] as unknown as [OpeningState, OpeningState]
+      // Die spätere Auswahl gilt. Ohne Auswahl (frühere Fassung) bleibt frei, was auf einem Gerät frei war.
+      if (a.at || b.at) return (a.at ?? 0) === (b.at ?? 0) ? fallback : (a.at ?? 0) > (b.at ?? 0) ? mine : theirs
+      return { ...mine, unlocked: a.unlocked || b.unlocked }
+    }
     case 'kv': {
       const key = mine.key as string
       if (key === 'settings') {

@@ -67,7 +67,7 @@ export default function Review() {
         <Bar label="Fortschritt" value={stops.length ? at / (stops.length - 1) : 0} />
       </div>
       {coach && (
-        <button type="button" role="switch" aria-checked={s.voice !== 'tippen'} aria-label="Coach spricht" onClick={() => { hush(); void saveSettings({ voice: s.voice === 'tippen' ? 'partie' : 'tippen' }) }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-sunken">
+        <button type="button" role="switch" aria-checked={s.voice !== 'tippen'} aria-label="Coach spricht" onClick={() => { hush(); void saveSettings({ voice: s.voice === 'tippen' ? 'immer' : 'tippen' }) }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-sunken">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={s.voice === 'tippen' ? 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5' : 'M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8.500 8.500 0 0 1 0 11'} /></svg>
         </button>
       )}
@@ -88,7 +88,7 @@ export default function Review() {
         talk={{
           progress,
           ask: (
-            <CoachSays talk line="frage" seed={x.id}>
+            <CoachSays line="frage" seed={x.id}>
               <p>Zug {m.before.split(' ')[5]}: Finde einen besseren Zug.</p>
               <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(m)}.</p>
             </CoachSays>
@@ -115,7 +115,7 @@ export default function Review() {
     const n = stops.length - 2
     body = (
       <>
-        <CoachSays talk line="durchgang" seed={id}>
+        <CoachSays line="durchgang" seed={id}>
           {/* Der letzte Satz verrät den teuersten Zug. Den soll man gleich selbst finden. */}
           {(report.moments.length ? story.facts.slice(0, -1) : story.facts).map((t) => <p key={t}>{t}</p>)}
           <p>{n === 0 ? 'Besondere Stellen gab es keine.' : n === 1 ? 'Eine Stelle sehen wir uns genauer an.' : `${n} Stellen sehen wir uns genauer an.`}</p>
@@ -128,7 +128,7 @@ export default function Review() {
     const asked = stops.filter((x) => x.kind === 'fehler').length
     body = (
       <>
-        <CoachSays talk line={asked ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
+        <CoachSays line={asked ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
           {asked > 0 && <p>{asked === 1 ? (found ? 'Den besseren Zug hast du selbst gefunden.' : 'Den besseren Zug kennst du jetzt.') : found === asked ? `Du hast alle ${asked} besseren Züge selbst gefunden.` : found ? `Du hast ${found} von ${asked} besseren Zügen selbst gefunden.` : 'Die besseren Züge kennst du jetzt.'}</p>}
         </CoachSays>
         {lesson && (
@@ -150,12 +150,12 @@ export default function Review() {
       <>
         {player.panel}
         {!player.active && stop.kind === 'eroeffnung' && (
-          <CoachNote talk tone="info" title="Hier hast du deine gelernte Eröffnung verlassen">
+          <CoachNote tone="info" title="Hier hast du deine gelernte Eröffnung verlassen">
             <p>Gelernt hast du: {report.bookExpected.map((x) => tryMove(m.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}. Gespielt hast du: {moveWords(m)}.</p>
           </CoachNote>
         )}
         {!player.active && stop.kind !== 'eroeffnung' && (
-          <CoachNote talk tone="good" icon={CLASS_INFO[c].mark} title={`Du: ${moveWords(m)}`} line={stop.kind} seed={id + stop.ply}>
+          <CoachNote tone="good" icon={CLASS_INFO[c].mark} title={`Du: ${moveWords(m)}`} line={stop.kind} seed={id + stop.ply}>
             {stop.kind === 'genutzt' && <p>Der Gegner hat hier einen schweren Fehler gemacht.</p>}
             {why.map((t) => <p key={t}>{t}</p>)}
           </CoachNote>

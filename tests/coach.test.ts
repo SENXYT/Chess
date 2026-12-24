@@ -41,7 +41,8 @@ describe('Coach', () => {
     }
   })
   it('versteht noch gespeicherte frühere Trainer', () => {
-    expect(coachById('konrad').id).toBe('herzkoenigin')
+    expect(coachById('konrad').id).toBe('kleopatra')
+    expect(coachById('grinsekatze').id).toBe('loki')
     expect(coachById('gibtsnicht').id).toBe('merlin')
   })
   it('kommentiert nur auffällige Züge', () => {

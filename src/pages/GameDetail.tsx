@@ -106,7 +106,7 @@ export default function GameDetail() {
       {r && !player.active && <Segmented<View> label="Ansicht" value={tab} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'zuege', label: 'Zug für Zug' }, { value: 'zahlen', label: 'Zahlen' }]} />}
       {r && story && tab === 'ueberblick' && (
         <>
-          <CoachSays line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
+          <CoachSays once line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
             {story.facts.map((t) => <p key={t}>{t}</p>)}
           </CoachSays>
           <dl className="grid grid-cols-2 rounded-lg bg-surface py-3 text-center">

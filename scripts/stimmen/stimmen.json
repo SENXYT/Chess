@@ -11,14 +11,6 @@
     "voice": "Young man in his late twenties with a warm masculine mid-low voice, relaxed, charming and cheerful, confident grin, talks casually to a good friend at a campfire, not shouting. Native German speaker.",
     "sample": "Schön, dich zu sehen, mein Freund! Bogen gespannt, Augen auf, heute treffen wir mitten ins Schwarze."
   },
-  "mulan": {
-    "voice": "Confident young woman, warm clear alto, calm, strong and encouraging, like a supportive team captain, natural and sincere. Native German speaker.",
-    "sample": "Schön, dass du da bist. Ein ruhiger Kopf gewinnt. Schritt für Schritt, und du wirst sehen: Du schaffst das."
-  },
-  "herzkoenigin": {
-    "voice": "Bossy theatrical queen, woman in her fifties, loud shrill commanding voice, easily outraged, comical villain, dramatic exaggerated emphasis. Native German speaker.",
-    "sample": "Du bist spät! Mein Schachbrett, meine Regeln! Und wer hier schlampig zieht, dem ist nicht mehr zu helfen!"
-  },
   "dracula": {
     "voice": "Dark elegant vampire count, man, very deep velvety bass voice, slow, sinister and seductive, aristocratic, slight whisper, dry black humour. Native German speaker.",
     "sample": "Guten Abend. Willkommen in meinem Schloss. Tritt ruhig näher, ich habe dich bereits erwartet."
@@ -27,8 +19,32 @@
     "voice": "Old pirate captain, man in his fifties, low rough gravelly bass voice, growling and rolling, boastful and theatrical with grim humour. Deep chest voice. Native German speaker.",
     "sample": "An Deck mit dir, Matrose! Die Segel sind gesetzt, und heute kapern wir uns einen König."
   },
-  "grinsekatze": {
-    "voice": "Mischievous sly trickster cat, androgynous playful voice, purring, teasing sing-song intonation, stretched vowels, always audibly grinning. Native German speaker.",
-    "sample": "Oh, du bist wieder da. Oder war ich weg? Nun ja, wir sind hier doch alle ein bisschen seltsam."
+  "zeus": {
+    "voice": "Mighty king of the gods, man in his sixties, booming resonant deep bass voice, majestic, stern and slow, thunderous authority with a hint of fatherly pride. Native German speaker.",
+    "sample": "Tritt näher und sprich! Der ganze Himmel schaut heute auf dich herab, und ich dulde keine Ausreden."
+  },
+  "thor": {
+    "voice": "Large bearded Viking man in his forties, deep rough chesty bass-baritone voice, warm, jovial and hearty with a chuckle, speaks at a relaxed volume to good friends in a mead hall, never shouting. Native German speaker.",
+    "sample": "Da bist du ja endlich, mein Freund. Komm ans Feuer, der Tisch ist gedeckt, und die Riesen können warten."
+  },
+  "loki": {
+    "voice": "Sly mischievous trickster, man in his late twenties, light smooth tenor voice, sarcastic, amused and teasing, conspiratorial, always smirking. Native German speaker.",
+    "sample": "Oh, das wird lustig. Komm ein bisschen näher, ich verrate dir etwas, aber sag es bloß nicht weiter."
+  },
+  "wukong": {
+    "voice": "Cheeky confident adult man in his mid twenties, clear masculine tenor voice at normal pitch, quick, lively and playful, swaggering adventurer with a grin in his voice, energetic but not shouting, not childish. Native German speaker.",
+    "sample": "Na, da bist du ja. Los, los, ich habe schon den ganzen Morgen trainiert, und jetzt bist du an der Reihe."
+  },
+  "medusa": {
+    "voice": "Seductive cold woman in her thirties, low smoky alto voice, slow, mocking and elegant, dangerously calm, dry sarcasm. Native German speaker.",
+    "sample": "Sieh an, wer sich da zu mir verirrt hat. Ganz ruhig, ich beiße nicht. Meine Schlangen vielleicht schon."
+  },
+  "kleopatra": {
+    "voice": "Proud ancient queen, woman in her forties, rich noble mezzo-soprano voice, commanding, graceful and demanding, perfectly articulated, regal. Native German speaker.",
+    "sample": "Du darfst dich erheben und näher treten. An meinem Hof wird nicht geflüstert, hier wird geherrscht."
+  },
+  "sensenmann": {
+    "voice": "The grim reaper, old man, extremely deep dry hollow voice, slow, monotone and deadpan, tired and polite, gloomy black humour. Native German speaker.",
+    "sample": "Guten Abend. Bitte nicht erschrecken, das machen immer alle. Ich habe heute ausnahmsweise frei."
   }
 }

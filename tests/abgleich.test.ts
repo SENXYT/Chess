@@ -128,11 +128,13 @@ describe('Abgleich mit dem Konto', () => {
 
   it('Anmelden auf einem Gerät mit eigenem Stand: beides bleibt, das Konto bestimmt die Einstellungen', async () => {
     await a.kv.put({ key: 'settings', value: { onboarded: true, minutes: 60 } })
+    await a.openingStates.put({ id: 'o1', unlocked: true, mode: 'kann', at: 5 })
     await a.lineStates.put({ id: 'l1', unlocked: true })
     await sync(a)
     await unlink(b)
     await b.kv.put({ key: 'settings', value: { onboarded: true, minutes: 10, explorerToken: 'x' } })
     await b.attempts.add(attempt(T))
+    await b.openingStates.put({ id: 'o1', unlocked: false, mode: 'aus', at: 9 })
     await b.lineStates.put({ id: 'l1', unlocked: false, learnedAt: 7 })
     expect(await hasLocalData(b)).toBe(true)
     await link(b, 'u1', true)
@@ -140,6 +142,7 @@ describe('Abgleich mit dem Konto', () => {
     expect(await settings(b)).toEqual({ onboarded: true, minutes: 60, explorerToken: 'x' })
     expect(await a.attempts.count()).toBe(1)
     expect(await a.lineStates.get('l1')).toEqual({ id: 'l1', unlocked: true, learnedAt: 7 })
+    expect((await a.openingStates.get('o1'))?.mode).toBe('aus') // die spätere Auswahl gilt
   })
 
   it('leere Geräte und Abmelden löschen nichts im Konto', async () => {

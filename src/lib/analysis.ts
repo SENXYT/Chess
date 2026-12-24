@@ -11,7 +11,7 @@ import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 2
+export const REPORT_VERSION = 3
 
 export const gameMoves = (g: Pick<GameRow, 'moves' | 'startFen'>): Move[] => playMoves(g.startFen ?? START_FEN, g.moves)
 
@@ -82,8 +82,9 @@ export function theoryPlies(moves: Move[], known: (key: string) => boolean): num
   return n
 }
 
-export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false): GameReport {
+export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false, learned = lines): GameReport {
   const rep = repertoireCheck(g, moves, lines)
+  const left = learned === lines ? rep : repertoireCheck(g, moves, learned)
   const book = Math.max(rep.bookPlies, g.startFen && g.startFen !== START_FEN ? 0 : theoryPlies(moves, known))
   const classes: MoveClass[] = []
   const losses: number[] = []
@@ -120,7 +121,7 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
     lichess: { mine: li[g.myColor], opponent: li[g.myColor === 'w' ? 'b' : 'w'] },
     phaseAccuracy: { opening: acc(mine.opening), middlegame: acc(mine.middlegame), endgame: acc(mine.endgame) },
     blunders: count('blunder'), mistakes: count('mistake') + count('miss'), inaccuracies: count('inaccuracy'),
-    moments, leftBookAt: rep.leftBookAt, bookExpected: rep.bookExpected, openingId: rep.openingId,
+    moments, leftBookAt: left.leftBookAt, bookExpected: left.bookExpected, openingId: rep.openingId,
   }
 }
 
@@ -146,10 +147,17 @@ export function mistakesOf(g: GameRow, moves: Move[]): { id: string; data: Mista
     })
 }
 
-export async function repertoireLines(): Promise<Line[]> {
-  const user = await db.userLines.toArray()
-  const states = new Map((await db.openingStates.toArray()).map((s) => [s.id, s.unlocked]))
-  return OPENINGS.filter((o) => states.get(o.id) ?? o.group !== 'spaeter').flatMap((o) => openingLines(o, user))
+/** Alle Varianten zum Erkennen der Eröffnung. `learned(at)`: nur was man zu diesem Zeitpunkt schon gelernt oder als gekonnt markiert hatte. */
+export async function repertoireLines(): Promise<{ lines: Line[]; learned: (at: number) => Line[] }> {
+  const [user, open, states] = [await db.userLines.toArray(), await db.openingStates.toArray(), new Map((await db.lineStates.toArray()).map((s) => [s.id, s]))]
+  const lines = OPENINGS.flatMap((o) => openingLines(o, user))
+  const mode = new Map(open.map((o) => [o.id, o]))
+  const since = (l: Line) => {
+    const o = mode.get(l.openingId), s = states.get(l.id)
+    if (o?.mode === 'aus') return Infinity
+    return Math.min(s?.learnedAt ?? Infinity, s?.knownAt ?? Infinity, o?.mode === 'kann' ? (o.at ?? Infinity) : Infinity)
+  }
+  return { lines, learned: (at) => lines.filter((l) => since(l) <= at) }
 }
 
 /** Benannte Eröffnungsstellungen. Fehlt die Liste (offline vor dem ersten Laden), zählt nur das eigene Repertoire. */
@@ -166,12 +174,12 @@ async function knownTheory(): Promise<(key: string) => boolean> {
 export async function upgradeReports(): Promise<number> {
   const old = await db.games.filter((g) => g.state === 'done' && !!g.report && g.report.v !== REPORT_VERSION).primaryKeys()
   if (!old.length) return 0
-  const [lines, known] = [await repertoireLines(), await knownTheory()]
+  const [rep, known] = [await repertoireLines(), await knownTheory()]
   for (const id of old) {
     const g = await db.games.get(id)
     if (!g || g.evals.length !== g.moves.length + 1) continue
     const moves = gameMoves(g)
-    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, lines, known) }
+    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, rep.lines, known, rep.learned(g.at)) }
     await db.transaction('rw', db.games, db.cards, async () => {
       await db.games.update(id, { report: next.report })
       const data = new Map(mistakesOf(next, moves).map((x) => [x.id, x.data]))
@@ -207,7 +215,8 @@ export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine 
   }
   g = await db.games.get(id)
   if (!g) return // gerade gelöscht
-  const report = buildReport(g, moves, evals, await repertoireLines(), await knownTheory())
+  const rep = await repertoireLines()
+  const report = buildReport(g, moves, evals, rep.lines, await knownTheory(), rep.learned(g.at))
   const done: GameRow = { ...g, evals, report, state: 'done' }
   if (!(await db.games.update(id, { evals, report, state: 'done' }))) return
   // Alle Fehler werden zu Übungen. Wie viele man übt, wählt man selbst (`mistakeRound`).

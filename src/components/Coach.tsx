@@ -25,38 +25,45 @@ function useVoice(id: CoachId) {
   return ok
 }
 
-function SpeakButton({ id, text }: { id: CoachId; text: () => string }) {
+export function SpeakButton({ id, text, className = 'text-ink hover:bg-surface/60' }: { id: CoachId; text: () => string; className?: string }) {
   const s = useSettings()
   if (!useVoice(id) || !s) return null
   return (
-    <button type="button" aria-label="Anhören" onClick={() => void speak(id, text())} className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-surface/60">
+    <button type="button" aria-label="Anhören" onClick={() => void speak(id, text())} className={`-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${className}`}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8.500 8.500 0 0 1 0 11" /></svg>
     </button>
   )
 }
 
-/** Spricht von selbst, wenn das eingeschaltet ist und sich der Text ändert. `talk` = die Partie wird gerade durchgegangen. */
-function useAutoSpeak(id: CoachId | null, text: () => string, talk = false) {
-  const v = useSettings()?.voice
-  const on = v === 'immer' || (talk && v === 'partie')
+/** Zusammenfassungen und Begrüßung, die seit dem Öffnen der App schon gesprochen wurden */
+const saidOnce = new Set<string>()
+
+/** Spricht von selbst, wenn das eingeschaltet ist und sich der Text ändert. `once` = beim Zurückkommen auf die Seite nicht noch einmal. */
+export function useAutoSpeak(id: CoachId | null, text: () => string, once = false) {
+  const on = useSettings()?.voice !== 'tippen'
+  const loaded = !!useSettings()
   const last = useRef('')
   useEffect(() => {
-    if (!on || !id) return
+    if (!on || !loaded || !id) return
     const now = text()
-    if (!now.trim() || now === last.current) return
+    const key = `${id}|${now}`
+    if (!now.trim() || now === last.current || (once && saidOnce.has(key))) return
     // Erst sprechen, wenn der Text kurz stehen bleibt (die Antwort des Gegners kommt oft etwas später dazu)
-    const t = setTimeout(() => { last.current = now; void speak(id, now) }, 250)
+    const t = setTimeout(() => {
+      last.current = now
+      void speak(id, now, () => { if (once) saidOnce.add(key) })
+    }, 250)
     return () => clearTimeout(t)
   })
   useEffect(() => hush, [])
 }
 
 /** Wie `Note`, aber gesagt vom Coach. Ohne Coach bleibt der normale Hinweis. */
-export function CoachNote({ tone, title, icon, line, seed = '', mood, talk, also, children, actions }: { talk?: boolean; /** wird mitgesprochen, steht aber woanders auf der Seite */ also?: string[]; tone: Tone; title: string; icon?: string; line?: Say | null; seed?: string | number; mood?: Mood; children?: ReactNode; actions?: ReactNode }) {
+export function CoachNote({ tone, title, icon, line, seed = '', mood, also, children, actions }: { /** wird mitgesprochen, steht aber woanders auf der Seite */ also?: string[]; tone: Tone; title: string; icon?: string; line?: Say | null; seed?: string | number; mood?: Mood; children?: ReactNode; actions?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
   const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
-  useAutoSpeak(id, text, talk)
+  useAutoSpeak(id, text)
   const n = NOTE[tone]
   if (!id) return <Note tone={tone} title={title} icon={icon}>{children}{actions}</Note>
   return (
@@ -80,11 +87,11 @@ export function CoachNote({ tone, title, icon, line, seed = '', mood, talk, also
 }
 
 /** Freie Sprechblase, z. B. für Zusammenfassungen */
-export function CoachSays({ line, seed, mood = 'normal', talk, also, children }: { talk?: boolean; also?: string[]; line: Say | null; seed: string | number; mood?: Mood; children?: ReactNode }) {
+export function CoachSays({ line, seed, mood = 'normal', once, also, children }: { /** nicht bei jedem Besuch der Seite neu sprechen */ once?: boolean; also?: string[]; line: Say | null; seed: string | number; mood?: Mood; children?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
   const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
-  useAutoSpeak(id, text, talk)
+  useAutoSpeak(id, text, once)
   if (!id) return children ? <div className="space-y-1">{children}</div> : null
   return (
     <div className="flex items-end gap-3">
@@ -112,14 +119,14 @@ export function CoachPicker() {
   }
   return (
     <div className="space-y-3">
-      <div role="radiogroup" aria-label="Coach" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="radiogroup" aria-label="Coach" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {COACHES.map((c) => {
           const on = c.id === chosen?.id
           return (
             <button key={c.id} role="radio" aria-checked={on} onClick={() => pick(c.id)} className={`flex flex-col items-center rounded-xl px-1 pb-2 pt-3 text-center ${on ? 'bg-accent-soft ring-2 ring-accent' : 'bg-sunken hover:bg-accent-soft'}`}>
-              <CoachFace id={c.id} mood={on ? 'froh' : 'normal'} className="h-20 w-20" />
-              <b className="mt-1 leading-tight">{on ? '✓ ' : ''}{c.name}</b>
-              <span className="text-sm leading-tight text-muted">{c.kind}</span>
+              <CoachFace id={c.id} mood={on ? 'froh' : 'normal'} className="h-16 w-16 sm:h-20 sm:w-20" />
+              <b className="mt-1 hyphens-auto leading-tight">{on ? '✓ ' : ''}{c.name}</b>
+              <span className="mt-0.5 text-xs leading-tight text-muted sm:text-sm">{c.kind}</span>
             </button>
           )
         })}

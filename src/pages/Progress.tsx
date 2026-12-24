@@ -40,7 +40,7 @@ export default function Progress() {
   const phase = (p: 'opening' | 'middlegame' | 'endgame') => done.slice(-20).map((g) => g.report!.phaseAccuracy[p]).filter((x): x is number => x !== null)
   const phases = ([['Eröffnung', 'opening'], ['Mittelspiel', 'middlegame'], ['Endspiel', 'endgame']] as const).map(([name, k]) => ({ name, v: phase(k) }))
   const openings = byOpening(d.games, (id) => openingById(id)?.name)
-  const reps = d.rep.openings.filter((o) => o.unlocked).map((o) => ({ name: o.def.name, solid: o.lines.reduce((n, l) => n + l.solid, 0), total: o.lines.reduce((n, l) => n + l.total, 0) }))
+  const reps = d.rep.openings.filter((o) => o.mode === 'lernen' || o.lines.some((l) => l.solid > 0)).map((o) => ({ name: o.def.name, solid: o.lines.reduce((n, l) => n + l.solid, 0), total: o.lines.reduce((n, l) => n + l.total, 0) }))
   const last = done.slice(-30)
   const n = streak(active, now)
   const compare = (a: number, b: number, unit: string) => (Math.abs(a - b) < 0.05 ? 'gleich wie in den 10 davor' : `${a < b ? '↓ besser' : '↑ schlechter'} als in den 10 davor (${de(b)}${unit})`)
@@ -62,7 +62,7 @@ export default function Progress() {
         <Segmented<View> label="Ansicht" value={view} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'partien', label: 'Partien' }, { value: 'taktik', label: 'Taktik' }, { value: 'eroeffnungen', label: 'Eröffnung' }]} />
         {view === 'ueberblick' && (
           <>
-            <CoachSays line={trend} seed={done.length} mood={trend === 'besser' ? 'froh' : 'normal'}>
+            <CoachSays once line={trend} seed={done.length} mood={trend === 'besser' ? 'froh' : 'normal'}>
               {c?.before && trend !== 'gleich' && <p>Zuletzt {de(c.now.blunders)} Patzer pro Partie, in den {c.before.games} Partien davor {de(c.before.blunders)}.</p>}
               {!c && <p>Ab {MIN_GAMES} analysierten Partien siehst du hier mehr. Bisher: {done.length}.</p>}
             </CoachSays>

@@ -2,16 +2,26 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { KontoHint } from '../components/KontoStatus'
-import { CoachFace, CoachPicker, useCoach } from '../components/Coach'
+import { CoachFace, CoachPicker, SpeakButton, useAutoSpeak, useCoach } from '../components/Coach'
 import { Button, LinkButton, Loading, Panel } from '../components/ui'
 import { backupDue, saveBackupFile } from '../lib/backup'
-import { coachById, outcomeText, resultOf, say } from '../lib/coach'
+import { coachById, outcomeText, resultOf, say, type CoachId } from '../lib/coach'
 import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { isComplete, loadSession, makePlan, startSession } from '../lib/session'
 import { saveSettings, useSettings } from '../lib/settings'
 import { dayKey, streak } from '../lib/time'
+
+function Greeting({ id, text, quiet }: { id: CoachId; text: string; /** noch kein Coach gewählt */ quiet: boolean }) {
+  useAutoSpeak(quiet ? null : id, () => text, true)
+  return (
+    <div className="flex max-w-xl items-start gap-2">
+      <p className="display min-w-0 flex-1 text-2xl font-extrabold leading-tight lg:text-4xl">{text}</p>
+      <SpeakButton id={id} text={() => text} className="text-white hover:bg-white/15" />
+    </div>
+  )
+}
 
 export default function Today() {
   const s = useSettings()
@@ -52,7 +62,7 @@ export default function Today() {
           </div>
           <div className="flex items-end gap-4 pt-4 lg:gap-8">
             <div className="min-w-0 flex-1 pb-6 lg:pb-10">
-              {coach && <p className="display max-w-xl text-2xl font-extrabold leading-tight lg:text-4xl">{say(coach, line, plan.round + dayKey(Date.now()))}</p>}
+              {coach && <Greeting id={coach} text={say(coach, line, plan.round + dayKey(Date.now()))} quiet={s.coachId === ''} />}
               <Button variant="primary" className="mt-5 min-h-14 w-full max-w-md !text-xl" onClick={go}>
                 {complete ? 'Noch eine Runde trainieren' : session ? 'Training fortsetzen' : 'Heutiges Training starten'}
               </Button>
@@ -98,6 +108,12 @@ export default function Today() {
                 </li>
               </ol>
             </section>
+          )}
+          {!s.openingsChosen && plan.blocks.some((b) => b.kind === 'opening-new') && (
+            <Panel title="Kannst du schon Eröffnungen?">
+              <p className="mb-3 text-muted">Sag kurz, welche. Dann kommt nur dran, was du noch lernen willst.</p>
+              <LinkButton to="/eroeffnungen/auswahl">Eröffnungen auswählen</LinkButton>
+            </Panel>
           )}
           {data.game && (
             <Panel title="Deine letzte Partie">

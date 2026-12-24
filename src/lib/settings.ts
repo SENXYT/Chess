@@ -18,8 +18,10 @@ export interface Settings {
   explorerToken: string
   /** '' = noch nicht gewählt */
   coachId: '' | 'aus' | CoachId
-  /** Wann der Coach von selbst spricht: immer, nur beim Durchgehen einer Partie oder nur auf Antippen */
-  voice: 'immer' | 'partie' | 'tippen'
+  /** Spricht der Coach von selbst oder erst nach dem Antippen? */
+  voice: 'immer' | 'tippen'
+  /** Hat der Nutzer gesagt, welche Eröffnungen er schon kann? */
+  openingsChosen: boolean
   /** So viele eigene Fehler je Runde, 0 = alle */
   mistakeRound: 5 | 10 | 20 | 0
   /** Hinweis auf die Eröffnungsstatistik ausgeblendet */
@@ -45,7 +47,8 @@ export const DEFAULTS: Settings = {
   chesscomUser: '',
   explorerToken: '',
   coachId: '',
-  voice: 'partie',
+  voice: 'immer',
+  openingsChosen: false,
   mistakeRound: 10,
   explorerHintOff: false,
   lastBackup: 0,
@@ -56,7 +59,9 @@ export const DEFAULTS: Settings = {
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings')
-  return { ...DEFAULTS, ...((row?.value as Partial<Settings>) ?? {}) }
+  const s = { ...DEFAULTS, ...((row?.value as Partial<Settings>) ?? {}) }
+  // Frühere Fassung kannte auch „nur bei Partien“
+  return s.voice === 'tippen' ? s : { ...s, voice: 'immer' }
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
