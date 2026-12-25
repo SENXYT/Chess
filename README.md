@@ -52,7 +52,7 @@ Wer die Seite für andere öffnet, speichert deren E-Mail-Adressen und braucht d
 
 ## Stimmen der Coaches
 
-Die Stimmen sind fertige Aufnahmen in `public/stimmen` (je Coach rund 3 MB, geladen wird nur der gewählte). Erzeugt hat sie das freie Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) mit `npm run stimmen`. Kosten und geheime Schlüssel gibt es dadurch keine.
+Die Stimmen sind fertige Aufnahmen in `public/stimmen` (je Coach rund 5 MB, geladen wird nur der gewählte). Erzeugt hat sie das freie Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) mit `npm run stimmen`. Kosten und geheime Schlüssel gibt es dadurch keine.
 
 - **Neue Sprüche** (`src/data/coaches.ts`) oder Erklärsätze (`src/data/stimmen-saetze.ts`): danach `npm run stimmen`. Aufgenommen wird nur, was noch fehlt. Was keine Aufnahme hat, bleibt stumm.
 - **Andere Stimme:** Beschreibung in `scripts/stimmen/stimmen.json` ändern, damit in Qwen3-TTS (VoiceDesign) eine neue Probe erzeugen und als `scripts/stimmen/<coach>.mp3` ablegen. Danach `npm run stimmen -- neu <coach>`.
