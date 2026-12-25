@@ -4,7 +4,7 @@ import { COACHES } from '../src/data/coaches'
 import { FACTS } from '../src/data/stimmen-saetze'
 import { tryMove } from '../src/lib/chess'
 import { explainGood, explainMistake } from '../src/lib/explain'
-import { recordingList, speechOf, spokenForm } from '../src/lib/stimme'
+import { recordingList, speechOf, spokenForm, withoutRepeats } from '../src/lib/stimme'
 import type { PackedPuzzle } from '../src/lib/puzzles'
 
 const SILENT = /^(Der Gegner drohte|Du drohtest|Es beginnt mit|Der Gegner antwortet|Du kannst antworten): /
@@ -42,6 +42,10 @@ describe('Stimme', () => {
   it('spricht erst den Spruch, dann die Gründe, und nichts doppelt', () => {
     const text = '✕ Das hilft nicht: Dame nach h7\nElementar.\nDer Gegner kann deine Dame auf h7 mit dem Turm schlagen. Sie ist nicht gedeckt.\nSie ist nicht gedeckt.'
     expect(speechOf('sherlock', text)).toEqual(['Elementar.', 'Der Gegner kann deine Dame schlagen.', 'Sie ist nicht gedeckt.'])
+  })
+  it('sagt von selbst nichts zweimal kurz hintereinander, schweigt aber nie ganz', () => {
+    expect(withoutRepeats(['Elementar.', 'Das ist Schachmatt.'], ['Das ist Schachmatt.'])).toEqual(['Elementar.'])
+    expect(withoutRepeats(['Das ist Schachmatt.'], ['Das ist Schachmatt.'])).toEqual(['Das ist Schachmatt.'])
   })
   it('kennt für jeden Coach alle nötigen Aufnahmen ohne Doppelte', () => {
     for (const c of COACHES) {

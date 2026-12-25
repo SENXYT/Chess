@@ -14,7 +14,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 10. ☑ **Aufräumen und Platz sparen** – Partien auswählen und löschen, Fehler-Übungen in kleinen Mengen, drei Fragen überarbeitet, Konto gepackt, Anleitung für den Lichess-Schlüssel
 11. ☑ **Coaches und neues Aussehen** – Frieda, Konrad und Jojo mit Vorlesen, Partie und Fortschritt mit Überblick zuerst, Tagesplan als Weg über das Brett, Zahl der Fehler-Übungen frei wählbar
 12. ☑ **Mehr Coaches, echte Stimmen, Partie durchgehen** – acht bekannte Figuren, aufgenommene Stimmen, der Coach führt durch die eigene Partie
-13. ☑ **Eröffnungen nach eigener Auswahl** – „Kann ich“, „Lernen“, „Später“, auch je Variante; von vorn anfangen; zwölf Coaches, die von selbst sprechen
+13. ☑ **Eröffnungen nach eigener Auswahl** – „Kann ich“, „Lernen“, „Später“, auch je Variante; von vorn anfangen; Coaches, die von selbst sprechen und sich nicht wiederholen
 
 ## Entscheidungen
 - Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.

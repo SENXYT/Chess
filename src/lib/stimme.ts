@@ -1,6 +1,6 @@
 import { COACHES, SAY_KEYS, type CoachId } from '../data/coaches'
-import { FACTS } from '../data/stimmen-saetze'
-import { coachById } from './coach'
+import { FACTS, VARIANTS } from '../data/stimmen-saetze'
+import { coachById, fresh } from './coach'
 
 /**
  * Die Stimmen sind fertige Aufnahmen (public/stimmen), damit sie natürlich klingen und auch ohne Internet laufen.
@@ -59,7 +59,7 @@ export function spokenForm(sentence: string): string | null {
 
 export const linesOf = (id: CoachId) => SAY_KEYS.flatMap((k) => coachById(id).lines[k])
 /** Alles, was dieser Coach als Aufnahme braucht */
-export const recordingList = (id: CoachId) => [...new Set([...linesOf(id), ...FACTS])]
+export const recordingList = (id: CoachId) => [...new Set([...linesOf(id), ...FACTS, ...Object.values(VARIANTS).flat()])]
 
 const own = new Map(COACHES.map((c) => [c.id, new Set(linesOf(c.id))]))
 /** Zerlegt einen Text (eine Zeile je Absatz) in die Aufnahmen, die nacheinander laufen sollen. */
@@ -71,6 +71,13 @@ export function speechOf(id: CoachId, text: string): string[] {
   })
   return [...new Set(out)]
 }
+
+/** Lässt weg, was gerade erst gesagt wurde, aber nie alles. */
+export function withoutRepeats(parts: string[], recent: string[]): string[] {
+  const left = parts.filter((x) => !recent.includes(x))
+  return left.length ? left : parts.slice(0, 1)
+}
+const recent: string[] = []
 
 // ---- Abspielen ----
 interface Pack { file: string; clips: Record<string, [number, number]> }
@@ -132,10 +139,12 @@ export const hush = () => {
 }
 
 /** Spielt die Aufnahmen zu diesem Text nacheinander ab. Gibt zurück, wie viele es waren. */
-export async function speak(id: CoachId, text: string, onStart?: () => void): Promise<number> {
+/** `auto`: Der Coach spricht von selbst. Dann wiederholt er nichts, was er eben erst gesagt hat. */
+export async function speak(id: CoachId, text: string, onStart?: () => void, auto = false): Promise<number> {
   hush()
   const me = run
-  const parts = speechOf(id, text)
+  const all = speechOf(id, text)
+  const parts = auto && all.length ? withoutRepeats(all, recent) : all
   if (!parts.length || typeof AudioContext === 'undefined') return 0
   ctx ??= new AudioContext()
   const wake = unlocked(ctx) // sofort, noch im Antippen selbst
@@ -147,11 +156,13 @@ export async function speak(id: CoachId, text: string, onStart?: () => void): Pr
     await wake
     if (me !== run || ctx.state !== 'running') return 0
     for (const part of parts) {
-      const at = pack.clips[part]
+      const other = VARIANTS[part]
+      const at = pack.clips[other ? fresh(id, [part, ...other]) : part] ?? pack.clips[part]
       if (!at) continue
       const buf = await ctx.decodeAudioData(data.slice(at[0], at[0] + at[1]))
       if (me !== run) return n
       if (!n++) onStart?.()
+      if (recent.push(part) > 5) recent.shift()
       await new Promise<void>((done) => {
         const src = ctx!.createBufferSource()
         src.buffer = buf

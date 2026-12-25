@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildReport } from '../src/lib/analysis'
 import { COACHES, SAY_KEYS } from '../src/data/coaches'
-import { coachById, gameStory, say, sayMove } from '../src/lib/coach'
+import { coachById, gameStory, pickFresh, say, sayMove } from '../src/lib/coach'
 import { playMoves, START_FEN } from '../src/lib/chess'
 import type { GameRow, PlyEval } from '../src/lib/db'
 
@@ -31,8 +31,20 @@ describe('Coach', () => {
   it('sagt zum selben Anlass immer dasselbe und wechselt sonst ab', () => {
     for (const c of COACHES) {
       expect(say(c.id, 'richtig', 'p1')).toBe(say(c.id, 'richtig', 'p1'))
-      expect(new Set(Array.from({ length: 60 }, (_, i) => say(c.id, 'richtig', `p${i}`))).size).toBe(c.lines.richtig.length)
+      expect(new Set(Array.from({ length: 400 }, (_, i) => say(c.id, 'richtig', `p${i}`))).size).toBe(c.lines.richtig.length)
     }
+  })
+  it('wiederholt keinen Spruch, bevor die anderen dran waren', () => {
+    const options = ['a', 'b', 'c', 'd', 'e', 'f'], used: string[] = [], out: string[] = []
+    for (let i = 0; i < 300; i++) out.push(pickFresh(options, used))
+    expect(new Set(out.slice(0, 6)).size).toBe(6)
+    // Zwischen zwei gleichen liegen immer mindestens drei andere
+    out.forEach((x, i) => expect(out.slice(i + 1, i + 4)).not.toContain(x))
+    expect(pickFresh(['a', 'b'], ['a', 'b'])).toBe('a')
+    expect(pickFresh(['a', 'b'], ['b', 'a'])).toBe('b')
+  })
+  it('geht bei fortlaufenden Zahlen alle Sprüche der Reihe nach durch', () => {
+    for (const c of COACHES) expect(new Set(c.lines.hallo.map((_, i) => say(c.id, 'hallo', 20_000 + i))).size).toBe(c.lines.hallo.length)
   })
   it('behauptet in Sprüchen nichts über die Stellung', () => {
     for (const c of COACHES) for (const k of SAY_KEYS) {
@@ -41,7 +53,8 @@ describe('Coach', () => {
     }
   })
   it('versteht noch gespeicherte frühere Trainer', () => {
-    expect(coachById('konrad').id).toBe('kleopatra')
+    expect(coachById('konrad').id).toBe('hook')
+    expect(coachById('zeus').id).toBe('thor')
     expect(coachById('grinsekatze').id).toBe('loki')
     expect(coachById('gibtsnicht').id).toBe('merlin')
   })

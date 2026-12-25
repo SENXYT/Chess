@@ -11,7 +11,7 @@ import { MIN_SECONDS } from '../lib/days'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { isComplete, loadSession, makePlan, startSession } from '../lib/session'
 import { saveSettings, useSettings } from '../lib/settings'
-import { dayKey, streak } from '../lib/time'
+import { dayKey, dayStart, streak } from '../lib/time'
 
 function Greeting({ id, text, quiet }: { id: CoachId; text: string; /** noch kein Coach gewählt */ quiet: boolean }) {
   useAutoSpeak(quiet ? null : id, () => text, true)
@@ -62,7 +62,7 @@ export default function Today() {
           </div>
           <div className="flex items-end gap-4 pt-4 lg:gap-8">
             <div className="min-w-0 flex-1 pb-6 lg:pb-10">
-              {coach && <Greeting id={coach} text={say(coach, line, plan.round + dayKey(Date.now()))} quiet={s.coachId === ''} />}
+              {coach && <Greeting id={coach} text={say(coach, line, plan.round + Math.round(dayStart(Date.now()) / 86_400_000))} quiet={s.coachId === ''} />}
               <Button variant="primary" className="mt-5 min-h-14 w-full max-w-md !text-xl" onClick={go}>
                 {complete ? 'Noch eine Runde trainieren' : session ? 'Training fortsetzen' : 'Heutiges Training starten'}
               </Button>

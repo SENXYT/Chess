@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { COACHES } from '../data/coaches'
-import { coachById, say, type CoachId, type Mood, type Say } from '../lib/coach'
+import { coachById, fresh, say, type CoachId, type Mood, type Say } from '../lib/coach'
 import { saveSettings, useSettings } from '../lib/settings'
 import { hasVoice, hush, speak } from '../lib/stimme'
 import { CoachFace } from './CoachFace'
@@ -51,11 +51,21 @@ export function useAutoSpeak(id: CoachId | null, text: () => string, once = fals
     // Erst sprechen, wenn der Text kurz stehen bleibt (die Antwort des Gegners kommt oft etwas später dazu)
     const t = setTimeout(() => {
       last.current = now
-      void speak(id, now, () => { if (once) saidOnce.add(key) })
+      void speak(id, now, () => { if (once) saidOnce.add(key) }, true)
     }, 250)
     return () => clearTimeout(t)
   })
   useEffect(() => hush, [])
+}
+
+/** Spruch für diese Rückmeldung: bleibt beim Neuzeichnen stehen und wiederholt sich danach möglichst lange nicht. */
+function useLine(id: CoachId | null, line: Say | null | undefined, seed: string | number, fixed = false): string | null {
+  const kept = useRef<{ key: string; text: string } | null>(null)
+  if (!id || !line) return null
+  if (fixed) return say(id, line, seed)
+  const key = `${id}|${line}|${seed}`
+  if (kept.current?.key !== key) kept.current = { key, text: fresh(id, coachById(id).lines[line]) }
+  return kept.current.text
 }
 
 /** Wie `Note`, aber gesagt vom Coach. Ohne Coach bleibt der normale Hinweis. */
@@ -63,6 +73,7 @@ export function CoachNote({ tone, title, icon, line, seed = '', mood, also, chil
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
   const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
+  const words = useLine(id, line, seed)
   useAutoSpeak(id, text)
   const n = NOTE[tone]
   if (!id) return <Note tone={tone} title={title} icon={icon}>{children}{actions}</Note>
@@ -74,7 +85,7 @@ export function CoachNote({ tone, title, icon, line, seed = '', mood, also, chil
           <div ref={box} className="min-w-0 flex-1">
             <p className="font-bold"><span aria-hidden className="mr-1.5">{icon ?? n.icon}</span>{title}</p>
             <div className="mt-0.5 space-y-1 text-ink">
-              {line && <p>{say(id, line, seed)}</p>}
+              {words && <p>{words}</p>}
               {children}
             </div>
           </div>
@@ -91,6 +102,7 @@ export function CoachSays({ line, seed, mood = 'normal', once, also, children }:
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
   const text = () => [box.current?.innerText ?? '', ...(also ?? [])].join('\n')
+  const words = useLine(id, line, seed, once)
   useAutoSpeak(id, text, once)
   if (!id) return children ? <div className="space-y-1">{children}</div> : null
   return (
@@ -98,7 +110,7 @@ export function CoachSays({ line, seed, mood = 'normal', once, also, children }:
       <CoachFace id={id} mood={mood} className="h-20 w-20 lg:h-24 lg:w-24" />
       <div className="flex min-w-0 flex-1 gap-1 rounded-xl rounded-bl-none bg-accent-soft p-3">
         <div ref={box} className="min-w-0 flex-1 space-y-1">
-          {line && <p className="text-lg font-bold leading-snug">{say(id, line, seed)}</p>}
+          {words && <p className="text-lg font-bold leading-snug">{words}</p>}
           {children}
         </div>
         <SpeakButton id={id} text={text} />
@@ -119,7 +131,7 @@ export function CoachPicker() {
   }
   return (
     <div className="space-y-3">
-      <div role="radiogroup" aria-label="Coach" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div role="radiogroup" aria-label="Coach" className="grid grid-cols-3 gap-2">
         {COACHES.map((c) => {
           const on = c.id === chosen?.id
           return (

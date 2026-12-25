@@ -8,15 +8,44 @@ export type { CoachId, Say } from '../data/coaches'
 export type Mood = 'normal' | 'froh' | 'ernst'
 
 /** Frühere Trainer, die noch in gespeicherten Einstellungen stehen können */
-const FORMER: Record<string, CoachId> = { frieda: 'merlin', konrad: 'kleopatra', jojo: 'loki', mulan: 'medusa', herzkoenigin: 'kleopatra', grinsekatze: 'loki' }
+const FORMER: Record<string, CoachId> = { frieda: 'merlin', konrad: 'hook', jojo: 'loki', mulan: 'robin', herzkoenigin: 'hook', grinsekatze: 'loki', zeus: 'thor', medusa: 'loki', kleopatra: 'sherlock' }
 export const coachById = (id: string) => COACHES.find((c) => c.id === (FORMER[id] ?? id)) ?? COACHES[0]!
 
-/** Gleicher `seed` = gleicher Spruch. So springt der Text beim Neuzeichnen nicht. */
+/** Gleicher `seed` = gleicher Spruch, für Begrüßung und Zusammenfassungen. Fortlaufende Zahlen gehen die Sprüche der Reihe nach durch. */
 export function say(id: CoachId, key: Say, seed: string | number): string {
+  if (typeof seed === 'number') { const l = coachById(id).lines[key]; return l[seed % l.length]! }
   let h = 7
   for (const ch of `${key}${seed}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   const l = coachById(id).lines[key]
   return l[((h ^ (h >>> 13)) >>> 0) % l.length]!
+}
+
+/**
+ * Wählt so, dass sich nichts bald wiederholt: Zur Wahl steht nur die Hälfte, die am längsten nicht dran war.
+ * `used` ist die Reihenfolge der letzten Verwendungen (neueste zuletzt) und wird fortgeschrieben.
+ */
+export function pickFresh(options: readonly string[], used: string[], rnd: () => number = Math.random): string {
+  const byAge = [...options].sort((a, b) => used.lastIndexOf(a) - used.lastIndexOf(b))
+  // Noch nie Gesagtes zuerst, sonst die ältere Hälfte
+  const fresh = byAge.filter((x) => !used.includes(x))
+  const pool = fresh.length ? fresh : byAge.slice(0, Math.max(1, Math.floor(options.length / 2)))
+  const x = pool[Math.floor(rnd() * pool.length)]!
+  const at = used.indexOf(x)
+  if (at >= 0) used.splice(at, 1)
+  used.push(x)
+  return x
+}
+const MEMORY = 'coach:zuletzt'
+/** Zuletzt Gesagtes je Coach. Bleibt auf dem Gerät, damit auch die nächste Runde anders klingt. */
+let memory: Record<string, string[]> | null = null
+export function fresh(id: CoachId, options: readonly string[]): string {
+  if (options.length < 2) return options[0]!
+  try { memory ??= JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as Record<string, string[]> } catch { memory ??= {} }
+  const used = (memory[id] ??= [])
+  const x = pickFresh(options, used)
+  if (used.length > 400) used.splice(0, used.length - 400)
+  try { localStorage.setItem(MEMORY, JSON.stringify(memory)) } catch { /* dann eben nur bis zum Schließen */ }
+  return x
 }
 
 /** Kommentar zu einem Zug in der Partie. Unauffällige Züge bekommen keinen. */

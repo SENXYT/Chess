@@ -11,6 +11,9 @@ const N = ['einem Zug', 'zwei Zügen', 'drei Zügen', 'mehreren Zügen']
 /** Motive, die in den Erklärungen eigener Fehler vorkommen: Ihr Merksatz wird am Ende einer besprochenen Partie gesagt. */
 const TIPS = ['hangingPiece', 'mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'fork', 'pin', 'skewer', 'discoveredAttack', 'backRankMate'].map((k) => themeOf(k)!.tip)
 
+/** Andere Worte für die häufigsten Sätze, damit eine Trainingsrunde nicht eintönig klingt. Der Sinn bleibt genau gleich. */
+export const VARIANTS: Record<string, string[]> = {}
+
 export const FACTS: string[] = [
   ...FOE.flatMap((x) => [`Du kannst ${x} schlagen.`, `Du konntest ${x} schlagen.`]),
   ...OWN.map((x) => `Der Gegner kann ${x} schlagen.`),

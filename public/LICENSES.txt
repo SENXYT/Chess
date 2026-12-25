@@ -27,8 +27,7 @@ Figurensatz „Linie“ eigene Zeichnung, Lizenz wie das Projekt
 
 Coaches und Stimmen
 -------------------
-Merlin, Sherlock Holmes, Robin Hood, Graf Dracula, Käpt’n Hook, Zeus, Thor, Loki, Sun Wukong, Medusa, Kleopatra und der
-Sensenmann stammen aus Sagen, Geschichte und Büchern, deren Urheberrechte abgelaufen sind. Zeichnungen und Sprüche sind eigene Arbeit.
+Merlin, Sherlock Holmes, Robin Hood, Graf Dracula, Käpt’n Hook, Thor, Loki, Sun Wukong und der Sensenmann stammen aus Sagen, Geschichte und Büchern, deren Urheberrechte abgelaufen sind. Zeichnungen und Sprüche sind eigene Arbeit.
 Die Stimmen sind künstlich erzeugt (Qwen3-TTS, Apache-2.0) und ahmen keinen echten Menschen nach.
 
 Daten
