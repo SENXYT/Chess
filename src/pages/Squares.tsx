@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Board } from '../components/Board'
+import { Task } from '../components/Task'
 import { BoardLayout, Bar, Button, Note, Segmented } from '../components/ui'
 import { SQUARES_ALL, START_FEN, type Color, type Square } from '../lib/chess'
 import { logTime } from '../lib/days'
@@ -82,11 +83,11 @@ export default function Squares() {
           </div>
         </>
       }
+      task={running && target ? <Task title={<>Tippe auf das Feld <span className="text-4xl">{target}</span></>} /> : undefined}
       board={<Board fen={START_FEN} orientation={color} coords={coords} marks={marks} onSquare={running ? tap : undefined} />}
     >
       {running && target && (
         <>
-          <p className="text-center text-lg">Tippe auf das Feld <b className="block text-5xl">{target}</b></p>
           {wrong && !right && <Note tone="bad" title={`Das war ${wrong}`}><p>{target} ist gelb markiert. Der Buchstabe zählt von links nach rechts{color === 'b' ? ' rückwärts' : ''}, die Zahl {color === 'b' ? 'von oben nach unten' : 'von unten nach oben'}. Tippe es an.</p></Note>}
         </>
       )}

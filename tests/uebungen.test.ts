@@ -1,3 +1,5 @@
+import { threats, whySafe } from '../src/components/HangingDrill'
+import { pickSide, wrongSide } from '../src/components/Task'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, type MistakeData } from '../src/lib/db'
 import { importPgnText } from '../src/lib/import'
@@ -36,5 +38,19 @@ describe('Gelöschte Partien', () => {
     expect(await importPgnText(pgn, 'A', false)).toMatchObject({ added: 0, deleted: [id] })
     await forgetDeleted(db, [id])
     expect((await importPgnText(pgn, 'A', false)).added).toBe(1)
+  })
+})
+
+describe('Aufgaben zum Antippen', () => {
+  it('sagt bei jeder Figur dazu, wem sie gehört', () => {
+    // Stellung aus einer echten Aufgabe: Schwarz ist am Zug, der Turm auf h4 hängt, die weiße Dame auf e6 ist gedeckt
+    const fen = '5r2/1b1B1q1k/p3Q1pP/1p1p4/3Pp2r/2N5/PP4P1/R5KR b - - 1 2'
+    expect(threats(fen, 'b').map((t) => t.text)).toEqual(['Dein Turm auf h4: angegriffen und von niemandem gedeckt.'])
+    expect(whySafe(fen, 'e6', 'b')).toMatch(/^Die gegnerische Dame auf e6: ist gedeckt/)
+  })
+  it('nennt in Auftrag und Hinweis immer Besitzer und Farbe', () => {
+    expect(pickSide('b', true).text).toBe('Tippe auf deine Figuren: Schwarz')
+    expect(pickSide('w', false).text).toBe('Tippe auf die Figuren vom Gegner: Weiß')
+    expect(wrongSide(pickSide('b', true))).toContain('deine Figuren (Schwarz)')
   })
 })

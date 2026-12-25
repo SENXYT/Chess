@@ -100,6 +100,8 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       return p && (api.current?.getKeyAtDomPos([p.clientX, p.clientY]) as Square | undefined)
     }
     const down = (e: MouseEvent | TouchEvent) => {
+      // Chessground merkt sich seine Lage. Ist darüber Text gewachsen, träfe das Antippen sonst das falsche Feld.
+      api.current?.state.dom.bounds.clear()
       if (target) { // zweiter Finger oder Doppelereignis: abbrechen
         e.stopPropagation()
         return stop()

@@ -111,15 +111,14 @@ export function Note({ tone, title, icon, children }: { tone: Tone; title: strin
   )
 }
 
-/** Brett + Bedienfeld: am Handy untereinander (Brett randlos), am PC nebeneinander. */
-export function BoardLayout({ top, board, children }: { top?: ReactNode; board: ReactNode; children: ReactNode }) {
+/** Aufgabe + Brett + Bedienfeld: am Handy untereinander (Brett randlos), am PC das Brett links und alles andere rechts. */
+export function BoardLayout({ top, task, board, children }: { top?: ReactNode; /** steht am Handy über dem Brett */ task?: ReactNode; board: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,min(calc(100dvh-7rem),42rem))_minmax(18rem,1fr)] lg:gap-6 lg:px-6 lg:py-6">
-      <div className="lg:col-start-1">
-        {top && <div className="flex min-h-12 items-center gap-2 px-3 py-1 lg:px-0">{top}</div>}
-        {board}
-      </div>
-      <div className="flex flex-col gap-3 px-3 py-3 lg:px-0 lg:pt-14">{children}</div>
+    <div className="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,min(calc(100dvh-7rem),42rem))_minmax(18rem,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:px-6 lg:py-6">
+      <div className={`flex min-h-12 items-center gap-2 px-3 py-1 lg:col-start-1 lg:px-0 ${top ? '' : 'hidden lg:flex'}`}>{top}</div>
+      {task && <div className="lg:col-start-2 lg:row-start-2">{task}</div>}
+      <div className="lg:col-start-1 lg:row-span-2 lg:row-start-2">{board}</div>
+      <div className={`flex flex-col gap-3 px-3 py-3 lg:col-start-2 lg:px-0 ${task ? 'lg:row-start-3' : 'lg:row-span-2 lg:row-start-2 lg:pt-0'}`}>{children}</div>
     </div>
   )
 }

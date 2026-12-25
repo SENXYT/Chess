@@ -7,6 +7,7 @@ import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
+import { moveSide, Task } from './Task'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 
@@ -76,6 +77,13 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
           </div>
         </>
       }
+      task={step && (
+        <Task
+          steady
+          title={!step.mine ? `Gegner: ${words}` : round === 1 ? `Spiele: ${words}` : 'Welcher Zug kommt jetzt?'}
+          side={step.mine ? moveSide(line.color) : { color: line.color === 'w' ? 'b' : 'w', mine: false, text: 'Der Gegner zieht' }}
+        />
+      )}
       board={
         <Board
           fen={fen}
@@ -88,19 +96,8 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       }
     >
       {round === 1 && i === 0 && <p className="text-muted">{line.when}</p>}
-      {step?.mine && (
-        <div>
-          <p className="text-lg font-bold">{round === 1 ? `Spiele: ${words}` : 'Welcher Zug kommt jetzt?'}</p>
-          {round === 1 && <p className="mt-1 text-lg">{step.why}</p>}
-        </div>
-      )}
-      {step && !step.mine && (
-        <div>
-          <p className="text-lg font-bold">Gegner: {words}</p>
-          {step.why && <p>{step.why}</p>}
-          {!step.why && lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>}
-        </div>
-      )}
+      {step?.mine && round === 1 && <p className="text-lg">{step.why}</p>}
+      {step && !step.mine && (step.why ? <p>{step.why}</p> : lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>)}
       {round === 1 && i <= 2 && <Button variant="ghost" className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (
         <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>

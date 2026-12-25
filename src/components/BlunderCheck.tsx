@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Chess, colorName, PIECE, tryMove, type Move, type Square } from '../lib/chess'
+import { Chess, PIECE, tryMove, type Move, type Square } from '../lib/chess'
 import { explainGood } from '../lib/explain'
 import { loosePieces } from '../lib/facts'
 import { verdictText } from '../lib/judge'
@@ -10,6 +10,7 @@ import { play } from '../lib/sound'
 import { Board } from './Board'
 import { threats, whySafe } from './HangingDrill'
 import { CoachNote } from './Coach'
+import { moveSide, pickSide, Task, wrongSide } from './Task'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
@@ -34,6 +35,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const [step, setStep] = useState(0)
   const [picked, setPicked] = useState<Square[]>([])
   const [checked, setChecked] = useState(false)
+  const [other, setOther] = useState(false)
   const [final, setFinal] = useState<Move | null>(null)
   const ref = useRefutation(me)
   const player = useLinePlayer(me, step)
@@ -48,6 +50,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const advance = () => {
     setStep(step + 1)
     setPicked([])
+    setOther(false)
     setChecked(false)
   }
   const check = () => {
@@ -74,16 +77,20 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const ok = final && isSolution(puzzle, 1, final)
   const sol = tryMove(fen, puzzle.moves[1]!)!
   const Q = [
-    { q: '1. Was droht der Gegner?', t: 'Tippe alle deine Figuren und Bauern an, die der Gegner jetzt mit Gewinn schlagen könnte.' },
-    { q: '2. Was ist beim Gegner ungedeckt?', t: 'Tippe alle gegnerischen Figuren und Bauern an, die niemand deckt. Was hinter anderen Figuren eingebaut ist, darfst du weglassen.' },
-    { q: '3. Was ist dein bester Zug?', t: 'Sieh dir zuerst an, ob du Schach geben oder etwas schlagen kannst. Spiele dann deinen besten Zug. Jeder erlaubte Zug geht.' },
-  ][step]
+    { q: '1. Welche deiner Figuren kann der Gegner schlagen?', t: 'Bauern zählen mit. Es zählt nur, was er mit Gewinn schlagen könnte. Vielleicht ist es auch nichts.' },
+    { q: '2. Welche gegnerischen Figuren sind ungedeckt?', t: 'Ungedeckt heißt: Niemand passt auf sie auf. Bauern zählen mit. Was hinter anderen Figuren eingebaut ist, darfst du weglassen.' },
+    { q: '3. Was ist dein bester Zug?', t: 'Sieh dir zuerst an, ob du Schach geben oder etwas schlagen kannst. Spiele dann deinen Zug.' },
+  ][Math.min(step, 2)]!
+  const asked = step === 0 ? pickSide(me, true) : step === 1 ? pickSide(start.color, false) : moveSide(me)
 
   const names = (l: Square[]) => l.map((x) => `${PIECE[new Chess(fen).get(x)!.type].name} auf ${x}`).join(', ')
   const reach = (r: string) => loose.filter((x) => x.reach === r).map((x) => x.square)
   return (
     <BoardLayout
       top={top}
+      task={
+        <Task title={Q.q} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}><p>{Q.t}</p></Task>
+      }
       board={
         <Board
           fen={final ? final.after : fen}
@@ -95,7 +102,10 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
           onSquare={
             step < 2
               ? (sq) => {
-                  if (checked || !new Chess(fen).get(sq)) return
+                  const p = new Chess(fen).get(sq)
+                  if (checked || !p) return
+                  setOther(p.color !== asked.color)
+                  if (p.color !== asked.color) return
                   setPicked((p) => (p.includes(sq) ? p.filter((x) => x !== sq) : [...p, sq]))
                 }
               : undefined
@@ -105,28 +115,22 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
         />
       }
     >
-      {Q && (
-        <div>
-          <p className="text-lg font-bold">{Q.q}</p>
-          <p className="text-muted">{step === 0 ? `Du spielst ${colorName(me)}. ` : ''}{Q.t}</p>
-        </div>
-      )}
       {step < 2 && checked && (
         <CoachNote line={right ? 'richtig' : 'falsch'} seed={fen + step} tone={right ? 'good' : 'bad'} title={right ? 'Genau' : missed.length ? `${missed.length} übersehen` : 'Nicht ganz'}>
           {step === 0 && (danger.length ? danger.map((d) => <p key={d.square}>{d.text}</p>) : <p>Es droht kein direkter Verlust.</p>)}
-          {step === 0 && wrongPicks.map((x) => <p key={x}>{whySafe(fen, x)}</p>)}
+          {step === 0 && wrongPicks.map((x) => <p key={x}>{whySafe(fen, x, me)}</p>)}
           {step === 1 && (
             <>
               {reach('schlagen').length > 0 && <p><b>Kannst du sofort schlagen:</b> {names(reach('schlagen'))}</p>}
               {reach('angreifen').length > 0 && <p><b>Kannst du mit dem nächsten Zug angreifen:</b> {names(reach('angreifen'))}</p>}
               {solution.length === 0 && <p>Es ist nichts ungedeckt, was du erreichen kannst.</p>}
               {extra.length > 0 && <p><b>Auch ungedeckt, aber gerade nicht erreichbar</b> (musstest du nicht nennen): {names(extra)}</p>}
-              {wrongPicks.map((x) => <p key={x}>{names([x])}: {new Chess(fen).get(x)!.color === me ? 'gehört dir.' : new Chess(fen).get(x)!.type === 'k' ? 'Der König zählt nicht.' : `wird gedeckt (${names(new Chess(fen).attackers(x, start.color))}).`}</p>)}
+              {wrongPicks.map((x) => <p key={x}>{names([x])}: {new Chess(fen).get(x)!.type === 'k' ? 'Der König zählt nicht.' : `wird gedeckt (${names(new Chess(fen).attackers(x, start.color))}).`}</p>)}
             </>
           )}
         </CoachNote>
       )}
-      {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Es droht nichts' : 'Alles ist gedeckt'}</Button>)}
+      {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Keine davon' : 'Alles ist gedeckt'}</Button>)}
       {step === 3 && (
         <>
           <CoachNote tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`} line={ok ? 'richtig' : 'falsch'} seed={puzzle.id}>

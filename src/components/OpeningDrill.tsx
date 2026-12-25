@@ -9,6 +9,7 @@ import { answerCard, ensureCard } from '../lib/srs'
 import type { DrillItem } from '../lib/repertoire'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
+import { moveSide, Task } from './Task'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import type { RunSummary } from './PuzzleRun'
 import { useKeys } from './useKeys'
@@ -122,6 +123,11 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
           </div>
         </>
       }
+      task={
+        <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)}>
+          <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{cur.again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
+        </Task>
+      }
       board={
         <Board
           fen={right ? target.after : ready || !prev ? it.fen : prev.before}
@@ -134,11 +140,6 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
         />
       }
     >
-      <div>
-        <p className="text-lg font-bold">{it.openingName}: Welchen Zug spielst du?</p>
-        {it.before.length === 0 && <p className="text-muted">Erster Zug der Partie</p>}
-        {cur.again && <p className="font-semibold text-warn">! Noch einmal, weil es vorhin nicht geklappt hat.</p>}
-      </div>
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'other' && <Note tone="info" title={moveWords(fb.move)}><p>{fb.text} Versuche es noch einmal.</p></Note>}
       {fb?.kind === 'wrong' && !player.active && (

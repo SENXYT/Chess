@@ -127,14 +127,19 @@ test('Training im Flugmodus', async ({ page, context }) => {
 /** Beantwortet Frage 1 und 2 aus der Stellung und spielt dann einen Zug, der weder schlägt noch Schach gibt. */
 test('Drei Fragen: alles Ungedeckte zählt, Eingebautes ist freiwillig, jeder Zug wird angenommen', async ({ page }) => {
   await page.goto('./#/taktik/patzer')
-  await expect(page.getByText('1. Was droht der Gegner?')).toBeVisible()
+  await expect(page.getByText('1. Welche deiner Figuren kann der Gegner schlagen?')).toBeVisible()
   const fen = (await fenOf(page))!
   const me = fen.split(' ')[1] as Color
+  // Eine gegnerische Figur zählt hier nicht als Antwort
+  const foe = new Chess(fen).board().flat().find((p) => p && p.color !== me)!
+  await tap(page, foe.square)
+  await expect(page.getByText('Diese Figur gehört dem Gegner.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Keine davon' })).toBeVisible()
   for (const t of threats(fen, me)) await tap(page, t.square)
-  await page.getByRole('button', { name: /^Prüfen|^Es droht nichts/ }).click()
+  await page.getByRole('button', { name: /^Prüfen|^Keine davon/ }).click()
   await expect(page.getByText('✓Genau')).toBeVisible()
   await page.getByRole('button', { name: 'Nächste Frage' }).click()
-  await expect(page.getByText('2. Was ist beim Gegner ungedeckt?')).toBeVisible()
+  await expect(page.getByText('2. Welche gegnerischen Figuren sind ungedeckt?')).toBeVisible()
   for (const x of loosePieces(fen, me === 'w' ? 'b' : 'w')) if (x.reach !== 'eingebaut') await tap(page, x.square)
   await page.getByRole('button', { name: /^Prüfen|^Alles ist gedeckt/ }).click()
   await expect(page.getByText('✓Genau')).toBeVisible()

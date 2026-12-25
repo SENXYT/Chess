@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { mainTheme } from '../data/themes'
-import { colorName, tryMove, turnOf, type Move } from '../lib/chess'
+import { tryMove, type Move } from '../lib/chess'
 import type { Puzzle } from '../lib/db'
 import { explainGood } from '../lib/explain'
 import { verdictText } from '../lib/judge'
@@ -10,6 +10,7 @@ import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
 import { CoachNote } from './Coach'
+import { moveSide, Task } from './Task'
 import { BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
@@ -147,6 +148,11 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
   return (
     <BoardLayout
       top={top}
+      task={
+        <Task title="Finde den besten Zug" flash={!quick && idx > 1 && phase !== 'wrong' && !over ? { tone: 'good', text: 'Richtig, weiter so.' } : undefined} side={phase === 'intro' ? { ...moveSide(me), text: 'Der Gegner zieht …' } : moveSide(me)}>
+          {!quick && <p>{reason ?? 'Rechne in Ruhe. Tempo bringt keine Punkte.'}</p>}
+        </Task>
+      }
       board={
         <Board
           fen={phase === 'wrong' && wrong ? wrong.after : pos.fen}
@@ -161,14 +167,6 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
         />
       }
     >
-      {(phase === 'solve' || phase === 'intro') && (
-        <div>
-          <p className="text-lg font-bold">{phase === 'intro' ? `${colorName(turnOf(pos.fen))} zieht …` : `Du bist mit ${colorName(me)} am Zug`}</p>
-          {reason && idx === 1 && <p className="text-muted">{reason}</p>}
-          {!reason && !quick && idx === 1 && hints === 0 && <p className="text-muted">Finde den besten Zug. Rechne in Ruhe, Tempo bringt keine Punkte.</p>}
-          {idx > 1 && <p className="text-good">✓ Richtig, weiter so.</p>}
-        </div>
-      )}
       {phase === 'solve' && hints > 0 && (
         <Note tone="info" title={hints === 1 ? `Motiv: ${theme?.name ?? 'Taktik'}` : hints === 2 ? 'Diese Figur zieht' : 'Das ist der Zug'}>
           {hints === 1 && <p>{theme?.tip ?? 'Suche Schachs, Schlagzüge und Drohungen.'}</p>}

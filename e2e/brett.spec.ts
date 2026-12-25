@@ -117,7 +117,7 @@ test('Felder finden: Fehler zeigt das richtige Feld, am Ende zählt nur auf Anhi
   await page.getByRole('button', { name: 'Los', exact: true }).click()
   for (let i = 1; i <= 20; i++) {
     await expect(page.getByText(`${i} / 20`)).toBeVisible()
-    const sq = await page.locator('b.block').innerText()
+    const sq = await page.getByRole('region', { name: 'Aufgabe' }).locator('h1 span').innerText()
     if (i === 1) {
       await tap(page, sq === 'a1' ? 'b2' : 'a1')
       await expect(page.getByText(/^Das war/)).toBeVisible()
@@ -125,4 +125,13 @@ test('Felder finden: Fehler zeigt das richtige Feld, am Ende zählt nur auf Anhi
     await tap(page, sq)
   }
   await expect(page.getByText(/19 von 20 auf Anhieb/)).toBeVisible()
+})
+
+test('Antippen trifft auch dann, wenn das Brett inzwischen verrutscht ist', async ({ page }) => {
+  await page.goto('./#/analyse')
+  await expect(page.locator('.board').first()).toBeVisible()
+  await move(page, 'e2e4')
+  await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '60px'; document.querySelector('.board')!.before(d) })
+  await move(page, 'e7e5')
+  await expectFen(page, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR')
 })

@@ -12,6 +12,7 @@ import { useLinePlayer } from './LinePlayer'
 import { useRefutation } from './useRefutation'
 import type { RunSummary } from './PuzzleRun'
 import { CoachNote } from './Coach'
+import { moveSide, Task } from './Task'
 import { Bar, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 
@@ -115,6 +116,11 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
           </div>}
         </>
       }
+      task={talk ? undefined : (
+        <Task title="Finde hier einen besseren Zug" side={moveSide(me)}>
+          <p>Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
+        </Task>
+      )}
       board={
         <Board
           fen={shown ? shown.after : d.fen}
@@ -130,12 +136,6 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
       }
     >
       {!over && !wrong && talk?.ask}
-      {!over && !wrong && !talk && (
-        <div>
-          <p className="text-lg font-bold">Finde hier einen besseren Zug</p>
-          <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
-        </div>
-      )}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
         <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>

@@ -32,6 +32,7 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Auswertungen: zuerst ein Überblick mit höchstens drei Zahlen und einem nächsten Schritt, Einzelheiten hinter Reitern oder `Fold`.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.
 - Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
+- Aufgabenstellung (`src/components/Task.tsx`): groß über dem Brett (`BoardLayout task`), immer mit Farbe und Besitzer („Tippe auf deine Figuren: Schwarz“). Ist nur eine Seite gefragt, zählt das Antippen der anderen nicht, sondern gibt einen Hinweis. Das Brett darf beim Spielen nicht springen: Platz freihalten (`steady`, `flash`).
 - Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.
 - Genauigkeit: `accuracyOf` ist an echte Chess.com-Werte angepasst (`tests/chesscom-genauigkeit.json`), `lichessAccuracy` folgt der veröffentlichten Lichess-Formel.
 - Zeitlogik: `now` immer als Parameter hereinreichen, damit sie testbar bleibt. Ein Trainingstag beginnt um 4 Uhr Ortszeit.
