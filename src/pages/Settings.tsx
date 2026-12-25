@@ -61,6 +61,7 @@ export default function SettingsPage() {
           <Segmented label="Spielstil" value={s.style} onChange={(style) => void saveSettings({ style })} options={[{ value: 'ruhig', label: 'Ruhig' }, { value: 'gemischt', label: 'Gemischt' }, { value: 'angriff', label: 'Angriff' }]} />
           <div className="mt-3">
             <Toggle label="Vor Patzern warnen" hint="In Partien gegen den Computer." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
+            <Toggle label="Ziel der Aufgabe nennen" hint="Zum Beispiel „Setze in zwei Zügen matt“." checked={s.puzzleGoals} onChange={(puzzleGoals) => void saveSettings({ puzzleGoals })} />
             <Toggle label="Neue Partien gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
             <Toggle label="Töne" checked={s.sound} onChange={(sound) => void saveSettings({ sound })} />
           </div>

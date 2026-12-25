@@ -20,6 +20,15 @@ export interface Settings {
   coachId: '' | 'aus' | CoachId
   /** Spricht der Coach von selbst oder erst nach dem Antippen? */
   voice: 'immer' | 'tippen'
+  /** Partien gegen den Coach, der jeden Zug kommentiert, oder gegen den stillen Computer */
+  playWith: 'coach' | 'computer'
+  /** Hilfen beim Spielen gegen den Coach: Rückmeldung zu jedem Zug, Balken, Drohungen (rot), Vorschläge (grün) */
+  liveFeedback: boolean
+  liveBar: boolean
+  liveThreats: boolean
+  liveTips: boolean
+  /** Bei Aufgaben das Ziel nennen („Setze in zwei Zügen matt“) */
+  puzzleGoals: boolean
   /** Hat der Nutzer gesagt, welche Eröffnungen er schon kann? */
   openingsChosen: boolean
   /** So viele eigene Fehler je Runde, 0 = alle */
@@ -48,6 +57,12 @@ export const DEFAULTS: Settings = {
   explorerToken: '',
   coachId: '',
   voice: 'immer',
+  playWith: 'coach',
+  liveFeedback: true,
+  liveBar: true,
+  liveThreats: true,
+  liveTips: false,
+  puzzleGoals: true,
   openingsChosen: false,
   mistakeRound: 10,
   explorerHintOff: false,

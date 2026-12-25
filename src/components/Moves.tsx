@@ -52,3 +52,32 @@ export function MoveList({ moves, ply, onSelect, classes }: { moves: Move[]; ply
     </div>
   )
 }
+
+/** Zugfolge in einer Zeile zum Wischen, daneben Pfeile für einzelne Züge */
+export function MoveStrip({ moves, ply, onSelect, classes }: { moves: Move[]; ply: number; onSelect: (ply: number) => void; classes?: MoveClass[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const b = box.current, el = b?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (b) b.scrollLeft = el ? el.offsetLeft - b.clientWidth / 2 + el.clientWidth / 2 : 0
+  }, [ply])
+  const arrow = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-lg text-accent hover:bg-accent-soft disabled:opacity-40'
+  return (
+    <div className="flex items-center gap-1">
+      <button type="button" aria-label="Zug zurück" disabled={ply === 0} onClick={() => onSelect(ply - 1)} className={arrow}>◀</button>
+      <div ref={box} role="group" aria-label="Zugliste" className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-lg bg-sunken p-1 [scrollbar-width:none]">
+        {moves.map((m, i) => {
+          const c = classes?.[i]
+          const show = c && !['best', 'excellent', 'good', 'book'].includes(c)
+          return (
+            <button key={i} type="button" onClick={() => onSelect(i + 1)} aria-current={i + 1 === ply} className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-1.5 tabular-nums ${i + 1 === ply ? 'bg-surface font-bold ring-2 ring-inset ring-accent' : 'hover:bg-surface'}`}>
+              {(m.color === 'w' || i === 0) && <span className="text-sm text-muted">{m.before.split(' ')[5]}.</span>}
+              <MoveIcon m={m} />
+              {show && <><ClassBadge c={c} /><span className="sr-only">{CLASS_INFO[c].name}</span></>}
+            </button>
+          )
+        })}
+      </div>
+      <button type="button" aria-label="Zug vor" disabled={ply === moves.length} onClick={() => onSelect(ply + 1)} className={arrow}>▶</button>
+    </div>
+  )
+}

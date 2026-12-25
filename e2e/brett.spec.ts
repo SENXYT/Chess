@@ -90,7 +90,7 @@ test('Zugarten zählen, zum brillanten Zug springen und die Folge vorspielen', a
   await page.getByRole('link', { name: /gegen Morphy/ }).click()
   await page.getByRole('radio', { name: 'Zahlen' }).click()
   await page.getByRole('button', { name: /^Brillant, du/ }).click()
-  await expect(page.getByText('Brillant.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Das war ein brillanter Zug.', { exact: true })).toBeVisible()
   const here = await fenOf(page)
   await page.getByRole('button', { name: 'Wie geht es weiter?' }).click()
   await expect(page.getByText('So geht es wahrscheinlich weiter')).toBeVisible()

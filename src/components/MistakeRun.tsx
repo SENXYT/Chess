@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { tryMove, turnOf, uciOf, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { db, type SrsCard } from '../lib/db'
@@ -19,11 +19,9 @@ import { useKeys } from './useKeys'
 type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
 
 /** Eigene Fehler: erst selbst suchen, dann auflösen. */
-export function MistakeRun({ cards, title, talk, onDone, onExit }: {
+export function MistakeRun({ cards, title, onDone, onExit }: {
   cards: Pick<SrsCard, 'id' | 'mistake'>[]
   title: string
-  /** Der Coach geht gerade die Partie durch: eine Stellung, ohne Abfrage-Kartei, mit eigener Frage und Fortschritt. */
-  talk?: { ask: ReactNode; progress: ReactNode }
   onDone: (s: RunSummary) => void
   onExit: () => void
 }) {
@@ -55,7 +53,6 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
     if (graded.current) return
     graded.current = true
     if (cur.again) return
-    if (talk) { if (ok) solved.current++; return void logTime(performance.now() - t0.current) }
     if (ok) solved.current++
     else setQueue((q) => [...q, { c: cur.c, again: true }])
     void answerCard(cur.c.id, ok ? (hint ? 'hard' : 'good') : 'again')
@@ -110,14 +107,14 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
       top={
         <>
           <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          {talk ? talk.progress : <div className="flex-1">
+          <div className="flex-1">
             <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
             <Bar label="Fortschritt" value={i / queue.length} />
-          </div>}
+          </div>
         </>
       }
-      task={talk ? undefined : (
-        <Task title="Finde hier einen besseren Zug" side={moveSide(me)}>
+      task={(
+        <Task title="Finde hier einen besseren Zug" say="Was ist dein bester Zug?" side={moveSide(me)}>
           <p>Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
         </Task>
       )}
@@ -135,7 +132,6 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
         />
       }
     >
-      {!over && !wrong && talk?.ask}
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
         <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>
@@ -146,7 +142,7 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
       )}
       {over && !player.active && (
         <>
-          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id} also={talk && ['Das war das Problem an deinem Zug.', ...(d.explanation.length ? d.explanation : ['Deine Gewinnchance ist dadurch gesunken.'])]}>
+          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id}>
             {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>
@@ -174,7 +170,7 @@ export function MistakeRun({ cards, title, talk, onDone, onExit }: {
           </>
         )}
       </div>
-      {fb?.kind !== 'checking' && !talk && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
+      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
     </BoardLayout>
   )
 }

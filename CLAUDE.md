@@ -27,7 +27,10 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Der Coach spricht überall von selbst (`useAutoSpeak`), außer der Nutzer stellt „Erst auf Tippen“ ein. Zusammenfassungen und Begrüßung nur einmal je App-Start (`once`).
 - Der Coach wiederholt sich nicht: Sprüche in Rückmeldungen über `fresh`/`pickFresh`, nie über einen festen `seed`; häufige Fachsätze haben andere Fassungen in `VARIANTS`. „richtig“ und „falsch“ brauchen je Coach mindestens zehn Sprüche.
 - Eröffnungen: Der Nutzer sagt selbst, was er kann (`OpeningState.mode`: `lernen`, `kann`, `aus`; einzelne Varianten `knownAt`). Nie etwas als bekannt voraussetzen. „Gelernt“ in Partien heißt: zu diesem Zeitpunkt gelernt oder als gekonnt markiert (`repertoireLines`). Nach jeder Änderung `refreshOpeningBlock`.
-- Partie durchgehen (`src/lib/review.ts`, `src/pages/Review.tsx`): Der Coach fragt erst, dann erklärt er. Vor der Frage nie den besseren Zug verraten.
+- Coach-System nach dem Vorbild von Chess.com, aber mit eigenen Coaches, eigenen Texten und eigener Gestaltung. Was der Coach zu einem Zug sagt, kommt an allen Stellen aus `src/lib/comment.ts`.
+- Partie durchgehen (`src/lib/review.ts`, `src/pages/Review.tsx`): Der Coach sagt zu jedem Zug etwas, „Weiter“ springt zum nächsten wichtigen Moment. Bei Fehlern sagt er erst nur, was schiefging (`withoutSolution`); den besseren Zug gibt es erst über „Noch einmal“ oder „Bester Zug“.
+- Gegen den Coach spielen (`PlayGame` mit `rival`): Rückmeldung zu jedem eigenen Zug, Drohungen, Tipp in zwei Stufen. Dass sein eigener Zug ein Fehler war, sagt er nur, wenn Stockfish es gerechnet hat. Ernstfall und Endspiele laufen ohne ihn als Gegner.
+- Das Gesicht des Coaches ist überall ein Knopf (`CoachButton`) zum Wechseln und Stummschalten.
 - Aussehen (`src/styles.css`): Tintenblau trägt, Gelb (`marker`, `variant="primary"`) zeigt genau den einen wichtigsten Schritt je Ansicht. Überschriften in Jost, Text in Atkinson Hyperlegible. Flächen ohne Rahmen.
 - Auswertungen: zuerst ein Überblick mit höchstens drei Zahlen und einem nächsten Schritt, Einzelheiten hinter Reitern oder `Fold`.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.

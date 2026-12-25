@@ -67,11 +67,12 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
 
   const wrongPicks = picked.filter((s) => !solution.includes(s))
   const missed = solution.filter((s) => !picked.includes(s))
+  const question = side === 'mine' ? 'Welche deiner Figuren kann der Gegner schlagen?' : 'Welche gegnerischen Figuren kannst du schlagen?'
   return (
     <BoardLayout
       top={top}
       task={
-        <Task title={side === 'mine' ? 'Welche deiner Figuren kann der Gegner schlagen?' : 'Welche gegnerischen Figuren kannst du schlagen?'} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}>
+        <Task title={question} say={question} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}>
           <p>Bauern zählen mit. Es zählt nur, was {side === 'mine' ? 'er' : 'du'} mit Gewinn schlagen {side === 'mine' ? 'könnte' : 'kannst'}. Vielleicht ist es auch nichts.</p>
         </Task>
       }

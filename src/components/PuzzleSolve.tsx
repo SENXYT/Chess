@@ -5,13 +5,15 @@ import { tryMove, type Move } from '../lib/chess'
 import type { Puzzle } from '../lib/db'
 import { explainGood } from '../lib/explain'
 import { verdictText } from '../lib/judge'
+import { puzzleGoal } from '../lib/comment'
 import { isSolution, puzzleStart } from '../lib/puzzles'
+import { useSettings } from '../lib/settings'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
 import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
-import { BoardLayout, Button, Note } from './ui'
+import { BoardLayout, Button } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
 import { useRefutation } from './useRefutation'
@@ -42,6 +44,7 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
   const [hints, setHints] = useState(0)
   const [wrong, setWrong] = useState<Move | null>(null)
   const [delta, setDelta] = useState<number | null>(null)
+  const goal = useSettings()?.puzzleGoals === false ? 'Finde den besten Zug' : puzzleGoal(puzzle)
   const reported = useRef(false)
   const t0 = useRef(0)
   const [fast, setFast] = useState(false)
@@ -149,7 +152,7 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
     <BoardLayout
       top={top}
       task={
-        <Task title="Finde den besten Zug" flash={!quick && idx > 1 && phase !== 'wrong' && !over ? { tone: 'good', text: 'Richtig, weiter so.' } : undefined} side={phase === 'intro' ? { ...moveSide(me), text: 'Der Gegner zieht …' } : moveSide(me)}>
+        <Task title={goal} say={quick ? undefined : `${goal}.`} flash={!quick && idx > 1 && phase !== 'wrong' && !over ? { tone: 'good', text: 'Richtig, weiter so.' } : undefined} side={phase === 'intro' ? { ...moveSide(me), text: 'Der Gegner zieht …' } : moveSide(me)}>
           {!quick && <p>{reason ?? 'Rechne in Ruhe. Tempo bringt keine Punkte.'}</p>}
         </Task>
       }
@@ -168,10 +171,11 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
       }
     >
       {phase === 'solve' && hints > 0 && (
-        <Note tone="info" title={hints === 1 ? `Motiv: ${theme?.name ?? 'Taktik'}` : hints === 2 ? 'Diese Figur zieht' : 'Das ist der Zug'}>
+        <CoachNote tone="info" title={hints === 1 ? `Motiv: ${theme?.name ?? 'Taktik'}` : hints === 2 ? 'Tipp' : 'Lösung'}>
           {hints === 1 && <p>{theme?.tip ?? 'Suche Schachs, Schlagzüge und Drohungen.'}</p>}
-          {hints === 3 && <p>Spiele ihn, damit du ihn dir merkst.</p>}
-        </Note>
+          {hints === 2 && <p>Mit dieser Figur geht es los.</p>}
+          {hints === 3 && <p>Das ist der Zug. Spiele ihn, damit du ihn dir merkst.</p>}
+        </CoachNote>
       )}
       {phase === 'wrong' && wrong && (
         <CoachNote tone="bad" title={`Nicht die Lösung: ${moveWords(wrong)}`} line={quick ? null : 'falsch'} seed={puzzle.id + wrong.san}>

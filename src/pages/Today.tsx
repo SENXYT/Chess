@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { KontoHint } from '../components/KontoStatus'
-import { CoachFace, CoachPicker, SpeakButton, useAutoSpeak, useCoach } from '../components/Coach'
+import { CoachButton, CoachPicker, SpeakButton, useAutoSpeak, useCoach } from '../components/Coach'
 import { Button, LinkButton, Loading, Panel } from '../components/ui'
 import { backupDue, saveBackupFile } from '../lib/backup'
 import { coachById, outcomeText, resultOf, say, type CoachId } from '../lib/coach'
@@ -71,7 +71,7 @@ export default function Today() {
                 {data.streak >= 2 && ` ${data.streak} Trainingstage in Folge.`}
               </p>
             </div>
-            {coach && <CoachFace id={coach} mood={complete ? 'froh' : 'normal'} className="-mb-1.5 h-28 w-28 sm:h-40 sm:w-40 lg:h-56 lg:w-56" />}
+            {coach && <CoachButton id={coach} mood={complete ? 'froh' : 'normal'} className="-mb-1.5 h-28 w-28 sm:h-40 sm:w-40 lg:h-56 lg:w-56" />}
           </div>
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function Today() {
         <div className="max-w-2xl space-y-5">
           {s.coachId === '' && (
             <Panel title="Wer soll dich trainieren?">
-              <p className="mb-3 text-muted">Dein Coach spricht mit dir bei Übungen und Partien. Du kannst jederzeit in den Einstellungen wechseln.</p>
+              <p className="mb-3 text-muted">Dein Coach spricht mit dir bei Übungen und Partien. Zum Wechseln tippst du ihn einfach an.</p>
               <CoachPicker />
             </Panel>
           )}
@@ -118,7 +118,7 @@ export default function Today() {
           {data.game && (
             <Panel title="Deine letzte Partie">
               <p className="mb-3 text-muted">{data.game.white} – {data.game.black}, {outcomeText(resultOf(data.game), data.game.myColor)}</p>
-              <LinkButton to={`/partien/${encodeURIComponent(data.game.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
+              <LinkButton to={`/partien/${encodeURIComponent(data.game.id)}`}>{coach ? `Mit ${coachById(coach).name} auswerten` : 'Partie auswerten'}</LinkButton>
             </Panel>
           )}
           <KontoHint />

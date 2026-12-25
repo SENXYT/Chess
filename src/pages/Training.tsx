@@ -161,7 +161,7 @@ function PlanGame({ onDone, onExit }: { onDone: () => void; onExit: () => void }
       if (old) return setGame(old)
       const s = await getSettings()
       const n = await db.games.where('source').equals('computer').count()
-      const g: CurrentGame = { startFen: START_FEN, moves: [], myColor: n % 2 ? 'b' : 'w', level: s.botLevel, coach: s.coach, startedAt: Date.now() }
+      const g: CurrentGame = { startFen: START_FEN, moves: [], myColor: n % 2 ? 'b' : 'w', level: s.botLevel, coach: s.coach, talk: s.playWith === 'coach', startedAt: Date.now() }
       await saveCurrent(g)
       setGame(g)
     })()

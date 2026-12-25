@@ -12,11 +12,11 @@ import { useKeys } from '../components/useKeys'
 import { BackLink, BoardLayout, Button, Fold, LinkButton, Loading, Note, Panel, Segmented, type Tone } from '../components/ui'
 import { openingById } from '../data/openings'
 import { gameMoves, queueGames } from '../lib/analysis'
-import { colorName, START_FEN, tryMove, uciOf } from '../lib/chess'
+import { colorName, START_FEN, tryMove } from '../lib/chess'
 import { coachById, gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
+import { gameComment, shownScore } from '../lib/comment'
 import { db, type MoveClass } from '../lib/db'
-import { CLASS_INFO, CLASS_ORDER, forColor, isErrorClass, scoreOf, winPercent } from '../lib/eval'
-import { explainGood, explainMistake } from '../lib/explain'
+import { CLASS_INFO, CLASS_ORDER, scoreOf, winPercent } from '../lib/eval'
 import { deleteGames } from '../lib/sync'
 import { moveWords } from '../lib/words'
 
@@ -46,24 +46,13 @@ export default function GameDetail() {
   const r = g.report
   const cls = r && cur ? r.classes[ply - 1]! : null
   const me = g.myColor
-  const evBefore = ply > 0 ? g.evals[ply - 1] : undefined
   const evNow = g.evals[ply]
-  const isError = isErrorClass(cls) || cls === 'inaccuracy'
-  const best = evBefore?.best ? tryMove(cur!.before, evBefore.best) : null
-  const better = isError && best && best.san !== cur!.san ? best : null
-  const reply = evNow?.best ? tryMove(fen, evNow.best) : null
+  const c = r && cur ? gameComment({ ...g, report: r }, moves, ply - 1) : null
   // Grün = das wäre besser gewesen, Rot = so antwortet der andere darauf
   const arrows: Arrow[] = [
-    ...(better ? [{ from: better.from, to: better.to, color: 'green' as const }] : []),
-    ...(isError && reply ? [{ from: reply.from, to: reply.to, color: 'red' as const }] : []),
+    ...(c?.better ? [{ from: c.better.move.from, to: c.better.move.to, color: 'green' as const }] : []),
+    ...(c?.isError && c.reply ? [{ from: c.reply.from, to: c.reply.to, color: 'red' as const }] : []),
   ]
-  const bad = isError && cur && evBefore && evNow
-    ? explainMistake({ fen: cur.before, played: uciOf(cur), bestPv: evBefore.pv, replyPv: evNow.pv, before: forColor(scoreOf(evBefore), cur.color), after: forColor(scoreOf(evNow), cur.color), me }).text
-    : []
-  const why = better ? explainGood(cur!.before, evBefore!.pv, forColor(scoreOf(evBefore!), cur!.color), me) : []
-  const good = cur && cls && !isError ? explainGood(cur.before, [uciOf(cur), ...(evNow?.pv ?? [])], null, me) : []
-  const chance = (e: typeof evNow) => Math.round(winPercent(forColor(scoreOf(e!), me)))
-  const who = cur?.color === me ? 'Du' : 'Gegner'
   const tab: View = r ? view : 'zuege'
   const errors = [...(r?.moments ?? [])].sort((a, b) => r!.losses[b.ply]! - r!.losses[a.ply]!).slice(0, 3).sort((a, b) => a.ply - b.ply)
   const mineIs = (c: MoveClass) => r?.classes.findIndex((x, i) => x === c && moves[i]!.color === me) ?? -1
@@ -109,11 +98,14 @@ export default function GameDetail() {
           <CoachSays once line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
             {story.facts.map((t) => <p key={t}>{t}</p>)}
           </CoachSays>
+          <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/${encodeURIComponent(g.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
+          <Panel title="Wer stand wann besser?">
+            <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
+          </Panel>
           <dl className="grid grid-cols-2 rounded-lg bg-surface py-3 text-center">
             <div><dd className="display text-4xl font-extrabold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
             <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
           </dl>
-          <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/${encodeURIComponent(g.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
           {r.moments.length > 0 && <LinkButton to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
           {(errors.length > 0 || top >= 0) && (
             <Panel title="Die wichtigsten Momente">
@@ -128,37 +120,32 @@ export default function GameDetail() {
               </div>
             </Panel>
           )}
-          <Panel title="Wer stand wann besser?">
-          <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
-          </Panel>
         </>
       )}
       {!player.active && tab === 'zuege' && (
         <>
-          {evNow && <EvalBar score={ply === moves.length && !evNow.best && Math.abs(evNow.cp ?? 0) === 10_000 ? { cp: null, mate: evNow.cp! > 0 ? 1 : -1 } : scoreOf(evNow)} />}
+          {evNow && <EvalBar score={shownScore(evNow)} />}
           <div className="grid grid-cols-4 gap-2">
             <Button aria-label="Voriger Fehler" disabled={!r?.moments.some((m) => m.ply + 1 < ply)} onClick={() => jump(-1)}>⏮ ??</Button>
             <Button aria-label="Zug zurück" disabled={ply === 0} onClick={() => go(ply - 1)}>◀</Button>
             <Button aria-label="Zug vor" disabled={ply === moves.length} onClick={() => go(ply + 1)}>▶</Button>
             <Button aria-label="Nächster Fehler" disabled={!r?.moments.some((m) => m.ply + 1 > ply)} onClick={() => jump(1)}>?? ⏭</Button>
           </div>
-          {cur && cls && (
-            <CoachNote tone={{ top: 'good', good: 'good', warn: 'warn', bad: cur.color === me ? 'bad' : 'info', muted: 'info' }[CLASS_INFO[cls].tone] as Tone} icon={CLASS_INFO[cls].mark} title={`${who}: ${moveWords(cur)}`} line={sayMove(cls, cur.color === me)} seed={ply} mood={cur.color === me ? undefined : 'normal'}>
-              <p><b>{CLASS_INFO[cls].name}.</b> {isError ? '' : CLASS_INFO[cls].what}{cls === 'brilliant' && ' Drück auf „Wie geht es weiter?“, dann siehst du, warum.'}</p>
-              {bad.map((t) => <p key={t}>{t}</p>)}
-              {good.map((t) => <p key={t}>{t}</p>)}
-              {isError && bad.length === 0 && evBefore && evNow && <p>{cur.color === me ? 'Deine Gewinnchance fällt' : 'Deine Gewinnchance steigt'} von {chance(evBefore)} % auf {chance(evNow)} %. Einen einzelnen klaren Grund gibt es nicht. Sieh dir an, wie es weitergeht.</p>}
+          {cur && c && (
+            <CoachNote tone={{ top: 'good', good: 'good', warn: 'warn', bad: c.mine ? 'bad' : 'info', muted: 'info' }[CLASS_INFO[c.cls].tone] as Tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} line={sayMove(c.cls, c.mine)} seed={ply} mood={c.mine ? undefined : 'normal'}>
+              <p><b>{c.verdict}</b></p>
+              {c.why.map((t) => <p key={t}>{t}</p>)}
             </CoachNote>
           )}
-          {better && (
-            <Note tone="good" title={`Besser war: ${moveWords(better)}`}>
-              {why.map((t) => <p key={t}>{t}</p>)}
-              <p className="text-sm text-muted">Grüner Pfeil: der bessere Zug.{reply ? ` Roter Pfeil: so antwortet ${cur!.color === me ? 'der Gegner' : 'man am besten'} auf den gespielten.` : ''}</p>
+          {c?.better && (
+            <Note tone="good" title={`Besser war: ${moveWords(c.better.move)}`}>
+              {c.better.why.map((t) => <p key={t}>{t}</p>)}
+              <p className="text-sm text-muted">Grüner Pfeil: der bessere Zug.{c.reply ? ` Roter Pfeil: so antwortet ${c.mine ? 'der Gegner' : 'man am besten'} auf den gespielten.` : ''}</p>
             </Note>
           )}
           {evNow && evNow.pv.length > 0 && (
-            <div className={`grid grid-cols-1 gap-2 ${better ? 'sm:grid-cols-2' : ''}`}>
-              {better && <Button onClick={() => player.start({ title: 'So wäre es besser gegangen', fen: cur!.before, moves: evBefore!.pv })}>▶ Besseren Zug zeigen</Button>}
+            <div className={`grid grid-cols-1 gap-2 ${c?.better ? 'sm:grid-cols-2' : ''}`}>
+              {c?.better && <Button onClick={() => player.start({ title: 'So wäre es besser gegangen', fen: cur!.before, moves: c.better!.pv })}>▶ Besseren Zug zeigen</Button>}
               <Button onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen, moves: evNow.pv })}>▶ Wie geht es weiter?</Button>
             </div>
           )}

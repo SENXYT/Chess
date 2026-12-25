@@ -2,8 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
+import { useCoach } from '../components/Coach'
 import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { queueGames, runQueue } from '../lib/analysis'
+import { coachById } from '../lib/coach'
 import { db, type GameRow, type SrsCard } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -132,6 +134,7 @@ function OwnMistakes({ cards, due }: { cards: SrsCard[]; due: number }) {
 const MONTH = 30 * 86_400_000
 
 export default function Games() {
+  const coach = useCoach()
   /** null = normale Liste, sonst die zum Löschen markierten Partien */
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [sure, setSure] = useState(false)
@@ -164,7 +167,7 @@ export default function Games() {
           </Panel>
           <Panel title="Spielen und ausprobieren">
             <div className="grid grid-cols-1 gap-2">
-              <LinkButton to="/partien/computer">Gegen den Computer spielen</LinkButton>
+              <LinkButton to="/partien/computer">{coach ? `Gegen ${coachById(coach).name} spielen` : 'Gegen den Computer spielen'}</LinkButton>
               <LinkButton to="/endspiele">Endspiele üben</LinkButton>
               <LinkButton to="/analyse">Analysebrett</LinkButton>
             </div>

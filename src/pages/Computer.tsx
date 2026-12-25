@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { CoachButton, useCoach } from '../components/Coach'
 import { ComputerGame } from '../components/ComputerGame'
 import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle } from '../components/ui'
 import { OPENINGS } from '../data/openings'
 import { LEVELS, levelName } from '../lib/bot'
 import { legalPosition, START_FEN, turnOf, type Color } from '../lib/chess'
+import { coachById } from '../lib/coach'
 import { loadCurrent, saveCurrent, type CurrentGame } from '../lib/games-store'
 import { parseMoves } from '../lib/repertoire'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -25,6 +27,7 @@ export default function Computer() {
   const [fen, setFen] = useState(fenParam ?? '')
   const [color, setColor] = useState<Color | 'z'>('z')
   const [game, setGame] = useState<CurrentGame | null>(null)
+  const coach = useCoach()
   const [error, setError] = useState('')
   useEffect(() => setError(''), [fen, from])
   if (!s || saved === undefined) return <Loading />
@@ -43,19 +46,28 @@ export default function Computer() {
       moves = parseMoves(OPENING_START[from]!).map((m) => m.san)
       if (color === 'z') mine = OPENINGS.find((o) => o.id === from)!.color
     }
-    const g: CurrentGame = { startFen, moves, myColor: mine, level: s.botLevel, coach: s.coach, startedAt: Date.now() }
+    const g: CurrentGame = { startFen, moves, myColor: mine, level: s.botLevel, coach: s.coach, talk: !!coach && s.playWith === 'coach', startedAt: Date.now() }
     void saveCurrent(g)
     setGame(g)
   }
   return (
-    <Page title="Gegen den Computer" back="/partien">
+    <Page title={coach ? 'Gegen deinen Coach' : 'Gegen den Computer'} back="/partien">
       <div className="grid max-w-3xl grid-cols-1 gap-4">
         {saved && (
           <Panel title="Angefangene Partie">
-            <p className="mb-3 text-muted">Gegen {levelName(saved.level)}, {Math.ceil(saved.moves.length / 2)} Züge gespielt.</p>
+            <p className="mb-3 text-muted">Gegen {saved.talk && coach ? coachById(coach).name : 'den Computer'} ({levelName(saved.level)}), {Math.ceil(saved.moves.length / 2)} Züge gespielt.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" onClick={() => setGame(saved)}>Weiterspielen</Button>
               <Button onClick={() => void saveCurrent(null)}>Verwerfen</Button>
+            </div>
+          </Panel>
+        )}
+        {coach && (
+          <Panel title="Gegen wen spielst du?">
+            <Segmented label="Gegner" value={s.playWith} onChange={(playWith) => void saveSettings({ playWith })} options={[{ value: 'coach', label: coachById(coach).name }, { value: 'computer', label: 'Stiller Computer' }]} />
+            <div className="mt-3 flex items-center gap-3">
+              {s.playWith === 'coach' && <CoachButton id={coach} className="h-16 w-16" />}
+              <p className="text-muted">{s.playWith === 'coach' ? `${coachById(coach).name} spielt gegen dich, sagt zu jedem Zug etwas, warnt vor Drohungen und gibt Tipps. Antippen wechselt den Coach.` : 'Der Computer spielt, ohne etwas zu sagen.'}</p>
             </div>
           </Panel>
         )}

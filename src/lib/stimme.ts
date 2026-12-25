@@ -9,7 +9,7 @@ import { coachById, fresh } from './coach'
 const OBJ = '((?:den gegnerischen|deinen) (?:Bauern|Springer|Läufer|Turm)|(?:die gegnerische|deine) Dame)'
 const turns = (n: string) => ({ 'einem Zug': 'einem Zug', '2 Zügen': 'zwei Zügen', '3 Zügen': 'drei Zügen' })[n] ?? 'mehreren Zügen'
 const RULES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
-  [new RegExp(`^(Du kannst|Du konntest|Der Gegner kann) ${OBJ} .*schlagen`), (m) => `${m[1]} ${m[2]} schlagen.`],
+  [new RegExp(`^(Du kannst|Du konntest|Der Gegner kann|Danach kann ich) ${OBJ} .*schlagen`), (m) => `${m[1]} ${m[2]} schlagen.`],
   [new RegExp(`^Der Zug gewinnt ${OBJ}`), (m) => `Der Zug gewinnt ${m[1]}.`],
   [new RegExp(`^Der Zug droht, ${OBJ} .*zu schlagen`), (m) => `Der Zug droht, ${m[1]} zu schlagen.`],
   [new RegExp(`^Der Zug bringt ${OBJ} aus der Gefahr`), (m) => `Der Zug bringt ${m[1]} aus der Gefahr.`],
@@ -21,6 +21,7 @@ const RULES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/ macht den Weg frei: /, 'Der Zug macht den Weg frei für einen zweiten Angriff.'],
   [/^Hier gab es Matt in (einem Zug|\d+ Zügen)/, (m) => `Hier gab es Matt in ${turns(m[1]!)}.`],
   [/^Danach kann der Gegner in (einem Zug|\d+ Zügen) mattsetzen/, (m) => `Danach kann der Gegner in ${turns(m[1]!)} mattsetzen.`],
+  [/^Danach kann ich dich in (einem Zug|\d+ Zügen) mattsetzen/, (m) => `Danach kann ich dich in ${turns(m[1]!)} mattsetzen.`],
   [/^Danach kannst du in .* mattsetzen/, 'Danach kannst du mattsetzen.'],
   [/^Vorher auf .. stand (er|sie) sicher/, (m) => `Vorher stand ${m[1]} sicher.`],
   [/ ist kein sicheres Feld/, 'Das neue Feld ist auch nicht sicher.'],
@@ -78,6 +79,8 @@ export function withoutRepeats(parts: string[], recent: string[]): string[] {
   return left.length ? left : parts.slice(0, 1)
 }
 const recent: string[] = []
+/** Steht alles, was gerade gesprochen wird, auch im neuen Text? Dann kam nur etwas dazu. */
+export const extendsSpeech = (said: string[], now: string[]) => said.length > 0 && said.every((x) => now.includes(x))
 
 // ---- Abspielen ----
 interface Pack { file: string; clips: Record<string, [number, number]> }
@@ -132,18 +135,29 @@ function unlocked(c: AudioContext): Promise<unknown> {
 }
 let run = 0
 let current: AudioBufferSourceNode | null = null
+/** Was der Coach gerade von selbst spricht. Kommt auf dem Bildschirm etwas dazu, hängt er es an, statt sich zu unterbrechen. */
+let live: { id: CoachId; said: string[]; queue: string[] } | null = null
 export const hush = () => {
   run++
+  live = null
   try { current?.stop() } catch { /* lief schon nicht mehr */ }
   current = null
 }
 
-/** Spielt die Aufnahmen zu diesem Text nacheinander ab. Gibt zurück, wie viele es waren. */
-/** `auto`: Der Coach spricht von selbst. Dann wiederholt er nichts, was er eben erst gesagt hat. */
+/**
+ * Spielt die Aufnahmen zu diesem Text nacheinander ab. Gibt zurück, wie viele es waren.
+ * `auto`: Der Coach spricht von selbst. Dann wiederholt er nichts, was er eben erst gesagt hat.
+ */
 export async function speak(id: CoachId, text: string, onStart?: () => void, auto = false): Promise<number> {
+  const all = speechOf(id, text)
+  if (auto && live?.id === id && extendsSpeech(live.said, all)) {
+    const more = all.filter((x) => !live!.said.includes(x))
+    live.said.push(...more)
+    live.queue.push(...more)
+    return more.length
+  }
   hush()
   const me = run
-  const all = speechOf(id, text)
   const parts = auto && all.length ? withoutRepeats(all, recent) : all
   if (!parts.length || typeof AudioContext === 'undefined') return 0
   ctx ??= new AudioContext()
@@ -155,7 +169,9 @@ export async function speak(id: CoachId, text: string, onStart?: () => void, aut
     const data = await loadPack(pack.file)
     await wake
     if (me !== run || ctx.state !== 'running') return 0
-    for (const part of parts) {
+    const queue = [...parts]
+    if (auto) live = { id, said: [...all], queue }
+    for (let part = queue.shift(); part; part = queue.shift()) {
       const other = VARIANTS[part]
       const at = pack.clips[other ? fresh(id, [part, ...other]) : part] ?? pack.clips[part]
       if (!at) continue
@@ -174,5 +190,6 @@ export async function speak(id: CoachId, text: string, onStart?: () => void, aut
       if (me !== run) return n
     }
   } catch { /* ohne Internet und noch nicht geladen: Text steht ja da */ }
+  if (me === run) live = null
   return n
 }

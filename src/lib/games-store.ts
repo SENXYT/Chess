@@ -9,6 +9,10 @@ export interface CurrentGame {
   myColor: Color
   level: number
   coach: boolean
+  /** Der Coach ist der Gegner und kommentiert jeden Zug */
+  talk?: boolean
+  /** Name des Gegners, wenn es ein Coach ist */
+  rival?: string
   openingId?: string
   startedAt: number
 }
@@ -22,7 +26,7 @@ export async function storeComputerGame(g: CurrentGame, result: GameRow['result'
   const id = `comp:${g.startedAt}`
   const auto = (await getSettings()).autoAnalyse
   const o = await nameOpening(g.moves, g.startFen).catch(() => null)
-  const bot = `Computer (${g.level})`
+  const bot = `${g.rival ?? 'Computer'} (${g.level})`
   await db.games.put({
     id, source: 'computer', at: g.startedAt, addedAt: Date.now(),
     white: g.myColor === 'w' ? 'Ich' : bot, black: g.myColor === 'b' ? 'Ich' : bot,

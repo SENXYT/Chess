@@ -61,7 +61,7 @@ test('Ernstfall: Partie gegen den Computer beginnt mit Theorie', async ({ page }
   await expect(page.getByText('Ernstfall: Schottisch')).toBeVisible()
   await move(page, 'e2e4')
   await expect(page.getByText('Gelernter Zug: Bauer nach e4')).toBeVisible()
-  await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
 })
 
 test('selbst angeben, was man schon kann, und von vorn anfangen', async ({ page }) => {

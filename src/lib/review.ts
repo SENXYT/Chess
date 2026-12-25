@@ -2,11 +2,8 @@ import { themeOf, type Theme } from '../data/themes'
 import type { Move } from './chess'
 import type { GameReport, GameRow } from './db'
 
-/** Eine Station beim Durchgehen der Partie. `ply` = Index des Zuges, um den es geht. */
-export type Stop =
-  | { kind: 'start' }
-  | { kind: 'eroeffnung' | 'fehler' | 'glanz' | 'genutzt'; ply: number }
-  | { kind: 'ende' }
+/** Ein wichtiger Moment beim Durchgehen der Partie. `ply` = Index des Zuges, um den es geht. */
+export interface Stop { kind: 'eroeffnung' | 'fehler' | 'glanz' | 'genutzt'; ply: number }
 
 const MAX_ERRORS = 5
 const byLoss = (r: GameReport) => (a: number, b: number) => r.losses[b]! - r.losses[a]!
@@ -23,13 +20,13 @@ export function reviewStops(g: Pick<GameRow, 'myColor' | 'evals'> & { report: Ga
     .filter((i) => i > 0 && mine(i) && r.classes[i - 1] === 'blunder' && ['brilliant', 'great', 'best', 'excellent'].includes(r.classes[i]!) && i !== top)
     .sort((a, b) => r.losses[b - 1]! - r.losses[a - 1]!)
     .slice(0, 2)
-  const stops: Extract<Stop, { ply: number }>[] = [
+  const stops: Stop[] = [
     ...errors.map((ply) => ({ kind: 'fehler' as const, ply })),
     ...(top >= 0 ? [{ kind: 'glanz' as const, ply: top }] : []),
     ...used.map((ply) => ({ kind: 'genutzt' as const, ply })),
     ...(r.leftBookAt !== null && !errors.includes(r.leftBookAt) ? [{ kind: 'eroeffnung' as const, ply: r.leftBookAt }] : []),
   ]
-  return [{ kind: 'start' }, ...stops.sort((a, b) => a.ply - b.ply), { kind: 'ende' }]
+  return stops.sort((a, b) => a.ply - b.ply)
 }
 
 export interface Lesson { theme: Theme; times: number }

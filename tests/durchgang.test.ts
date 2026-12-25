@@ -16,14 +16,14 @@ const game = (myColor: 'w' | 'b') => {
 describe('Partie mit dem Coach durchgehen', () => {
   it('hält beim eigenen Patzer an und nennt das Motiv dazu', () => {
     const { g, moves } = game('b')
-    expect(reviewStops(g, moves)).toEqual([{ kind: 'start' }, { kind: 'fehler', ply: 5 }, { kind: 'ende' }])
+    expect(reviewStops(g, moves)).toEqual([{ kind: 'fehler', ply: 5 }])
     expect(lessonOf(g.report)).toMatchObject({ theme: { key: 'mateIn1' }, times: 1 })
   })
   it('lobt den Gewinner, der den Patzer des Gegners nutzt', () => {
     const { g, moves } = game('w')
     const stops = reviewStops(g, moves)
     expect(stops.some((s) => s.kind === 'fehler')).toBe(false)
-    expect(stops.some((s) => (s.kind === 'genutzt' || s.kind === 'glanz') && s.ply === 6)).toBe(true)
+    expect(stops.some((s) => ['genutzt', 'glanz'].includes(s.kind) && s.ply === 6)).toBe(true)
   })
   it('merkt sich auf zwei Geräten, dass die Partie besprochen ist', () => {
     const a = { id: 'x', state: 'done', myColor: 'w', report: { v: 2 }, reviewedAt: 5 }, b = { id: 'x', state: 'done', myColor: 'w', report: { v: 2 } }

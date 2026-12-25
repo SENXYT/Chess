@@ -1,70 +1,103 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
-import { Board } from '../components/Board'
+import { Board, type Arrow } from '../components/Board'
 import { CoachNote, CoachSays, useCoach } from '../components/Coach'
+import { EvalBar } from '../components/EvalBar'
 import { useLinePlayer } from '../components/LinePlayer'
-import { MistakeRun } from '../components/MistakeRun'
+import { MoveStrip } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
-import { Bar, BoardLayout, Button, LinkButton, Loading, Panel } from '../components/ui'
+import { useRefutation } from '../components/useRefutation'
+import { Bar, BoardLayout, Button, LinkButton, Loading, Panel, type Tone } from '../components/ui'
+import { openingById } from '../data/openings'
 import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
-import { START_FEN, tryMove, uciOf } from '../lib/chess'
-import { gameStory } from '../lib/coach'
+import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
+import { sayMove } from '../lib/coach'
+import { gameComment, improvedAccuracy, shownScore, withoutSolution } from '../lib/comment'
+import { logTime } from '../lib/days'
 import { db } from '../lib/db'
 import { CLASS_INFO } from '../lib/eval'
-import { explainGood } from '../lib/explain'
+import { judgeMove, verdictText, type Verdict } from '../lib/judge'
 import { lessonOf, reviewStops } from '../lib/review'
 import { saveSettings, useSettings } from '../lib/settings'
 import { hush, prepareVoice } from '../lib/stimme'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 
-/** Der Coach geht die eigene Partie durch: Er läuft zu jeder wichtigen Stelle, fragt nach und erklärt. */
+/** Der eigene Fehler wird noch einmal gespielt. */
+type Retry = { hint: boolean; fb: null | { kind: 'prüfen' } | { kind: 'falsch'; move: Move; same: boolean } | { kind: 'richtig'; move: Move } }
+
+/**
+ * Der Coach geht die eigene Partie durch: Er sagt zu jedem Zug etwas, „Weiter“ springt zum nächsten wichtigen Moment.
+ * Bei Fehlern erklärt er erst nur, was schiefging. Den besseren Zug findet man selbst („Noch einmal“) oder lässt ihn sich zeigen.
+ */
 export default function Review() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const coach = useCoach()
   const s = useSettings()
   const g = useLiveQuery(async () => (await db.games.get(id)) ?? null, [id])
-  const [at, setAt] = useState(0)
-  /** so viele Halbzüge stehen gerade auf dem Brett */
-  const [ply, setPly] = useState(0)
-  const [found, setFound] = useState(0)
+  /** so viele Halbzüge stehen auf dem Brett; null = noch nicht losgegangen */
+  const [ply, setPly] = useState<number | null>(null)
+  /** Ziel, zu dem das Brett gerade läuft */
+  const [target, setTarget] = useState<number | null>(null)
+  const [ended, setEnded] = useState(false)
+  const [showBest, setShowBest] = useState(false)
+  const [retry, setRetry] = useState<Retry | null>(null)
+  const [improved, setImproved] = useState<ReadonlySet<number>>(new Set())
+  const t0 = useRef(performance.now())
   const report = g?.state === 'done' ? g.report : undefined
   const moves = useMemo(() => (g ? gameMoves(g) : []), [g?.id, g?.moves.length])
   const stops = useMemo(() => (g && report ? reviewStops({ ...g, report }, moves) : []), [g?.id, report, moves])
-  const stop = stops[at]
-  const target = !stop || stop.kind === 'start' ? 0 : stop.kind === 'ende' ? moves.length : stop.kind === 'fehler' ? stop.ply : stop.ply + 1
-  const walking = ply < target
-  const player = useLinePlayer(g?.myColor ?? 'w', at)
+  const cards = useMemo(() => new Map(g && report ? mistakesOf({ ...g, report }, moves).map((x) => [x.data.ply, x.data]) : []), [g?.id, report, moves])
+  const at = ply ?? 0
+  const walking = target !== null && at !== target
+  const player = useLinePlayer(g?.myColor ?? 'w', `${at}:${showBest}:${retry?.fb?.kind ?? retry}`)
+  const ref = useRefutation(g?.myColor ?? 'w')
 
   useEffect(() => { if (coach && s?.voice !== 'tippen') void prepareVoice(coach) }, [coach, s?.voice])
-  useEffect(() => { if (g && (g.state === 'pending')) void queueGames([g.id]) }, [g?.id])
-  // Der Coach läuft die Züge bis zur nächsten Stelle ab, höchstens etwa vier Sekunden lang
+  useEffect(() => { if (g && g.state === 'pending') void queueGames([g.id]) }, [g?.id])
+  // Das Brett läuft zum nächsten wichtigen Moment, höchstens etwa zwei Sekunden lang
   useEffect(() => {
-    if (!walking) return
+    if (target === null || at === target) return
     const t = setTimeout(() => {
-      if (ply + 1 === target) play(moves[ply]!.captured ? 'capture' : 'move')
-      setPly(ply + 1)
-    }, Math.min(450, 4000 / Math.max(1, target - ply + 4)))
+      if (at + 1 === target) play(moves[at]!.captured ? 'capture' : 'move')
+      setPly(at + 1)
+    }, Math.min(350, 2000 / Math.max(1, target - at + 2)))
     return () => clearTimeout(t)
-  }, [ply, target, walking])
-  useEffect(() => { if (stop?.kind === 'ende') void db.games.update(id, { reviewedAt: Date.now() }) }, [stop?.kind, id])
+  }, [at, target])
+  useEffect(() => { if (ended) void db.games.update(id, { reviewedAt: Date.now() }) }, [ended, id])
 
-  const next = () => { hush(); player.stop(); setPly(target); setAt((n) => Math.min(stops.length - 1, n + 1)) }
-  const home = `/partien/${encodeURIComponent(id)}`
-  const exit = () => nav(home)
-  const plain = stop && stop.kind !== 'fehler' && stop.kind !== 'ende' && !walking && !player.active
-  useKeys({ Enter: plain ? next : undefined, Space: plain ? next : undefined })
+  const clean = () => { hush(); ref.clear(); setShowBest(false); setRetry(null); setEnded(false); player.stop() }
+  /** Einzelner Zug über Leiste oder Pfeile */
+  const go = (n: number) => { clean(); setTarget(null); setPly(Math.max(0, Math.min(moves.length, n))) }
+  const upcoming = stops.find((x) => x.ply + 1 > at)
+  const next = () => {
+    clean()
+    void logTime(Math.min(120_000, performance.now() - t0.current))
+    t0.current = performance.now()
+    if (upcoming) { if (ply === null) setPly(0); setTarget(upcoming.ply + 1) } else { setPly(moves.length); setTarget(null); setEnded(true) }
+  }
+  // Nach „Partie durchgehen“ gleich zum ersten wichtigen Moment
+  useEffect(() => { if (report && ply === null) next() }, [report, ply])
+  const exit = () => nav(`/partien/${encodeURIComponent(id)}`)
+  const free = !!report && !ended && !walking && !player.active
+  const solved = retry?.fb?.kind === 'richtig'
+  useKeys({
+    Enter: free && (!retry || solved) ? next : undefined,
+    ArrowLeft: free && !retry && at > 0 ? () => go(at - 1) : undefined,
+    ArrowRight: free && !retry && at < moves.length ? () => go(at + 1) : undefined,
+  })
   if (g === undefined || !s) return <Loading />
   if (g === null) return <Navigate to="/partien" replace />
   const me = g.myColor
-  const progress = (
+  const top = (
     <>
+      <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={exit}>✕</Button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{g.white} – {g.black}</p>
-        <Bar label="Fortschritt" value={stops.length ? at / (stops.length - 1) : 0} />
+        <Bar label="Fortschritt" value={ended ? 1 : moves.length ? at / moves.length : 0} />
       </div>
       {coach && (
         <button type="button" role="switch" aria-checked={s.voice !== 'tippen'} aria-label="Coach spricht" onClick={() => { hush(); void saveSettings({ voice: s.voice === 'tippen' ? 'immer' : 'tippen' }) }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-sunken">
@@ -73,64 +106,68 @@ export default function Review() {
       )}
     </>
   )
-  const cur = ply > 0 ? moves[ply - 1]! : null
+  const cur = at > 0 ? moves[at - 1]! : null
   const fen = cur?.after ?? g.startFen ?? START_FEN
-  const wait = !report || !stop
-
-  if (!wait && stop.kind === 'fehler' && !walking) {
-    const x = mistakesOf({ ...g, report }, moves).find((m) => m.data.ply === stop.ply)!
-    const m = moves[stop.ply]!
+  if (!report) {
     return (
-      <MistakeRun
-        key={x.id}
-        cards={[{ id: x.id, mistake: x.data }]}
-        title=""
-        talk={{
-          progress,
-          ask: (
-            <CoachSays line="frage" seed={x.id}>
-              <p>Zug {m.before.split(' ')[5]}: Finde einen besseren Zug.</p>
-              <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(m)}.</p>
-            </CoachSays>
-          ),
-        }}
-        onExit={exit}
-        onDone={(r) => { setFound((n) => n + r.solved); next() }}
-      />
+      <BoardLayout top={top} board={<Board fen={fen} orientation={me} />}>
+        <CoachSays line={null} seed={id}><p className="font-bold">Deine Partie wird noch durchgerechnet. Gleich geht es los.</p></CoachSays>
+        <AnalysisStatus />
+      </BoardLayout>
     )
   }
 
-  let body: ReactNode = null
-  if (wait) {
-    body = (
-      <>
-        <CoachSays line={null} seed={id}><p className="font-bold">Deine Partie wird noch durchgerechnet. Gleich geht es los.</p></CoachSays>
-        <AnalysisStatus />
-      </>
-    )
-  } else if (walking) {
-    body = <><p className="text-muted">Weiter in der Partie …</p><Button className="self-start" onClick={() => setPly(target)}>Überspringen</Button></>
-  } else if (stop.kind === 'start') {
-    const story = gameStory({ ...g, report }, moves)
-    const n = stops.length - 2
-    body = (
-      <>
-        <CoachSays line="durchgang" seed={id}>
-          {/* Der letzte Satz verrät den teuersten Zug. Den soll man gleich selbst finden. */}
-          {(report.moments.length ? story.facts.slice(0, -1) : story.facts).map((t) => <p key={t}>{t}</p>)}
-          <p>{n === 0 ? 'Besondere Stellen gab es keine.' : n === 1 ? 'Eine Stelle sehen wir uns genauer an.' : `${n} Stellen sehen wir uns genauer an.`}</p>
-        </CoachSays>
-        <Button variant="primary" className="min-h-14 !text-lg" onClick={next}>Los geht’s</Button>
-      </>
-    )
-  } else if (stop.kind === 'ende') {
+  const c = cur && !walking && !ended ? gameComment({ ...g, report }, moves, at - 1) : null
+  const card = c?.mine ? cards.get(at - 1) : undefined
+  const stop = stops.find((x) => x.ply === at - 1)
+  const bar = <div className="px-3 pb-2 lg:px-0"><EvalBar score={shownScore(g.evals[retry || showBest ? at - 1 : at]!)} /></div>
+
+  const onRetry = async (m: Move) => {
+    let ok = !!card?.accepted.includes(uciOf(m)) || m.san.endsWith('#')
+    let verdict: Verdict | undefined
+    const same = m.san === cur!.san
+    if (!ok && !same) {
+      setRetry((r) => r && { ...r, fb: { kind: 'prüfen' } })
+      try {
+        verdict = await judgeMove(cur!.before, m, me)
+        ok = verdict.good
+      } catch { return setRetry((r) => r && { ...r, fb: null }) }
+    }
+    play(ok ? 'good' : 'bad')
+    if (ok) {
+      setImproved((x) => new Set([...x, at - 1]))
+      setRetry((r) => r && { ...r, fb: { kind: 'richtig', move: m } })
+    } else {
+      setRetry((r) => r && { ...r, fb: { kind: 'falsch', move: m, same } })
+      void ref.show(cur!.before, m, verdict)
+    }
+  }
+  const again = () => { ref.clear(); setRetry((r) => r && { ...r, fb: null }) }
+
+  const small = 'flex-1 whitespace-nowrap !px-2'
+  /** Knöpfe bleiben am Handy unten stehen, auch wenn der Coach länger spricht */
+  const buttons = (extra: ReactNode, primary = <Button variant="primary" className="flex-1" onClick={next}>Weiter</Button>) => (
+    <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap gap-2 bg-bg px-3 pb-3 pt-2 lg:static lg:mx-0 lg:p-0">{extra}{primary}</div>
+  )
+  let board: ReactNode
+  let body: ReactNode
+
+  if (ended) {
     const lesson = lessonOf(report)
-    const asked = stops.filter((x) => x.kind === 'fehler').length
+    const errors = stops.filter((x) => x.kind === 'fehler').length
+    const better = improvedAccuracy(report, moves, me, improved)
+    const gain = Math.round(better) > Math.round(report.accuracy)
+    board = <Board fen={fen} orientation={me} lastMove={cur ? [cur.from, cur.to] : null} />
     body = (
       <>
-        <CoachSays line={asked ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
-          {asked > 0 && <p>{asked === 1 ? (found ? 'Den besseren Zug hast du selbst gefunden.' : 'Den besseren Zug kennst du jetzt.') : found === asked ? `Du hast alle ${asked} besseren Züge selbst gefunden.` : found ? `Du hast ${found} von ${asked} besseren Zügen selbst gefunden.` : 'Die besseren Züge kennst du jetzt.'}</p>}
+        <CoachSays line={report.moments.length ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
+          {improved.size > 0 && errors > 0 && <p>{improved.size >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${improved.size} von ${errors} besseren Zügen selbst gefunden.`}</p>}
+          {gain && <p>Mit deinen besseren Zügen wäre deine Genauigkeit höher.</p>}
         </CoachSays>
+        <dl className={`grid rounded-lg bg-surface py-3 text-center ${gain ? 'grid-cols-2' : ''}`}>
+          <div><dd className="display text-4xl font-extrabold tabular-nums">{Math.round(report.accuracy)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
+          {gain && <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-good">{Math.round(better)} %</dd><dt className="text-sm text-muted">mit deinen besseren Zügen</dt></div>}
+        </dl>
         {lesson && (
           <Panel title={`Das nimmst du mit: ${lesson.theme.name}`}>
             <p>{lesson.theme.tip}</p>
@@ -141,47 +178,104 @@ export default function Review() {
         <Button variant={lesson ? 'secondary' : 'primary'} onClick={exit}>Fertig</Button>
       </>
     )
-  } else {
-    const m = moves[stop.ply]!
-    const pv = g.evals[stop.ply + 1]?.pv ?? []
-    const c = report.classes[stop.ply]!
-    const why = explainGood(m.before, [uciOf(m), ...pv], null, me)
+  } else if (retry && cur && c) {
+    const fb = retry.fb
+    const wrong = fb?.kind === 'falsch'
+    const best = c.better?.move
+    board = (
+      <Board
+        fen={fb?.kind === 'richtig' ? fb.move.after : cur.before}
+        orientation={me}
+        movable={fb === null ? me : null}
+        lastMove={fb?.kind === 'richtig' ? [fb.move.from, fb.move.to] : null}
+        onMove={onRetry}
+        arrows={fb ? [] : [{ from: cur.from, to: cur.to, color: 'red' }]}
+        marks={retry.hint && !solved && best ? { [best.from]: 'hint' } : undefined}
+        {...(wrong ? ref.board : null)}
+        {...player.board}
+      />
+    )
     body = (
       <>
+        {!fb && (
+          <CoachSays line="frage" seed={`${id}:${at}`}>
+            <p>Zug {cur.before.split(' ')[5]}: Finde einen besseren Zug.</p>
+            <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(cur)}.</p>
+          </CoachSays>
+        )}
+        {fb?.kind === 'prüfen' && <p className="text-muted">Zug wird geprüft …</p>}
+        {fb?.kind === 'falsch' && !player.active && (
+          <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={`${at}${fb.move.san}`}>
+            {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
+            {ref.state?.verdict && withoutSolution(verdictText(ref.state.verdict)).map((t) => <p key={t}>{t}</p>)}
+          </CoachNote>
+        )}
+        {fb?.kind === 'richtig' && !player.active && (
+          <CoachNote tone="good" title={`Gut: ${moveWords(fb.move)}`} line={retry.hint ? 'hilfe' : 'richtig'} seed={`${id}:${at}`}>
+            {best && fb.move.san !== best.san && <p>Noch etwas besser: {moveWords(best)}</p>}
+            {c.better?.why.map((t) => <p key={t}>{t}</p>)}
+          </CoachNote>
+        )}
         {player.panel}
-        {!player.active && stop.kind === 'eroeffnung' && (
-          <CoachNote tone="info" title="Hier hast du deine gelernte Eröffnung verlassen">
-            <p>Gelernt hast du: {report.bookExpected.map((x) => tryMove(m.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}. Gespielt hast du: {moveWords(m)}.</p>
-          </CoachNote>
-        )}
-        {!player.active && stop.kind !== 'eroeffnung' && (
-          <CoachNote tone="good" icon={CLASS_INFO[c].mark} title={`Du: ${moveWords(m)}`} line={stop.kind} seed={id + stop.ply}>
-            {stop.kind === 'genutzt' && <p>Der Gegner hat hier einen schweren Fehler gemacht.</p>}
-            {why.map((t) => <p key={t}>{t}</p>)}
-          </CoachNote>
-        )}
+        {solved && c.better
+          ? buttons(!player.active && <Button onClick={() => player.start({ title: 'Mit dem besseren Zug', fen: cur.before, moves: c.better!.pv })}>▶ Zeigen</Button>)
+          : fb?.kind !== 'prüfen' && buttons(
+              <>
+                {!retry.hint && !wrong && <Button onClick={() => setRetry({ ...retry, hint: true })}>Hinweis</Button>}
+                <Button onClick={() => { clean(); setShowBest(true) }}>Bester Zug</Button>
+              </>,
+              wrong ? <Button variant="primary" className="flex-1" onClick={again}>Noch einmal versuchen</Button> : <Button variant="ghost" onClick={clean}>Zurück</Button>,
+            )}
+      </>
+    )
+  } else if (showBest && cur && c?.better) {
+    const b = c.better
+    board = <Board fen={b.move.after} orientation={me} lastMove={[b.move.from, b.move.to]} arrows={[{ from: b.move.from, to: b.move.to, color: 'green' }]} badge={{ square: b.move.to, cls: 'best' }} {...player.board} />
+    body = (
+      <>
         {!player.active && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" className="flex-1" onClick={next}>Weiter</Button>
-            {pv.length > 0 && stop.kind !== 'eroeffnung' && <Button onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen: m.after, moves: pv })}>▶ Wie geht es weiter?</Button>}
-          </div>
+          <CoachNote tone="good" icon={CLASS_INFO.best.mark} title={`${c.mine ? 'Besser' : 'Besser für den Gegner'}: ${moveWords(b.move)}`} line={c.mine ? 'gezeigt' : null} seed={`${id}:${at}`}>
+            {!c.mine && <p>Das hier wäre besser gewesen.</p>}
+            {b.why.length ? b.why.map((t) => <p key={t}>{t}</p>) : <p>Einen einzelnen klaren Grund gibt es nicht. Sieh dir an, wie es weitergeht.</p>}
+          </CoachNote>
+        )}
+        {player.panel}
+        {buttons(!player.active && <><Button onClick={() => player.start({ title: 'So wäre es besser gegangen', fen: cur.before, moves: b.pv })}>▶ Zeigen</Button><Button onClick={() => setShowBest(false)}>Zurück</Button></>)}
+      </>
+    )
+  } else {
+    const reply = c?.isError && c.reply
+    const arrows: Arrow[] = reply ? [{ from: reply.from, to: reply.to, color: reply.color === me ? 'green' : 'red' }] : []
+    const tone: Tone = !c ? 'info' : c.mine ? ({ top: 'good', good: 'good', warn: 'warn', bad: 'bad', muted: 'info' } as const)[CLASS_INFO[c.cls].tone] : 'info'
+    board = <Board fen={fen} orientation={me} lastMove={cur ? [cur.from, cur.to] : null} arrows={arrows} badge={cur && c ? { square: cur.to, cls: c.cls } : undefined} {...player.board} />
+    body = walking ? null : (
+      <>
+        {!cur && <CoachSays line={null} seed={id}><p className="font-bold">Das ist der Anfang der Partie.</p></CoachSays>}
+        {cur && c && !player.active && (
+          <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} line={stop?.kind === 'genutzt' ? 'genutzt' : sayMove(c.cls, c.mine)} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
+            <p><b>{c.verdict}</b></p>
+            {withoutSolution(c.why).map((t) => <p key={t}>{t}</p>)}
+            {stop?.kind === 'eroeffnung' && <p>Hier hast du deine gelernte Eröffnung verlassen. Gelernt hast du: {report.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}.</p>}
+          </CoachNote>
+        )}
+        {player.panel}
+        {!player.active && buttons(
+          cur && c && (
+            <>
+              {c.better && <Button className={small} onClick={() => { hush(); setShowBest(true) }}>★ Bester Zug</Button>}
+              {c.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
+              {c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>▶ Zeigen</Button>}
+              {stop?.kind === 'eroeffnung' && report.openingId && openingById(report.openingId) && <LinkButton to={`/eroeffnungen/${report.openingId}`}>{openingById(report.openingId)!.name} ansehen</LinkButton>}
+            </>
+          ),
+          <Button variant="primary" className="min-w-full flex-1 !text-lg" onClick={next}>{upcoming ? 'Weiter' : 'Zum Abschluss'}</Button>,
         )}
       </>
     )
   }
   return (
-    <BoardLayout
-      top={<><Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={exit}>✕</Button>{progress}</>}
-      board={
-        <Board
-          fen={fen}
-          orientation={me}
-          lastMove={cur ? [cur.from, cur.to] : null}
-          badge={plain && stop.kind !== 'start' && cur ? { square: cur.to, cls: report!.classes[stop.ply]! } : undefined}
-          {...player.board}
-        />
-      }
-    >
+    <BoardLayout top={top} task={bar} board={board}>
+      {!ended && !retry && !showBest && !player.active && <MoveStrip moves={moves} ply={at} onSelect={go} classes={report.classes} />}
       {body}
     </BoardLayout>
   )

@@ -84,13 +84,13 @@ test('Partie gegen den Computer: Coach warnt, Stand bleibt nach dem Neuladen, au
   // Feste Stellung, damit der Zufall des Computers den Test nicht ändert: Die Dame kann h7 schlagen, aber dort steht ein Turm dahinter.
   await page.goto('./#/partien/computer?fen=' + encodeURIComponent('rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3'))
   await page.getByRole('button', { name: 'Partie starten' }).click()
-  await expect(page.getByText('Du bist am Zug')).toBeVisible()
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible()
   await move(page, 'h5h7')
   await expect(page.getByText('Moment, das ist gefährlich: Dame schlägt Bauer auf h7')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('Der Gegner kann deine Dame auf h7 mit dem Turm schlagen.')).toBeVisible()
+  await expect(page.getByText('Danach kann ich deine Dame auf h7 mit dem Turm schlagen.')).toBeVisible()
   await page.getByRole('button', { name: 'Anderen Zug suchen' }).click()
   await move(page, 'f1c4')
-  await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expectFen(page, / w .* 4$/)
   const fen = await fenOf(page)
   await page.reload()
@@ -112,7 +112,7 @@ test('Endspiel: Matt in der Ecke wird gewertet, freie Stellung wird geprüft', a
   await page.goto('./#/endspiele')
   await page.getByRole('link', { name: 'Üben' }).first().click()
   await expect(page.getByText('Ziel: Gewinnen')).toBeVisible()
-  await expect(page.getByText('Du bist am Zug')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
 })
 
 test('Partien aufräumen: auswählen, löschen, kommen beim Laden nicht zurück', async ({ page }) => {
@@ -189,7 +189,7 @@ test('Coach wählen, wechseln und abschalten', async ({ page }) => {
   await expect(page.getByRole('img', { name: /dein Coach/ })).toHaveCount(0)
 })
 
-test('Der Coach geht die eigene Partie durch: fragen, prüfen, erklären, mitnehmen', async ({ page }) => {
+test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, selbst verbessern, zeigen, Abschluss', async ({ page }) => {
   test.setTimeout(90_000)
   await ready(page)
   await page.goto('./#/partien')
@@ -199,9 +199,16 @@ test('Der Coach geht die eigene Partie durch: fragen, prüfen, erklären, mitneh
   await page.getByRole('button', { name: 'Laden', exact: true }).click()
   await page.getByRole('link', { name: /gegen Anna/ }).click()
   await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click({ timeout: 60_000 })
-  await expect(page.getByText('Eine Stelle sehen wir uns genauer an.')).toBeVisible()
-  await expect(page.getByText(/Springer nach f6/)).toHaveCount(0) // nichts vorab verraten
-  await page.getByRole('button', { name: 'Los geht’s' }).click()
+  // Läuft zum ersten wichtigen Moment: Grund nennen, besseren Zug nicht verraten
+  await expect(page.getByText('Das war ein schwerer Fehler.')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Du: Springer nach f6')).toBeVisible()
+  await expect(page.getByText('Danach kann der Gegner in einem Zug mattsetzen', { exact: false })).toBeVisible()
+  await expect(page.getByText(/Bauer nach g6/)).toHaveCount(0)
+  // Einzelne Züge: auch gute Züge und die des Gegners bekommen einen Kommentar
+  await page.getByRole('button', { name: 'Zug zurück' }).click()
+  await expect(page.getByText('Gegner: Dame nach h5')).toBeVisible()
+  await page.getByRole('button', { name: 'Zug vor', exact: true }).click()
+  await page.getByRole('button', { name: '↻ Noch einmal' }).click()
   await expect(page.getByText('Zug 3: Finde einen besseren Zug.')).toBeVisible()
   await expectFen(page, 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b')
   await move(page, 'g8f6')
@@ -210,10 +217,39 @@ test('Der Coach geht die eigene Partie durch: fragen, prüfen, erklären, mitneh
   await move(page, 'g7g6')
   await expect(page.getByText('Gut: Bauer nach g6')).toBeVisible()
   await page.getByRole('button', { name: 'Weiter', exact: true }).click()
-  await expect(page.getByText('Das nimmst du mit: Matt in 1')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('mit deinen besseren Zügen', { exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Das nimmst du mit: Matt in 1')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Genau das üben' })).toBeVisible()
   await page.getByRole('button', { name: 'Fertig' }).click()
   await expect(page.getByText('Die wichtigsten Momente')).toBeVisible()
+  // Noch einmal, diesmal den besten Zug zeigen lassen
+  await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click()
+  await page.getByRole('button', { name: '★ Bester Zug' }).click({ timeout: 10_000 })
+  await expect(page.getByText('Besser: Bauer nach g6')).toBeVisible()
+})
+
+test('Gegen den Coach spielen: Er kommentiert Züge, warnt vor Drohungen, und man kann ihn antippen und wechseln', async ({ page }) => {
+  test.setTimeout(60_000)
+  await ready(page)
+  await page.goto('./#/partien/computer?fen=' + encodeURIComponent('4k3/8/8/8/8/8/4P3/R3K2R w KQ - 0 1'))
+  await expect(page.getByRole('radio', { name: 'Merlin', exact: true })).toBeChecked()
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await expect(page.getByText('Los geht es. Du fängst an.')).toBeVisible()
+  await expect(page.getByRole('img', { name: /Bewertung|besser|Matt/ }).first()).toBeVisible()
+  await move(page, 'a1a7')
+  await expect(page.getByText('Du: Turm nach a7')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/^Ich: König nach/)).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Tipp', exact: true }).click()
+  await expect(page.getByText('Diese Figur kann etwas Gutes. Findest du den Zug selbst?')).toBeVisible()
+  // Hilfen ausschalten wirkt sofort
+  await page.getByRole('button', { name: 'Hilfen einstellen' }).click()
+  await page.getByRole('switch', { name: /Rückmeldung zu jedem Zug/ }).click()
+  await page.getByRole('button', { name: 'Hilfen einstellen' }).click()
+  await page.getByRole('button', { name: /dein Coach\. Coach wechseln/ }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Coach wechseln' })
+  await dialog.getByRole('radio', { name: /Thor/ }).click()
+  await dialog.getByRole('button', { name: 'Fertig' }).click()
+  await expect(page.getByText(/^Thor: /)).toBeVisible()
 })
 
 test('Der Coach spricht von selbst, auch im täglichen Training, und lässt sich auf Tippen umstellen', async ({ page }) => {

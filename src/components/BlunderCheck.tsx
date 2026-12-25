@@ -89,7 +89,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
     <BoardLayout
       top={top}
       task={
-        <Task title={Q.q} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}><p>{Q.t}</p></Task>
+        <Task title={Q.q} say={Q.q.slice(3)} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}><p>{Q.t}</p></Task>
       }
       board={
         <Board

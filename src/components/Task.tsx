@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { colorName, type Color } from '../lib/chess'
 import { PieceIcon } from './Board'
+import { useAutoSpeak, useCoach } from './Coach'
 
 /** Um wessen Figuren es geht: Farbe, Symbol und Worte zusammen, damit man es nicht verwechselt. */
 export interface Side { color: Color; mine: boolean; text: string }
@@ -13,8 +14,13 @@ export const moveSide = (color: Color): Side => ({ color, mine: true, text: `Du 
 export const wrongSide = (asked: Side): string =>
   asked.mine ? `Diese Figur gehört dem Gegner. Gesucht sind nur deine Figuren (${colorName(asked.color)}).` : `Diese Figur gehört dir. Gesucht sind nur die Figuren vom Gegner (${colorName(asked.color)}).`
 
+let lastSaid = ''
 /** Die Aufgabe, groß und über dem Brett. Darunter stehen nur noch Antwort und Knöpfe. */
-export function Task({ title, side, steady, flash, children }: { title: ReactNode; side?: Side; /** wechselt oft: Platz für zwei Zeilen freihalten, damit das Brett nicht springt */ steady?: boolean; /** steht kurz anstelle des Textes, der seinen Platz behält */ flash?: { tone: 'good' | 'warn'; text: string }; children?: ReactNode }) {
+export function Task({ title, side, steady, flash, say, children }: { title: ReactNode; side?: Side; /** wechselt oft: Platz für zwei Zeilen freihalten, damit das Brett nicht springt */ steady?: boolean; /** steht kurz anstelle des Textes, der seinen Platz behält */ flash?: { tone: 'good' | 'warn'; text: string }; /** Das liest der Coach vor, aber nicht zweimal hintereinander dasselbe */ say?: string; children?: ReactNode }) {
+  const coach = useCoach()
+  const repeat = useRef(say === lastSaid)
+  useEffect(() => { if (say) { lastSaid = say; repeat.current = false } }, [say])
+  useAutoSpeak(say && !repeat.current ? coach : null, () => say ?? '')
   return (
     <section aria-label="Aufgabe" className="px-3 pb-3 pt-1 lg:rounded-lg lg:bg-surface lg:p-4">
       <h1 className={`text-2xl font-extrabold leading-tight ${steady ? 'flex min-h-[2.5em] items-end lg:items-start' : ''}`}>{title}</h1>

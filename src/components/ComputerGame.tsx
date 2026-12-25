@@ -12,6 +12,7 @@ import { Button } from './ui'
 export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExit: () => void; after: ReactNode }) {
   const nav = useNavigate()
   const coach = useCoach()
+  const rival = game.talk ? coach : null
   const [gameId, setGameId] = useState<string | null>(null)
   return (
     <PlayGame
@@ -20,12 +21,13 @@ export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExi
       myColor={game.myColor}
       level={game.level}
       coach={game.coach}
-      title={`Computer: ${levelName(game.level)}`}
+      rival={rival}
+      title={`${rival ? coachById(rival).name : 'Computer'}: ${levelName(game.level)}`}
       onProgress={(moves) => void saveCurrent({ ...game, moves })}
       onOver={(result, moves) => {
         void saveCurrent(null)
         if (moves.length < 6) return
-        void storeComputerGame({ ...game, moves }, result).then((id) => {
+        void storeComputerGame({ ...game, moves, rival: rival ? coachById(rival).name : undefined }, result).then((id) => {
           setGameId(id)
           void runQueue()
         })
@@ -35,7 +37,7 @@ export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExi
         <>
           {gameId && <p className="text-muted">Schau gleich nach, wo es gut lief und wo nicht. Aus deinen Fehlern werden Übungen.</p>}
           <div className="flex flex-wrap gap-2">
-            {gameId && <Button variant="primary" onClick={() => nav(`/partien/${encodeURIComponent(gameId)}/durchgehen`)}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</Button>}
+            {gameId && <Button variant="primary" onClick={() => nav(`/partien/${encodeURIComponent(gameId)}`)}>{coach ? `Mit ${coachById(coach).name} auswerten` : 'Partie auswerten'}</Button>}
             {after}
           </div>
         </>
