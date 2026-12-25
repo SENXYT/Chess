@@ -12,7 +12,21 @@ const N = ['einem Zug', 'zwei Zügen', 'drei Zügen', 'mehreren Zügen']
 const TIPS = ['hangingPiece', 'mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'fork', 'pin', 'skewer', 'discoveredAttack', 'backRankMate'].map((k) => themeOf(k)!.tip)
 
 /** Andere Worte für die häufigsten Sätze, damit eine Trainingsrunde nicht eintönig klingt. Der Sinn bleibt genau gleich. */
-export const VARIANTS: Record<string, string[]> = {}
+export const VARIANTS: Record<string, string[]> = {
+  'Das ist Schachmatt.': ['Schachmatt, die Partie ist vorbei.', 'Und damit ist der König matt.', 'Matt. Der König hat kein Feld mehr.'],
+  'Der Zug gibt Schach.': ['Das ist Schach.', 'Damit steht der König im Schach.'],
+  'Die andere Seite muss sofort reagieren.': ['Darauf muss sofort geantwortet werden.', 'Das lässt sich nicht ignorieren.'],
+  'Er konnte sonst geschlagen werden.': ['Sonst wäre er verloren gegangen.'],
+  'Sie konnte sonst geschlagen werden.': ['Sonst wäre sie verloren gegangen.'],
+  'Er ist nicht gedeckt.': ['Niemand passt auf ihn auf.', 'Er steht ohne Schutz da.'],
+  'Sie ist nicht gedeckt.': ['Niemand passt auf sie auf.', 'Sie steht ohne Schutz da.'],
+  'Das ist eine Gabel: Mehrere Figuren sind zugleich angegriffen.': ['Eine Gabel! Ein Zug, und mehrere Figuren sind angegriffen.', 'Hier werden mehrere Figuren auf einmal angegriffen. Das nennt man Gabel.'],
+  'Nur eine Figur kann sich retten.': ['Alle zugleich lassen sich nicht retten.'],
+  'Auch wenn zurückgeschlagen wird, bleibt am Ende ein Vorteil.': ['Selbst nach dem Zurückschlagen lohnt es sich.', 'Zurückschlagen hilft da nicht genug.'],
+  'Der Zug verhindert Matt.': ['Ohne diesen Zug wäre es bald Matt.'],
+  'Der Zug macht den Weg frei für einen zweiten Angriff.': ['Dahinter wartet schon der nächste Angriff.'],
+  'Hier wird getauscht.': ['Beide Seiten geben etwas her.'],
+}
 
 export const FACTS: string[] = [
   ...FOE.flatMap((x) => [`Du kannst ${x} schlagen.`, `Du konntest ${x} schlagen.`]),

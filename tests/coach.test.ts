@@ -43,6 +43,14 @@ describe('Coach', () => {
     expect(pickFresh(['a', 'b'], ['a', 'b'])).toBe('a')
     expect(pickFresh(['a', 'b'], ['b', 'a'])).toBe('b')
   })
+  it('hat für die häufigsten Anlässe genug Auswahl und keinen Spruch doppelt', () => {
+    for (const c of COACHES) {
+      expect(c.lines.richtig.length, c.id).toBeGreaterThanOrEqual(10)
+      expect(c.lines.falsch.length, c.id).toBeGreaterThanOrEqual(10)
+      const all = Object.values(c.lines).flat()
+      expect(new Set(all).size, c.id).toBe(all.length)
+    }
+  })
   it('geht bei fortlaufenden Zahlen alle Sprüche der Reihe nach durch', () => {
     for (const c of COACHES) expect(new Set(c.lines.hallo.map((_, i) => say(c.id, 'hallo', 20_000 + i))).size).toBe(c.lines.hallo.length)
   })
