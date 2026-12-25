@@ -17,8 +17,10 @@ export const negate = (s: Score): Score => ({
 export const forColor = (whiteView: Score, c: Color): Score => (c === 'w' ? whiteView : negate(whiteView))
 
 /** Einstufung nach verlorener Gewinnchance in Prozentpunkten (Grenzen wie bei Chess.com). Brillant, Stark und Verpasst: `special.ts`. */
-export function classify(loss: number, isBest: boolean): 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' {
-  if (isBest || loss < 0.5) return 'best'
+export function classify(loss: number, isBest: boolean, givesAway = false): 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' {
+  if (isBest) return 'best'
+  if (givesAway && loss < 20) return 'mistake'
+  if (loss < 0.5) return 'best'
   if (loss < 2) return 'excellent'
   if (loss < 5) return 'good'
   if (loss < 10) return 'inaccuracy'

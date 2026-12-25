@@ -2,7 +2,7 @@ import { Chess, playMoves, posKey, START_FEN, turnOf, uciOf, type Move } from '.
 import { db, type GameReport, type GameRow, type MistakeData, type MoveClass, type PlyEval } from './db'
 import { engine, type EngineResult, type UciEngine } from './engine'
 import { accuracyOf, classify, forColor, isErrorClass, lichessAccuracy, scoreOf, winPercent, type Score } from './eval'
-import { explainMistake } from './explain'
+import { explainMistake, givesAway } from './explain'
 import { OPENINGS } from '../data/openings'
 import { loadNames } from './opening-names'
 import { openingLines, type Line } from './repertoire'
@@ -11,7 +11,7 @@ import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 3
+export const REPORT_VERSION = 4
 
 export const gameMoves = (g: Pick<GameRow, 'moves' | 'startFen'>): Move[] => playMoves(g.startFen ?? START_FEN, g.moves)
 
@@ -98,7 +98,7 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
     const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
     const cls: MoveClass = i < book && loss < 10
       ? 'book'
-      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0 }) ?? classify(loss, isBest))
+      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0 }) ?? classify(loss, isBest, givesAway(m, before, after, evals[i + 1]!.pv)))
     classes.push(cls)
     losses.push(loss)
     const counted = cls === 'book' ? 0 : loss

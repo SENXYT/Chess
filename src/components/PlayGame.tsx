@@ -5,7 +5,7 @@ import { asRival, liveComment, rivalTalk, type LiveComment } from '../lib/commen
 import { logTime } from '../lib/days'
 import { engine, type EngineResult } from '../lib/engine'
 import { CLASS_INFO, forColor, negate, winPercent, type Score } from '../lib/eval'
-import { explainGood, explainMistake } from '../lib/explain'
+import { explainGood, explainMistake, givesAway } from '../lib/explain'
 import { threatMoves } from '../lib/facts'
 import { loadNames } from '../lib/opening-names'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -203,7 +203,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       const theory = startFen === START_FEN && moves.length < 40 && posKey(m.after) in names.current
       if (rival && a && b) said = liveComment(m, before.best, b, a, before.lines[0]!.pv, reply.lines[0]!.pv, theory)
       // Nur echte Patzer melden, nicht jede Ungenauigkeit.
-      if (coach && a && b && winPercent(b) - winPercent(a) >= 15 && uciOf(m) !== before.best) {
+      if (coach && a && b && uciOf(m) !== before.best && (winPercent(b) - winPercent(a) >= 15 || givesAway(m, b, a, reply.lines[0]!.pv))) {
         const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply.lines[0]!.pv, before: b, after: a })
         setWarning({ move: m, said, text: rival ? asRival(ex.text) : ex.text, reply: tryMove(m.after, reply.lines[0]!.pv[0]!), pv: reply.lines[0]!.pv })
         play('bad')

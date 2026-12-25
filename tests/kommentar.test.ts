@@ -3,6 +3,7 @@ import { buildReport } from '../src/lib/analysis'
 import { playMoves, START_FEN, tryMove } from '../src/lib/chess'
 import { asRival, gameComment, improvedAccuracy, liveComment, puzzleGoal, rivalTalk, verdictOf, withoutSolution } from '../src/lib/comment'
 import type { GameRow, MoveClass, PlyEval } from '../src/lib/db'
+import { explainGood } from '../src/lib/explain'
 import { CLASS_ORDER } from '../src/lib/eval'
 import { spokenForm } from '../src/lib/stimme'
 
@@ -49,6 +50,16 @@ describe('Gegen den Coach spielen', () => {
     expect(c.why.join(' ')).toMatch(/mattsetzen/)
     expect(c.why.join(' ')).not.toMatch(/g6/)
     expect(liveComment(moves[0]!, 'd2d4', { cp: 30, mate: null }, { cp: 25, mate: null }, [], ['e7e5'], true).cls).toBe('book')
+  })
+  it('nennt eine verschenkte Dame auch in verlorener Stellung einen Fehler und keinen Tausch', () => {
+    const q = tryMove('r3k3/1p6/2n5/8/8/1Q6/8/4K3 w - - 0 1', 'Qxb7')!
+    const c = liveComment(q, 'b3e6', { cp: -700, mate: null }, { cp: -1500, mate: null }, [], ['c6a5', 'b7a8'], false)
+    expect(c.cls).toBe('good') // die Dame bleibt stehen, also nichts verschenkt
+    const r = tryMove('1r2k3/1p6/8/8/8/1Q6/8/4K3 w - - 0 1', 'Qxb7')!
+    const x = liveComment(r, 'b3e6', { cp: -700, mate: null }, { cp: -1500, mate: null }, [], ['b8b7'], false)
+    expect(x).toMatchObject({ cls: 'mistake', verdict: 'Das war ein Fehler.' })
+    expect(x.why[0]).toBe('Danach kann ich deine Dame auf b7 mit dem Turm schlagen. Sie ist nicht gedeckt.')
+    expect(explainGood(r.before, ['b3b7', 'b8b7']).join(' ')).not.toMatch(/getauscht/)
   })
   it('sagt, was er droht, und gibt eigene Fehler zu', () => {
     expect(rivalTalk(moves[4]!, 'b', 0)).toEqual(['Pass auf: Ich drohe, dich mattzusetzen.'])

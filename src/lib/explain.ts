@@ -30,6 +30,17 @@ export function lineSwing(fen: string, pv: string[], color: Color, min = 3, max 
   return material(end, color) - material(fen, color)
 }
 
+/**
+ * Schenkt der Zug nachweislich eine Figur her oder läuft in ein schnelles Matt? In schon verlorenen oder klar gewonnenen Stellungen
+ * ändert sich die Gewinnchance dabei kaum, ein Fehler ist es trotzdem. Bewertungen aus Sicht des Ziehenden, der Zug ist nicht der beste.
+ */
+export function givesAway(m: Move, before: Score, after: Score, replyPv: string[]): boolean {
+  if (before.mate !== null && before.mate < 0) return false
+  if (after.mate !== null) return after.mate < 0 && after.mate >= -2
+  if (before.mate === null && (before.cp ?? 0) - (after.cp ?? 0) < 300) return false
+  return lineSwing(m.after, replyPv, m.color, 1) + (m.captured ? PIECE[m.captured].value : 0) <= -2
+}
+
 const board = (fen: string) => new Chess(fen, { skipValidation: true })
 const at = (fen: string, sq: Square) => board(fen).get(sq)!
 const kann = (c: Color, me: Color) => (c === me ? 'kannst du' : 'kann der Gegner')
@@ -175,7 +186,7 @@ export function explainGood(fen: string, pv: string[], score: Score | null = nul
   else if (m.captured) {
     const back = pv[1] ? tryMove(m.after, pv[1]) : null
     if (captureGain(m) >= 1) out.push(`Der Zug gewinnt ${pieceOf(m.captured, foe, me, 'akk')} auf ${victim(m)}.`)
-    else if (!strict && back?.captured && back.to === m.to) out.push(`Hier wird getauscht: ${pieceOf(m.piece, mover, me, 'nom')} gegen ${pieceOf(m.captured, foe, me, 'akk')}.`)
+    else if (!strict && back?.captured && back.to === m.to && Math.abs(PIECE[m.piece].value - PIECE[m.captured].value) <= 2) out.push(`Hier wird getauscht: ${pieceOf(m.piece, mover, me, 'nom')} gegen ${pieceOf(m.captured, foe, me, 'akk')}.`)
   }
 
   // Matt verhindert?

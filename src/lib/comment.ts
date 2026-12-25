@@ -5,7 +5,7 @@
 import { tryMove, uciOf, type Color, type Move } from './chess'
 import type { GameReport, GameRow, MoveClass, PlyEval, Puzzle } from './db'
 import { accuracyOf, classify, forColor, isErrorClass, scoreOf, winPercent, type Score } from './eval'
-import { explainGood, explainMistake } from './explain'
+import { explainGood, explainMistake, givesAway } from './explain'
 import { threatMoves } from './facts'
 import { pieceOf } from './words'
 
@@ -84,8 +84,8 @@ export const asRival = (text: string[]) => text.map((t) => t
 export function liveComment(m: Move, best: string | null, before: Score, after: Score, bestPv: string[], replyPv: string[], theory: boolean): LiveComment {
   const isBest = uciOf(m) === best || m.san.endsWith('#')
   const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
-  const cls: MoveClass = theory && loss < 10 ? 'book' : classify(loss, isBest)
-  const bad = loss >= 5 && cls !== 'book'
+  const cls: MoveClass = theory && loss < 10 ? 'book' : classify(loss, isBest, givesAway(m, before, after, replyPv))
+  const bad = isErrorClass(cls) || cls === 'inaccuracy'
   const why = bad
     ? withoutSolution(explainMistake({ fen: m.before, played: uciOf(m), bestPv, replyPv, before, after }).text)
     : explainGood(m.before, [uciOf(m), ...replyPv])
