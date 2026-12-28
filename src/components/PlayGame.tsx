@@ -107,7 +107,11 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   const inBook = !!bookHere?.length
 
   const player = useLinePlayer(myColor, warning)
-  useEffect(() => setHelp(null), [fen])
+  const [helpFen, setHelpFen] = useState(fen)
+  if (helpFen !== fen) {
+    setHelpFen(fen)
+    setHelp(null)
+  }
 
   const push = (m: Move) => {
     const next = [...moves, m]

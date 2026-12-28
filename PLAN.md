@@ -16,6 +16,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 12. ☑ **Mehr Coaches, echte Stimmen, Partie durchgehen** – acht bekannte Figuren, aufgenommene Stimmen, der Coach führt durch die eigene Partie
 13. ☑ **Eröffnungen nach eigener Auswahl** – „Kann ich“, „Lernen“, „Später“, auch je Variante; von vorn anfangen; Coaches, die von selbst sprechen und sich nicht wiederholen
 14. ☑ **Coach-System nach dem Vorbild von Chess.com** – gegen den Coach spielen mit Rückmeldung zu jedem Zug, Partie Zug für Zug mit Coach durchgehen, „Noch einmal“ und „Bester Zug“, Ziel bei Aufgaben, Coach überall antippen und wechseln
+15. ☑ **Ruhiger Aufgabenstart** – die Lösung blitzt beim Wechsel zur nächsten Aufgabe nicht mehr auf, neue Bretter stehen sofort richtig
 
 ## Entscheidungen
 - Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.

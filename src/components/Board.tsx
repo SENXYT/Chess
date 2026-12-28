@@ -76,6 +76,9 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
 
   useLayoutEffect(() => {
     const a = Chessground(host.current!, {
+      // Gleich richtig aufbauen: Sonst startet jedes neue Brett mit der Grundstellung, und die Figuren fliegen erst an ihren Platz.
+      fen,
+      orientation: longColor(orientation),
       animation: { enabled: true, duration: 180 },
       highlight: { lastMove: true, check: true },
       premovable: { enabled: false },

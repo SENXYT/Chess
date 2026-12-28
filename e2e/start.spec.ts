@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+import { move } from './helpers'
+import { openingById } from '../src/data/openings'
+import { tryMove } from '../src/lib/chess'
+import { openingLines } from '../src/lib/repertoire'
+
+/** Merkt sich jede Stellung, die auf dem Brett landet, auch wenn sie nur einen Augenblick lang zu sehen ist. */
+const watch = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { fens: string[]; moving: number }
+    w.fens = []
+    w.moving = 0
+    let last: Element | null = null
+    new MutationObserver(() => {
+      const b = document.querySelector('.board')
+      const f = b?.getAttribute('data-fen')
+      if (f && f !== w.fens.at(-1)) w.fens.push(f)
+      // Ein neues Brett steht sofort richtig, ohne dass Figuren an ihren Platz fliegen
+      if (!b || b === last) return
+      last = b
+      let n = 0
+      const look = () => {
+        w.moving += b.querySelectorAll('piece.anim').length
+        if (n++ < 5) requestAnimationFrame(look)
+      }
+      look()
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fen'] })
+  })
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { fens: string[] }).fens.splice(0))
+const moving = (page: Page) => page.evaluate(() => (window as unknown as { moving: number }).moving)
+
+test('Eröffnungen abfragen: Die nächste Aufgabe zeigt vorab nicht die Lösung', async ({ page }) => {
+  await watch(page)
+  const steps = openingLines(openingById('schottisch')!)[0]!.steps
+  const byFen = new Map(steps.filter((s) => s.mine).map((s) => [s.fenBefore, s]))
+  await page.goto('./#/eroeffnungen/schottisch/lernen/sco-1')
+  await page.getByRole('button', { name: 'Diese Variante kann ich schon' }).click()
+  await expect(page.getByText('kannst du', { exact: true }).first()).toBeVisible()
+  await page.goto('./#/eroeffnungen/abfragen?eroeffnung=schottisch')
+  const board = page.locator('.board').first()
+  for (let n = 1; n <= 4; n++) {
+    await expect(page.getByText(new RegExp(`^${n} / `))).toBeVisible()
+    await expect(board).toHaveAttribute('data-fen', new RegExp(' [wb] '))
+    await page.waitForTimeout(700)
+    const step = byFen.get((await board.getAttribute('data-fen'))!)!
+    const after = tryMove(step.fenBefore, step.san)!.after
+    if (n > 1) expect(await seen(page)).not.toContain(after)
+    await move(page, step.uci)
+    await expect(page.getByText(/^✓?\s*Richtig: /).first()).toBeVisible()
+    await seen(page)
+    await page.getByRole('button', { name: 'Weiter' }).click()
+  }
+  expect(await moving(page)).toBe(0)
+})
+
+test('Eigene Fehler: Die nächste Aufgabe zeigt vorab weder Lösung noch alte Vorführung', async ({ page }) => {
+  await watch(page)
+  await page.goto('./#/start')
+  await page.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
+  await expect(page.getByText('Alles bereit')).toBeVisible()
+  // Zwei echte Stellungen: Schäfermatt abwehren, Matt auf der Grundreihe
+  const tasks = [
+    { fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', played: 'Nf6', best: 'g7g6', line: ['g7g6', 'h5f3'] },
+    { fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', played: 'h3', best: 'a1a8', line: ['a1a8'] },
+  ]
+  await page.evaluate(async (tasks) => {
+    const d = await new Promise<IDBDatabase>((r, j) => { const q = indexedDB.open('schach-trainer'); q.onsuccess = () => r(q.result); q.onerror = j })
+    const t = d.transaction('cards', 'readwrite')
+    tasks.forEach((x, i) => t.objectStore('cards').put({
+      id: `mi:t${i}:5`, kind: 'mistake', due: Date.now() - 1000, lastDay: '', createdAt: Date.now(),
+      fsrs: { due: new Date(), stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, reps: 0, lapses: 0, state: 0, learning_steps: 0 },
+      mistake: { gameId: `t${i}`, ply: 5, fen: x.fen, played: x.played, best: x.best, bestLine: x.line, accepted: [x.best], explanation: [], motifs: [], label: 'Test', drop: [50, 0] },
+    }))
+    await new Promise((r) => { t.oncomplete = r })
+  }, tasks)
+  await page.goto('./#/partien')
+  await page.getByRole('link', { name: '2 Stellungen üben' }).click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  const now = (await page.locator('.board').first().getAttribute('data-fen'))!
+  const first = tasks.find((t) => t.fen === now)!
+  const second = tasks.find((t) => t.fen !== now)!
+  await move(page, first.best)
+  await page.getByRole('button', { name: '▶ Besseren Zug zeigen' }).click()
+  await seen(page)
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByText('2 / 2')).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await seen(page)).toEqual([second.fen])
+  expect(await moving(page)).toBe(0)
+})

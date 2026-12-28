@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { tryMove, turnOf, uciOf, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { db, type SrsCard } from '../lib/db'
@@ -18,46 +18,77 @@ import { useKeys } from './useKeys'
 
 type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
 
+type Card = Pick<SrsCard, 'id' | 'mistake'>
+
 /** Eigene Fehler: erst selbst suchen, dann auflösen. */
 export function MistakeRun({ cards, title, onDone, onExit }: {
-  cards: Pick<SrsCard, 'id' | 'mistake'>[]
+  cards: Card[]
   title: string
   onDone: (s: RunSummary) => void
   onExit: () => void
 }) {
   const [queue, setQueue] = useState(() => cards.map((c) => ({ c, again: false })))
   const [i, setI] = useState(0)
-  const [fb, setFb] = useState<Fb>(null)
-  const [hint, setHint] = useState(false)
-  const graded = useRef(false)
   const solved = useRef(0)
-  const t0 = useRef(performance.now())
-  const ac = useRef<AbortController | null>(null)
-  useEffect(() => {
-    setFb(null)
-    ref.clear()
-    setHint(false)
-    graded.current = false
-    t0.current = performance.now()
-    return () => ac.current?.abort()
-  }, [i])
   const cur = queue[i]!
-  const d = cur.c.mistake!
-  const me = turnOf(d.fen)
-  const best = tryMove(d.fen, d.best)!
-  const old = tryMove(d.fen, d.played)!
-  const ref = useRefutation(me)
-  const player = useLinePlayer(me, `${i}:${fb?.kind ?? ''}`)
 
-  const grade = (ok: boolean) => {
-    if (graded.current) return
-    graded.current = true
+  const grade = (ok: boolean, hint: boolean, ms: number) => {
     if (cur.again) return
     if (ok) solved.current++
     else setQueue((q) => [...q, { c: cur.c, again: true }])
     void answerCard(cur.c.id, ok ? (hint ? 'hard' : 'good') : 'again')
-    void logTime(performance.now() - t0.current)
-    void db.attempts.add({ at: Date.now(), puzzleId: cur.c.id, rating: 0, themes: d.motifs, correct: ok, hints: hint ? 1 : 0, ms: performance.now() - t0.current, mode: 'review' })
+    void logTime(ms)
+    void db.attempts.add({ at: Date.now(), puzzleId: cur.c.id, rating: 0, themes: cur.c.mistake!.motifs, correct: ok, hints: hint ? 1 : 0, ms, mode: 'review' })
+  }
+  const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: cards.length }))
+  /** Übung wegwerfen, auch ihre Wiederholung in dieser Runde */
+  const drop = () => {
+    const id = cur.c.id
+    void db.cards.delete(id)
+    const rest = queue.filter((x, j) => j <= i || x.c.id !== id)
+    setQueue(rest)
+    if (i + 1 < rest.length) setI(i + 1)
+    else onDone({ solved: solved.current, total: cards.length })
+  }
+  return (
+    <MistakeCard
+      key={i}
+      card={cur.c}
+      onGrade={grade}
+      onNext={next}
+      onDrop={drop}
+      top={
+        <>
+          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
+          <div className="flex-1">
+            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
+            <Bar label="Fortschritt" value={i / queue.length} />
+          </div>
+        </>
+      }
+    />
+  )
+}
+
+/** Eine Stellung. Jede bekommt ihre eigene Karte (`key`): So kann nie die Auflösung der vorigen auf dem neuen Brett aufblitzen. */
+function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: ReactNode; onGrade: (ok: boolean, hint: boolean, ms: number) => void; onNext: () => void; onDrop: () => void }) {
+  const [fb, setFb] = useState<Fb>(null)
+  const [hint, setHint] = useState(false)
+  const graded = useRef(false)
+  const t0 = useRef(performance.now())
+  const ac = useRef<AbortController | null>(null)
+  useEffect(() => () => ac.current?.abort(), [])
+  const d = card.mistake!
+  const me = turnOf(d.fen)
+  const best = tryMove(d.fen, d.best)!
+  const old = tryMove(d.fen, d.played)!
+  const ref = useRefutation(me)
+  const player = useLinePlayer(me, fb?.kind)
+
+  const grade = (ok: boolean) => {
+    if (graded.current) return
+    graded.current = true
+    onGrade(ok, hint, performance.now() - t0.current)
   }
   const onMove = async (m: Move) => {
     let ok = d.accepted.includes(uciOf(m)) || m.san.endsWith('#')
@@ -84,19 +115,9 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
     ref.clear()
     setFb(null)
   }
-  const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: cards.length }))
-  /** Übung wegwerfen, auch ihre Wiederholung in dieser Runde */
-  const drop = () => {
-    const id = cur.c.id
-    void db.cards.delete(id)
-    const rest = queue.filter((x, j) => j <= i || x.c.id !== id)
-    setQueue(rest)
-    if (i + 1 < rest.length) setI(i + 1)
-    else onDone({ solved: solved.current, total: cards.length })
-  }
   const over = fb?.kind === 'right' || fb?.kind === 'shown'
   const wrong = fb?.kind === 'wrong'
-  useKeys({ Enter: over ? next : wrong ? retry : undefined, Space: over ? next : undefined })
+  useKeys({ Enter: over ? onNext : wrong ? retry : undefined, Space: over ? onNext : undefined })
   const shown = fb?.kind === 'right' ? fb.move : fb?.kind === 'shown' ? best : null
   // Am Anfang zeigt ein roter Pfeil den Zug aus der Partie, am Ende ein grüner den besten.
   const arrows: Arrow[] = over ? [{ from: best.from, to: best.to }] : [{ from: old.from, to: old.to, color: 'red' }]
@@ -104,15 +125,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
   const good = explainGood(d.fen, d.bestLine)
   return (
     <BoardLayout
-      top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
-            <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
-        </>
-      }
+      top={top}
       task={(
         <Task title="Finde hier einen besseren Zug" say="Was ist dein bester Zug?" side={moveSide(me)}>
           <p>Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
@@ -134,7 +147,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
     >
       {fb?.kind === 'checking' && <p className="text-muted">Zug wird geprüft …</p>}
       {fb?.kind === 'wrong' && (
-        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={cur.c.id + fb.move.san}>
+        <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={card.id + fb.move.san}>
           {ref.state && !ref.state.verdict && <p>Mal sehen, was der Gegner darauf macht …</p>}
           {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
           {ref.state?.verdict && verdictText(ref.state.verdict).map((t) => <p key={t}>{t}</p>)}
@@ -142,7 +155,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
       )}
       {over && !player.active && (
         <>
-          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={cur.c.id}>
+          <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={card.id}>
             {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>
@@ -162,7 +175,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
         <Button onClick={() => player.start({ title: 'So geht es nach deinem Zug weiter', fen: fb.move.after, moves: ref.state!.verdict!.reply })}>▶ Zeigen, wie es weitergeht</Button>
       )}
       <div className="flex flex-wrap gap-2">
-        {over ? <Button variant="primary" className="flex-1" onClick={next}>Weiter</Button> : (
+        {over ? <Button variant="primary" className="flex-1" onClick={onNext}>Weiter</Button> : (
           <>
             {wrong && <Button variant="primary" className="flex-1" onClick={retry}>Noch einmal versuchen</Button>}
             {!hint && !wrong && <Button onClick={() => setHint(true)}>Hinweis: Figur</Button>}
@@ -170,7 +183,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
           </>
         )}
       </div>
-      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={drop}>Diese Stellung nicht mehr üben</Button>}
+      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={onDrop}>Diese Stellung nicht mehr üben</Button>}
     </BoardLayout>
   )
 }
