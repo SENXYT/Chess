@@ -32,6 +32,9 @@ const set = (p: Partial<KontoState>) => {
 }
 export const useKonto = () => useSyncExternalStore((cb) => (listeners.add(cb), () => listeners.delete(cb)), () => state)
 
+/** Steht noch nicht fest, welcher Stand auf diesem Gerät gilt? Dann keine neuen Partien laden: Sie könnten im Konto schon gelöscht sein. */
+export const unsettled = (k: KontoState) => k.status === 'laden' || k.status === 'waehlen' || k.status === 'fremd' || (k.status === 'angemeldet' && !k.last && k.sync === 'laeuft')
+
 const FLAG = 'schach-konto'
 let cloud: Cloud | null = null
 let uid: string | null = null

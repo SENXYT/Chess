@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AutoLoadForm } from '../components/AutoLoad'
 import { Board } from '../components/Board'
 import { CoachPicker } from '../components/Coach'
 import { syncText } from '../components/KontoStatus'
@@ -54,6 +55,10 @@ export default function SettingsPage() {
             <LinkButton to="/konto" variant={signedIn ? 'secondary' : 'primary'}>{signedIn ? 'Konto verwalten' : 'Konto anlegen oder anmelden'}</LinkButton>
           </Panel>
         )}
+        <Panel title="Partien automatisch laden">
+          <AutoLoadForm />
+        </Panel>
+
         <Panel title="Training">
           <p className="mb-2 font-semibold">Zeit pro Tag</p>
           <Segmented label="Zeit pro Tag" value={s.minutes} onChange={(minutes) => void saveSettings({ minutes })} options={([10, 20, 40, 60] as const).map((v) => ({ value: v, label: `${v} Min.` }))} />

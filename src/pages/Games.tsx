@@ -2,8 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
+import { CheckedLine } from '../components/AutoLoad'
 import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { queueGames, runQueue } from '../lib/analysis'
+import { cleanName, SITES } from '../lib/autoload'
 import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -26,13 +28,14 @@ function ImportPanel({ main }: { main: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   if (!s) return null
   const saved = src === 'lichess' ? s.lichessUser : src === 'chesscom' ? s.chesscomUser : s.lichessUser || s.chesscomUser
-  const name = (user ?? saved).trim()
+  const name = src === 'pgn' ? (user ?? saved).trim() : cleanName(user ?? saved)
 
-  const run = async (job: () => Promise<ImportResult>) => {
+  const run = async (job: () => Promise<ImportResult>, after?: () => void) => {
     setBusy(true)
     setMsg(null)
     try {
       const r = await job()
+      after?.()
       setMsg({
         tone: r.added ? 'good' : 'info',
         title: r.added ? `${r.added} neue ${r.added === 1 ? 'Partie' : 'Partien'} geladen` : 'Keine neuen Partien',
@@ -47,8 +50,8 @@ function ImportPanel({ main }: { main: boolean }) {
   }
   const load = () => {
     if (src === 'pgn') return run(() => importPgnText(pgn, name, s.autoAnalyse))
-    void saveSettings(src === 'lichess' ? { lichessUser: name } : { chesscomUser: name })
-    return run(() => (src === 'lichess' ? importLichess : importChesscom)(name, count, s.autoAnalyse))
+    // Der erste Name, der klappt, gilt ab dann auch für das automatische Laden. Ändern geht in den Einstellungen.
+    return run(() => (src === 'lichess' ? importLichess : importChesscom)(name, count, s.autoAnalyse), () => { if (!saved) void saveSettings({ [SITES[src].field]: name }) })
   }
   return (
     <Panel title="Partien laden">
@@ -58,6 +61,12 @@ function ImportPanel({ main }: { main: boolean }) {
           <span className="font-semibold">{src === 'pgn' ? 'Dein Name in der Partie' : 'Benutzername'}</span>
           <input className={inputCls} value={user ?? saved} onChange={(e) => setUser(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </label>
+        {src !== 'pgn' && (
+          <div className="text-sm text-muted">
+            <p>{saved ? <>Neue Partien von <b className="text-ink">{saved}</b> kommen von allein. Hier kannst du ältere dazuladen.</> : 'Danach kommen neue Partien von allein.'} <Link to="/einstellungen" className="font-semibold text-accent underline">Einstellungen</Link></p>
+            <CheckedLine site={src} user={saved} />
+          </div>
+        )}
         {src === 'pgn' ? (
           <>
             <textarea aria-label="PGN-Text" className={inputCls} rows={4} value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder="PGN hier einfügen" />
