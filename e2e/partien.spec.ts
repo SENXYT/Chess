@@ -201,6 +201,7 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click({ timeout: 60_000 })
   // Läuft zum ersten wichtigen Moment: Grund nennen, besseren Zug nicht verraten
   await expect(page.getByText('Das war ein schwerer Fehler.')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('img', { name: 'Bewertung: Weiß kann im nächsten Zug mattsetzen' })).toBeVisible()
   await expect(page.getByText('Du: Springer nach f6')).toBeVisible()
   await expect(page.getByText('Danach kann der Gegner in einem Zug mattsetzen', { exact: false })).toBeVisible()
   await expect(page.getByText(/Bauer nach g6/)).toHaveCount(0)

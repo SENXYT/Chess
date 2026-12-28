@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Board, type Arrow } from '../components/Board'
 import { CoachNote, CoachSays, useCoach } from '../components/Coach'
-import { EvalBar } from '../components/EvalBar'
+import { BoardWithEval } from '../components/EvalBar'
 import { useLinePlayer } from '../components/LinePlayer'
 import { MoveStrip } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
@@ -14,7 +14,7 @@ import { openingById } from '../data/openings'
 import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
 import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
 import { sayMove } from '../lib/coach'
-import { gameComment, improvedAccuracy, shownScore, withoutSolution } from '../lib/comment'
+import { gameComment, barValue, improvedAccuracy, withoutSolution } from '../lib/comment'
 import { logTime } from '../lib/days'
 import { db } from '../lib/db'
 import { CLASS_INFO } from '../lib/eval'
@@ -110,7 +110,7 @@ export default function Review() {
   const fen = cur?.after ?? g.startFen ?? START_FEN
   if (!report) {
     return (
-      <BoardLayout top={top} board={<Board fen={fen} orientation={me} />}>
+      <BoardLayout top={top} board={<BoardWithEval value={null} orientation={me}><Board fen={fen} orientation={me} /></BoardWithEval>}>
         <CoachSays line={null} seed={id}><p className="font-bold">Deine Partie wird noch durchgerechnet. Gleich geht es los.</p></CoachSays>
         <AnalysisStatus />
       </BoardLayout>
@@ -120,7 +120,10 @@ export default function Review() {
   const c = cur && !walking && !ended ? gameComment({ ...g, report }, moves, at - 1) : null
   const card = c?.mine ? cards.get(at - 1) : undefined
   const stop = stops.find((x) => x.ply === at - 1)
-  const bar = <div><EvalBar score={shownScore(g.evals[retry || showBest ? at - 1 : at]!)} /></div>
+  const before = barValue(g.evals[retry || showBest ? at - 1 : at]!)
+  // Nach einem falschen Versuch steht eine neue Stellung auf dem Brett: Der Balken zeigt, wie viel der Zug kostet.
+  const cost = retry?.fb?.kind === 'falsch' ? ref.state?.verdict?.loss : undefined
+  const bar = cost === undefined ? before : { white: Math.max(0, Math.min(100, before.white + (me === 'w' ? -cost : cost))), short: '', words: cost < 5 ? 'Der Zug ändert kaum etwas' : 'Nach diesem Zug stehst du schlechter' }
 
   const onRetry = async (m: Move) => {
     let ok = !!card?.accepted.includes(uciOf(m)) || m.san.endsWith('#')
@@ -273,7 +276,8 @@ export default function Review() {
     )
   }
   return (
-    <BoardLayout top={top} task={bar} board={board}>
+    <BoardLayout top={top} board={<BoardWithEval value={bar} orientation={me}>{board}</BoardWithEval>}>
+      {!player.active && <p className="-mb-1 text-[0.9375rem] text-muted">{bar.words}</p>}
       {!ended && !retry && !showBest && !player.active && <MoveStrip moves={moves} ply={at} onSelect={go} classes={report.classes} />}
       {body}
     </BoardLayout>
