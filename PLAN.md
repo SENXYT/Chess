@@ -33,3 +33,4 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Genauigkeit: Chess.com veröffentlicht die Formel nicht. Unsere Kurve ist an 120 echte Werte aus 60 Partien (Wertung 300 bis 1200) angepasst und weicht bei ungesehenen Partien im Mittel 5,6 Punkte ab. Vorher lag der Wert im Schnitt 18 Punkte zu hoch.
 - „Brillant“ gibt es nur für ein echtes Figurenopfer, das der beste Zug ist und zu dem es keine fast gleich gute Alternative gibt. „Stark“ heißt: einziger guter Zug. Die Bedingungen stehen in `src/lib/special.ts`.
 - Konten laufen über Firebase: funktioniert mit jedem statischen Host, verschickt E-Mails für vergessene Passwörter selbst und lässt sich vollständig mit einem Emulator testen. Abmelden leert das Gerät, damit sich Daten verschiedener Personen nicht mischen.
+- Zusammenarbeit zu zweit läuft über Issues und Pull Requests, nicht mehr direkt auf `main`: Die beiden Claudes sehen ihre Chats nicht, und `main` geht automatisch live. Die Regeln stehen in `CLAUDE.md`.
