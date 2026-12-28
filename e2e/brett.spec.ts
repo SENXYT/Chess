@@ -43,6 +43,56 @@ test('Dasselbe mit dem Finger', async ({ page }, info) => {
   await expectFen(page, '5N2/PPPPPPPP/RNBQKB1R')
 })
 
+test('Rochade: König weit zur Seite ziehen genügt', async ({ page }) => {
+  const from = 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R'
+  const pull = async (king: string, files: number) => {
+    const a = await squareXY(page, king)
+    const size = (await squareXY(page, 'b1')).x - (await squareXY(page, 'a1')).x
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    await page.mouse.move(a.x + files * size, a.y, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(80)
+  }
+  for (const [files, after] of [[3, 'R4RK1'], [2, 'R4RK1'], [3.45, 'R4RK1'], [-4, '2KR3R'], [-3, '2KR3R'], [-2, '2KR3R'], [1, 'R4K1R']] as const) {
+    await page.goto('about:blank')
+    await page.goto('./#/analyse?fen=' + encodeURIComponent(`${from} w KQkq - 0 1`))
+    await pull('e1', files)
+    await expectFen(page, `PPPPPPPP/${after} b`)
+  }
+  // Ohne Rochaderecht passiert nichts
+  await page.goto('about:blank')
+  await page.goto('./#/analyse?fen=' + encodeURIComponent(`${from} w Qkq - 0 1`))
+  await pull('e1', 3)
+  await expectFen(page, `${from} w`)
+  // König und dann Turm antippen wählt nur den Turm
+  await page.goto('about:blank')
+  await page.goto('./#/analyse?fen=' + encodeURIComponent(`${from} w KQkq - 0 1`))
+  await move(page, 'e1h1')
+  await expectFen(page, `${from} w`)
+})
+
+test('Rochade mit dem Finger, auch mit Schwarz unten', async ({ page }, info) => {
+  test.skip(info.project.name !== 'handy', 'nur mit Berührung')
+  const from = 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R'
+  const c = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] })
+  for (const [turn, king, to, after] of [['w', 'e1', 'h1', 'R4RK1 b'], ['w', 'e1', 'a1', '2KR3R b'], ['b', 'e8', 'h8', ''], ['b', 'e8', 'a8', '']] as const) {
+    await page.goto('about:blank')
+    await page.goto(`./#/analyse?seite=${turn}&fen=` + encodeURIComponent(`${from} ${turn} KQkq - 0 1`))
+    await expect(page.locator('.board').first()).toHaveAttribute('data-orientation', turn)
+    const a = await squareXY(page, king), b = await squareXY(page, to)
+    await touch('touchStart', a)
+    for (const t of [0.3, 0.6, 1]) {
+      await touch('touchMove', { x: a.x + (b.x - a.x) * t, y: a.y + 8 })
+      await page.waitForTimeout(30)
+    }
+    await touch('touchEnd')
+    if (after) await expectFen(page, after)
+    else await expectFen(page, to === 'h8' ? 'r4rk1/' : '2kr3r/')
+  }
+})
+
 /** Wo steht die Figur, die zuletzt auf `sq` gezogen wurde? Nimmt jedes Bild auf, bis `ms` um sind. */
 async function watch(page: Page, sq: string, ms: number): Promise<boolean[]> {
   const { x, y } = await squareXY(page, sq)

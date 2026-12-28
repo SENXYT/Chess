@@ -58,6 +58,30 @@ test('Eröffnungen abfragen: Die nächste Aufgabe zeigt vorab nicht die Lösung'
   expect(await moving(page)).toBe(0)
 })
 
+test('Eröffnungen abfragen: Wird ein Fehler noch einmal gefragt, zieht der Gegner seinen letzten Zug noch einmal', async ({ page }) => {
+  await watch(page)
+  const steps = openingLines(openingById('schottisch')!)[0]!.steps
+  const mine = steps.filter((s) => s.mine)
+  const missed = mine[1]!
+  const reply = steps[steps.indexOf(missed) - 1]!
+  await page.goto('./#/eroeffnungen/schottisch/lernen/sco-1')
+  await page.getByRole('button', { name: 'Diese Variante kann ich schon' }).click()
+  await expect(page.getByText('kannst du', { exact: true }).first()).toBeVisible()
+  await page.goto('./#/eroeffnungen/abfragen?eroeffnung=schottisch')
+  const board = page.locator('.board').first()
+  for (const [i, s] of mine.entries()) {
+    await expect(board).toHaveAttribute('data-fen', s.fenBefore)
+    if (s === missed) await page.getByRole('button', { name: 'Weiß ich nicht' }).click()
+    await seen(page)
+    await move(page, s.uci)
+    await expect(page.getByText(`${i + 2} / ${mine.length + (i ? 1 : 0)}`)).toBeVisible()
+  }
+  await expect(page.getByText('Noch einmal, weil es vorhin nicht geklappt hat.')).toBeVisible()
+  await expect(board).toHaveAttribute('data-fen', missed.fenBefore)
+  expect((await seen(page)).slice(-2)).toEqual([reply.fenBefore, reply.fenAfter])
+  await expect(board.locator('.cg-shapes line')).toHaveCount(1) // roter Pfeil auf dem Zug des Gegners
+})
+
 test('Eigene Fehler: Die nächste Aufgabe zeigt vorab weder Lösung noch alte Vorführung', async ({ page }) => {
   await watch(page)
   await page.goto('./#/start')

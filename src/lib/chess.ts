@@ -35,6 +35,16 @@ export function legalDests(fen: string): Map<Square, Square[]> {
   return map
 }
 
+/**
+ * Rochade durch weites Ziehen: Der König wird auf seiner Reihe mindestens zwei Felder zur Seite gezogen, gern bis zum Turm oder über den Rand hinaus.
+ * `files` und `ranks` = Weg in Feldern aus Sicht von Weiß. Gibt das Feld zurück, auf dem der König bei der Rochade landet.
+ */
+export function castleTarget(fen: string, from: Square, files: number, ranks: number): Square | null {
+  if (Math.abs(files) < 1.5 || Math.abs(ranks) > 1) return null
+  const m = new Chess(fen).moves({ verbose: true, square: from }).find((x) => (files > 0 ? x.isKingsideCastle() : x.isQueensideCastle()))
+  return m ? m.to : null
+}
+
 export function uciOf(m: Pick<Move, 'from' | 'to' | 'promotion'>): string {
   return m.from + m.to + (m.promotion ?? '')
 }
