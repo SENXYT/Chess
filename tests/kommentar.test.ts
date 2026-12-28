@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildReport } from '../src/lib/analysis'
 import { playMoves, START_FEN, tryMove } from '../src/lib/chess'
-import { asRival, gameComment, improvedAccuracy, liveComment, puzzleGoal, rivalTalk, verdictOf, withoutSolution } from '../src/lib/comment'
+import { asRival, barValue, gameComment, improvedAccuracy, liveComment, puzzleGoal, rivalTalk, verdictOf, withoutSolution } from '../src/lib/comment'
 import type { GameRow, MoveClass, PlyEval } from '../src/lib/db'
 import { explainGood } from '../src/lib/explain'
 import { CLASS_ORDER } from '../src/lib/eval'
@@ -14,6 +14,20 @@ const row = (myColor: 'w' | 'b') => {
   const g = { id: 'x', myColor, result: '1-0', evals, moves: moves.map((m) => m.san), white: 'A', black: 'B' } as unknown as GameRow
   return { ...g, report: buildReport(g, moves, evals, [], () => false) }
 }
+
+describe('Balken neben dem Brett', () => {
+  it('zeigt Zahl und Worte zur selben Seite', () => {
+    expect(barValue(ev(-120, ['e7e5']))).toMatchObject({ short: '1,2', words: 'Schwarz steht etwas besser' })
+    expect(barValue(ev(-120, ['e7e5'])).white).toBeLessThan(50)
+    expect(barValue(ev(0, ['e7e5']))).toEqual({ white: 50, short: '0,0', words: 'Ungefähr ausgeglichen' })
+    expect(barValue(ev(1234, ['e7e5'])).short).toBe('12')
+  })
+  it('unterscheidet mögliches Matt und Matt auf dem Brett', () => {
+    expect(barValue(evals[6]!)).toEqual({ white: 100, short: 'M1', words: 'Weiß kann im nächsten Zug mattsetzen' })
+    expect(barValue(ev(null, ['e7e5'], -3))).toEqual({ white: 0, short: 'M3', words: 'Schwarz kann in 3 Zügen mattsetzen' })
+    expect(barValue(evals[7]!)).toEqual({ white: 100, short: 'M', words: 'Schachmatt: Weiß hat gewonnen' })
+  })
+})
 
 describe('Der Coach kommentiert jeden Zug', () => {
   it('nennt beim eigenen Fehler den Grund und hält den besseren Zug bereit', () => {

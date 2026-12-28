@@ -4,7 +4,7 @@
  */
 import { tryMove, uciOf, type Color, type Move } from './chess'
 import type { GameReport, GameRow, MoveClass, PlyEval, Puzzle } from './db'
-import { accuracyOf, classify, forColor, isErrorClass, scoreOf, winPercent, type Score } from './eval'
+import { accuracyOf, classify, describeScore, forColor, isErrorClass, scoreOf, winPercent, type Score } from './eval'
 import { explainGood, explainMistake, givesAway } from './explain'
 import { threatMoves } from './facts'
 import { pieceOf } from './words'
@@ -64,6 +64,18 @@ export function gameComment(g: Pick<GameRow, 'myColor' | 'evals'> & { report: Ga
 
 /** Bewertung für den Balken. Steht das Matt schon auf dem Brett, ist sie als ±10000 gespeichert. */
 export const shownScore = (e: PlyEval): Score => (!e.best && Math.abs(e.cp ?? 0) === 10_000 ? { cp: null, mate: e.cp! > 0 ? 1 : -1 } : scoreOf(e))
+
+/** Was der Balken neben dem Brett zeigt: Gewinnchance von Weiß in Prozent, kurze Zahl und dasselbe in Worten */
+export interface BarValue { white: number; short: string; words: string }
+export function barValue(e: PlyEval): BarValue {
+  const s = shownScore(e)
+  const white = winPercent(s)
+  if (s.mate === null) return { white, short: (Math.abs(s.cp ?? 0) / 100).toFixed(Math.abs(s.cp ?? 0) < 995 ? 1 : 0).replace('.', ','), words: describeScore(s) }
+  const side = s.mate > 0 ? 'Weiß' : 'Schwarz'
+  const n = Math.abs(s.mate)
+  if (!e.best) return { white, short: 'M', words: `Schachmatt: ${side} hat gewonnen` }
+  return { white, short: `M${n}`, words: n === 1 ? `${side} kann im nächsten Zug mattsetzen` : `${side} kann in ${n} Zügen mattsetzen` }
+}
 
 /** Genauigkeit, wenn die selbst verbesserten Züge (Index) von Anfang an gespielt worden wären. */
 export function improvedAccuracy(r: Pick<GameReport, 'classes' | 'losses'>, moves: Move[], me: Color, improved: ReadonlySet<number>): number {

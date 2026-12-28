@@ -5,7 +5,7 @@ import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Board, type Arrow } from '../components/Board'
 import { EvalChart } from '../components/Charts'
 import { CoachNote, CoachSays, useCoach } from '../components/Coach'
-import { EvalBar } from '../components/EvalBar'
+import { BoardWithEval } from '../components/EvalBar'
 import { useLinePlayer } from '../components/LinePlayer'
 import { ClassBadge, MoveList } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
@@ -14,7 +14,7 @@ import { openingById } from '../data/openings'
 import { gameMoves, queueGames } from '../lib/analysis'
 import { colorName, START_FEN, tryMove } from '../lib/chess'
 import { coachById, gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
-import { gameComment, shownScore } from '../lib/comment'
+import { barValue, gameComment } from '../lib/comment'
 import { db, type MoveClass } from '../lib/db'
 import { CLASS_INFO, CLASS_ORDER, scoreOf, winPercent } from '../lib/eval'
 import { deleteGames } from '../lib/sync'
@@ -79,6 +79,7 @@ export default function GameDetail() {
     <BoardLayout
       top={<><BackLink to="/partien" /><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{g.white} – {g.black}</h1><p className="truncate text-sm text-muted">{outcomeText(story?.result ?? resultOf(g), g.myColor)}{g.openingName ? `, ${g.openingName}` : ''}</p></div></>}
       board={
+        <BoardWithEval value={evNow && !player.active ? barValue(evNow) : null} orientation={me}>
         <Board
           fen={fen}
           orientation={me}
@@ -87,6 +88,7 @@ export default function GameDetail() {
           badge={cur && cls && !player.active ? { square: cur.to, cls } : undefined}
           {...player.board}
         />
+        </BoardWithEval>
       }
     >
       {player.panel}
@@ -124,7 +126,6 @@ export default function GameDetail() {
       )}
       {!player.active && tab === 'zuege' && (
         <>
-          {evNow && <EvalBar score={shownScore(evNow)} />}
           <div className="grid grid-cols-4 gap-2">
             <Button aria-label="Voriger Fehler" disabled={!r?.moments.some((m) => m.ply + 1 < ply)} onClick={() => jump(-1)}>⏮ ??</Button>
             <Button aria-label="Zug zurück" disabled={ply === 0} onClick={() => go(ply - 1)}>◀</Button>
