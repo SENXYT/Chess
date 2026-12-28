@@ -7,6 +7,7 @@ import { engine, type EngineResult } from '../lib/engine'
 import { CLASS_INFO, forColor, negate, winPercent, type Score } from '../lib/eval'
 import { explainGood, explainMistake, givesAway } from '../lib/explain'
 import { threatMoves } from '../lib/facts'
+import { addPremove, playPremove, withPremoves, type Premove } from '../lib/premove'
 import { loadNames } from '../lib/opening-names'
 import { saveSettings, useSettings } from '../lib/settings'
 import { play } from '../lib/sound'
@@ -109,6 +110,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   const bookHere = book?.get(posKey(fen))
   const inBook = !!bookHere?.length
 
+  /** Vorgezogene Züge, der nächste zuerst */
+  const [queue, setQueue] = useState<Premove[]>([])
+  const waiting = !over && !warning && look === null && (!!pending || !myTurn)
   const player = useLinePlayer(myColor, warning)
   const [helpFen, setHelpFen] = useState(fen)
   if (helpFen !== fen) {
@@ -212,6 +216,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       // Nur echte Patzer melden, nicht jede Ungenauigkeit.
       if (coach && a && b && uciOf(m) !== before.best && (winPercent(b) - winPercent(a) >= 15 || givesAway(m, b, a, reply.lines[0]!.pv))) {
         const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply.lines[0]!.pv, before: b, after: a })
+        setQueue([])
         setWarning({ move: m, said, text: rival ? asRival(ex.text) : ex.text, reply: tryMove(m.after, reply.lines[0]!.pv[0]!), pv: reply.lines[0]!.pv })
         play('bad')
         return
@@ -221,6 +226,17 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     }
     accept(m, said)
   }
+
+  // Bin ich am Zug, wird der vorgezogene Zug sofort gespielt. Geht er nicht mehr, verfallen alle.
+  useEffect(() => {
+    if (!queue.length || pending || (!over && !myTurn)) return
+    const m = over ? null : playPremove(fen, queue[0]!)
+    if (!m) return setQueue([])
+    play(m.captured ? 'capture' : 'move')
+    setLook(null)
+    setQueue(queue.slice(1))
+    void onMove(m)
+  }, [fen, over, myTurn, pending, queue])
 
   /** Erst nur die Figur zeigen, beim zweiten Mal den Zug mit Begründung. */
   const tip = async () => {
@@ -254,6 +270,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   }
 
   const shown = pending ?? last
+  const premarks = useMemo(() => (queue.length ? Object.fromEntries(queue.flatMap((p) => [[p.from, 'pre' as const], [p.to, 'pre' as const]])) : undefined), [queue])
   const won = over && (resigned ? false : end.result === (myColor === 'w' ? '1-0' : '0-1'))
   const arrows: Arrow[] = warning?.reply
     ? [{ from: warning.reply.from, to: warning.reply.to, color: 'red' }]
@@ -271,7 +288,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
         <>
           <CloseButton label="Partie verlassen" onClick={onExit} />
           <p className="flex-1 font-semibold">{title}</p>
-          <span className="text-sm text-muted">{over ? 'Partie zu Ende' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : `${name} denkt …`}</span>
+          {queue.length > 0 ? <button type="button" className="-my-2 min-h-11 whitespace-nowrap rounded-lg px-2 text-sm font-semibold hover:bg-sunken" aria-label={`${queue.length === 1 ? '1 Zug' : `${queue.length} Züge`} vorgezogen, zurücknehmen`} onClick={() => setQueue([])}>{queue.length} vorgezogen<span aria-hidden> ✕</span></button> : <span className="text-sm text-muted">{over ? 'Partie zu Ende' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : `${name} denkt …`}</span>}
           {live && (
             <Button variant="ghost" className="!px-2" aria-label="Hilfen einstellen" aria-expanded={options} onClick={() => setOptions(!options)}>
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /></svg>
@@ -280,7 +297,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
         </>
       }
       task={live && s.liveBar ? <div className={look !== null ? 'invisible' : ''}><EvalBar score={now?.score ?? null} /></div> : undefined}
-      board={look !== null ? <Board fen={past?.after ?? startFen} orientation={myColor} lastMove={past ? [past.from, past.to] : null} /> : <Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
+      board={look !== null ? <Board fen={past?.after ?? startFen} orientation={myColor} lastMove={past ? [past.from, past.to] : null} /> : <Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={withPremoves(pending ? pending.after : fen, queue)} orientation={myColor} movable={waiting || (myTurn && !pending && !queue.length) ? myColor : null} onPremove={waiting ? (from, to) => setQueue((q) => addPremove(pending ? pending.after : fen, q, { from, to })) : undefined} onPremoveCancel={queue.length ? () => setQueue([]) : undefined} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={premarks ?? (help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined)} {...player.board} />}
     >
       {moves.length > 0 && !warning && <MoveStrip moves={moves} ply={at} onSelect={lookAt} />}
       {look !== null && <p className="text-muted">{past ? `${past.color === myColor ? 'Du' : 'Gegner'}: ${moveWords(past)}` : 'So fing es an.'}</p>}

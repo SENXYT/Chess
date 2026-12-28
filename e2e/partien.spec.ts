@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectFen, fenOf, move, swReady } from './helpers'
+import { drag, expectFen, fenOf, move, swReady, tap } from './helpers'
 
 const PGN = `[Event "Testpartie"]
 [Date "2026.03.04"]
@@ -253,6 +253,48 @@ test('Beim Spielen zurückblättern: nur anschauen, die Partie bleibt stehen', a
   await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeEnabled()
   await page.getByRole('button', { name: 'Rückgängig' }).click()
   await expectFen(page, start)
+})
+
+test('Züge vorziehen: werden sofort gespielt, verfallen, wenn sie nicht gehen, und lassen sich zurücknehmen', async ({ page }) => {
+  await ready(page)
+  // Schwarz hat nach dem Turmzug nur ein Feld: König nach g8
+  const begin = async () => {
+    await page.goto('about:blank')
+    await page.goto('./#/partien/computer?fen=' + encodeURIComponent('7k/8/6K1/8/8/8/8/R7 w - - 0 1'))
+    const drop = page.getByRole('button', { name: 'Verwerfen' })
+    if (await drop.isVisible().catch(() => false)) await drop.click()
+    await page.getByRole('button', { name: 'Partie starten' }).click()
+    await expect(page.getByText('Los geht es. Du fängst an.')).toBeVisible()
+    await move(page, 'a1b1')
+  }
+  await begin()
+  await move(page, 'b1b8')
+  await expect(page.getByRole('button', { name: /1 Zug vorgezogen/ })).toBeVisible()
+  await expectFen(page, '1R5k/8/6K1/8/8/8/8/8 b') // so sieht es schon aus
+  await expect(page.getByRole('status').filter({ hasText: 'Schachmatt' })).toContainText('Gewonnen', { timeout: 20_000 })
+  await expectFen(page, '1R4k1/8/6K1/8/8/8/8/8 b')
+  // Zwei hintereinander, einer davon gezogen
+  await begin()
+  await move(page, 'b1c1')
+  await drag(page, 'c1c8')
+  await expect(page.getByRole('button', { name: /2 Züge vorgezogen/ })).toBeVisible()
+  await expect.poll(() => fenOf(page), { timeout: 20_000 }).toMatch(/^2R\S+ w|^2R\S+ b \S+ \S+ \S+ 3/)
+  await page.getByRole('button', { name: 'Aufgeben' }).click({ timeout: 3000 }).then(() => page.getByRole('button', { name: 'Wirklich aufgeben' }).click()).catch(() => {}) // außer es ist schon matt
+  // Geht nicht: König neben König
+  await begin()
+  await move(page, 'g6h7')
+  await expect(page.getByRole('button', { name: /1 Zug vorgezogen/ })).toBeVisible()
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expectFen(page, '6k1/8/6K1/8/8/8/8/1R6 w')
+  await page.getByRole('button', { name: 'Aufgeben' }).click()
+  await page.getByRole('button', { name: 'Wirklich aufgeben' }).click()
+  // Zurücknehmen durch Tippen auf ein leeres Feld
+  await begin()
+  await move(page, 'b1b8')
+  await tap(page, 'd4')
+  await expect(page.getByRole('button', { name: /vorgezogen/ })).toHaveCount(0)
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expectFen(page, '6k1/8/6K1/8/8/8/8/1R6 w')
 })
 
 test('Gegen den Coach spielen: Er kommentiert Züge, warnt vor Drohungen, und man kann ihn antippen und wechseln', async ({ page }) => {
