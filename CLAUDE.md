@@ -66,7 +66,9 @@ Zwei Menschen arbeiten hier, jeder mit seinem eigenen Claude. Die beiden Claudes
 - Mit den Menschen Deutsch sprechen, kurz und in einfachen Worten.
 - Zu Beginn die letzten Commits, offene Issues und offene Pull Requests ansehen.
 - Nie direkt auf `main` pushen, `main` geht automatisch live. Kein Force-Push, keine fremden Branches ändern oder löschen.
-- Eine Aufgabe = ein Issue = ein Branch vom neuesten `main` = ein kleiner Pull Request. Ins Issue: was gemacht wird und welche Bereiche angefasst werden.
+- Eine Aufgabe = ein Branch vom neuesten `main` = ein kleiner Pull Request.
+- Kleine Änderungen (Fehler beheben, Texte, Kleinigkeiten) brauchen kein Issue, der Pull Request reicht.
+- Größeres (neue Funktion, Umbau, viele Dateien oder länger als eine Sitzung) gleich zu Beginn als Issue ankündigen, vor der ersten Änderung: was gemacht wird und welche Bereiche angefasst werden. Der Pull Request schließt es.
 - Hat der andere dort schon etwas offen: dem eigenen Menschen Bescheid sagen, statt parallel daran zu bauen.
 - In den Pull Request: was sich für Nutzer ändert, warum, was geprüft wurde, was der andere wissen muss.
 - Vor dem Übernehmen `main` in den Branch holen und neu prüfen. In der Probephase gilt: Ist etwas fertig gebaut und geprüft, den Pull Request gleich selbst übernehmen und damit veröffentlichen, ohne auf Zustimmung zu warten. Schlägt eine Prüfung fehl, nicht übernehmen. „Vorher absprechen“ gilt weiter.

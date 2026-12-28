@@ -38,3 +38,4 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Zusammenarbeit zu zweit läuft über Issues und Pull Requests, nicht mehr direkt auf `main`: Die beiden Claudes sehen ihre Chats nicht, und `main` geht automatisch live. Die Regeln stehen in `CLAUDE.md`.
 - Probephase: Fertig Gebautes und Geprüftes wird direkt veröffentlicht, ohne auf Zustimmung zu warten.
 - Aussehen: Echte Stellungen statt Zeichnungen und Kästen. Bilder zeigen, worum es geht, und passen sich der gewählten Brettfarbe an. Wer noch das alte blaue Brett hatte, bekommt einmal das Holzbrett; Blau bleibt in den Einstellungen wählbar.
+- Kleine Änderungen laufen ohne Issue, nur größere werden vorab angekündigt: weniger Aufwand, und der andere sieht trotzdem früh, woran gebaut wird.
