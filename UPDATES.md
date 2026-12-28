@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Neu:** Rochade wie bei Chess.com: Zieh den König einfach weit nach rechts oder links, zum Beispiel auf den Turm. (#17)
+- **Geändert:** Kommt beim Eröffnungen-Abfragen ein Fehler noch einmal dran, zeigt das Brett den letzten Zug des Gegners noch einmal. (#17)
 - **Behoben:** Das Menü oben rechts bleibt am iPad und am PC an seinem Platz, wenn du auf „Heute“ tippst. (#16)
 - **Geändert:** Beim Abfragen gelernter Eröffnungen geht es nach einem richtigen Zug von allein weiter, ohne „Weiter“ zu tippen. (#15)
 - **Neu:** Beim Durchgehen einer Partie steht neben dem Brett ein Balken: Er zeigt, wer gerade besser steht. (#14)

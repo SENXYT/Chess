@@ -3,7 +3,7 @@ import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { Chess, legalDests, longColor, turnOf, tryMove, type Color, type Move, type PieceSymbol, type Square } from '../lib/chess'
+import { castleTarget, Chess, legalDests, longColor, turnOf, tryMove, type Color, type Move, type PieceSymbol, type Square } from '../lib/chess'
 import type { MoveClass } from '../lib/db'
 import { play } from '../lib/sound'
 import { ClassBadge } from './Moves'
@@ -131,6 +131,30 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       stop()
       if (go) api.current?.selectSquare(go as Key)
     }
+    // König weit zur Seite gezogen: Rochade, auch wenn er auf dem Turm, daneben oder neben dem Brett landet
+    const castle = (e: MouseEvent | TouchEvent) => {
+      const a = api.current
+      const cur = a?.state.draggable.current
+      if (!a || !cur?.started) return
+      const king = cur.orig as Square
+      const p = 'changedTouches' in e ? e.changedTouches[0] : e
+      if (!p || !a.state.movable.dests?.get(king)) return
+      const sq = at(e)
+      if (sq && a.state.movable.dests.get(king)!.includes(sq as Key)) return // normaler Zug
+      const size = a.state.dom.bounds().width / 8
+      const side = a.state.orientation === 'white' ? 1 : -1
+      const to = castleTarget(fenRef.current, king, (side * (p.clientX - cur.origPos[0])) / size, (side * (cur.origPos[1] - p.clientY)) / size)
+      if (!to) return
+      if (e.cancelable) e.preventDefault()
+      // Die Figur ist schon in der Hand, sie soll nicht noch einmal losfliegen
+      a.cancelMove()
+      a.state.animation.enabled = false
+      a.selectSquare(king as Key)
+      a.selectSquare(to as Key)
+      a.state.animation.enabled = true
+    }
+    document.addEventListener('mouseup', castle, { capture: true })
+    document.addEventListener('touchend', castle, { capture: true, passive: false })
     const doc = [['mousemove', move], ['touchmove', move], ['mouseup', up], ['touchend', up], ['touchcancel', stop]] as const
     el.addEventListener('mousedown', down, { capture: true })
     el.addEventListener('touchstart', down, { capture: true, passive: false })
@@ -138,6 +162,8 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     return () => {
       el.removeEventListener('mousedown', down, { capture: true })
       el.removeEventListener('touchstart', down, { capture: true })
+      document.removeEventListener('mouseup', castle, { capture: true })
+      document.removeEventListener('touchend', castle, { capture: true })
       doc.forEach(([n, f]) => document.removeEventListener(n, f as EventListener))
     }
   }, [])

@@ -40,7 +40,7 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Übungsseiten: oben `RunTop` oder `CloseButton`, dann das Brett, darunter Aufgabe oder Rückmeldung, ganz unten `Actions` (immer das letzte Kind in `BoardLayout`).
 - Auswertungen: zuerst ein Überblick mit höchstens drei Zahlen und einem nächsten Schritt, Einzelheiten hinter Reitern oder `Fold`.
 - Stellungsschlüssel ist `posKey(fen)` (erste vier FEN-Felder) – so werden Zugumstellungen erkannt.
-- Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
+- Brett: Gezogen wird erst beim Loslassen auf dem Zielfeld. Rochade geht auch durch weites Ziehen des Königs (`castleTarget`), nur beim Ziehen, nicht beim Antippen. Muss eine Übung den Zug erst prüfen, gibt `onMove` ein Promise zurück, sonst springt die Figur kurz zurück.
 - Aufgaben hintereinander: Jede Aufgabe ist eine eigene Komponente mit `key`. Den Stand der vorigen nie erst im `useEffect` löschen, sonst blitzt kurz die Lösung der nächsten auf (`e2e/start.spec.ts`).
 - Aufgabenstellung (`src/components/Task.tsx`): groß direkt unter dem Brett, am PC daneben (`BoardLayout task`); nach der Antwort macht sie der Rückmeldung Platz, immer mit Farbe und Besitzer („Tippe auf deine Figuren: Schwarz“). Ist nur eine Seite gefragt, zählt das Antippen der anderen nicht, sondern gibt einen Hinweis. Das Brett darf beim Spielen nicht springen: Platz freihalten (`steady`, `flash`).
 - Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.

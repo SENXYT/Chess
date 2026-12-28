@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import daten from './chesscom-genauigkeit.json'
 import { buildReport, gameMoves, REPORT_VERSION, upgradeReports } from '../src/lib/analysis'
-import { START_FEN, tryMove } from '../src/lib/chess'
+import { castleTarget, START_FEN, tryMove } from '../src/lib/chess'
 import { db, type GameRow, type PlyEval } from '../src/lib/db'
 import { accuracyOf, lichessAccuracy, mean } from '../src/lib/eval'
 import { explainGood, explainMistake } from '../src/lib/explain'
@@ -105,5 +105,20 @@ describe('Alte Auswertungen', () => {
     expect(card.mistake!.replyLine).toEqual(['d2d4'])
     expect(card.fsrs).toEqual(before.fsrs)
     expect(await upgradeReports()).toBe(0)
+  })
+})
+
+describe('Rochade durch weites Ziehen', () => {
+  const fen = 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 0 1'
+  it('erkennt die Seite am Weg des Königs', () => {
+    expect(castleTarget(fen, 'e1', 3, 0)).toBe('g1')
+    expect(castleTarget(fen, 'e1', 5, 0.6)).toBe('g1')
+    expect(castleTarget(fen, 'e1', -4, 0)).toBe('c1')
+  })
+  it('macht nichts bei kurzem oder schrägem Weg, fehlendem Recht oder anderen Figuren', () => {
+    expect(castleTarget(fen, 'e1', 1, 0)).toBeNull()
+    expect(castleTarget(fen, 'e1', 3, 2)).toBeNull()
+    expect(castleTarget(fen.replace('KQ', 'Q'), 'e1', 3, 0)).toBeNull()
+    expect(castleTarget(fen, 'a1', 3, 0)).toBeNull()
   })
 })

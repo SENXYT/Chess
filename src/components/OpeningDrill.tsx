@@ -58,6 +58,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
       key={i}
       it={it}
       again={cur.again}
+      jump={!i || [...queue[i - 1]!.it.before, queue[i - 1]!.it.san].join() !== it.before.slice(0, -1).join()}
       others={others}
       onGrade={(ok, ms) => void grade(ok, ms)}
       onNext={next}
@@ -72,7 +73,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
 const RIGHT_FOR = 900
 
 /** Eine Stellung. Jede bekommt ihre eigene Karte (`key`): So kann nie die Auflösung der vorigen auf dem neuen Brett aufblitzen. */
-function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem; again: boolean; others: Others; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
+function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: DrillItem; again: boolean; /** schließt nicht an die vorige Stellung an, z. B. bei einer Wiederholung */ jump: boolean; others: Others; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
   const [ready, setReady] = useState(false)
   const [fb, setFb] = useState<Feedback>(null)
   const failed = useRef(false)
@@ -85,7 +86,8 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
     const t = setTimeout(() => {
       setReady(true)
       if (prev) play('move')
-    }, prev ? 450 : 50)
+      // Springt das Brett in eine andere Stellung, braucht das Auge einen Moment, bevor der Gegner zieht
+    }, prev ? (jump ? 1000 : 450) : 50)
     return () => {
       clearTimeout(t)
       abort.current?.abort()
@@ -152,7 +154,7 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
           movable={ready && !right && fb?.kind !== 'checking' ? it.color : null}
           lastMove={right ? [target.from, target.to] : ready && prev ? [prev.from, prev.to] : null}
           onMove={onMove}
-          arrows={fb?.kind === 'wrong' ? [{ from: target.from, to: target.to }] : []}
+          arrows={fb?.kind === 'wrong' ? [{ from: target.from, to: target.to }] : !fb && jump && ready && prev ? [{ from: prev.from, to: prev.to, color: 'red' }] : []}
           {...player.board}
         />
       }
