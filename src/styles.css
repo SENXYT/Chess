@@ -71,7 +71,7 @@
 :root[data-board='salbei'] { --bl: #e9ecda; --bd: #87a07c; }
 :root[data-board='kontrast'] { --bl: #ffffff; --bd: #8b95a8; }
 
-html { -webkit-tap-highlight-color: transparent; background: var(--bg); }
+html { -webkit-tap-highlight-color: transparent; background: var(--bg); scrollbar-gutter: stable; }
 h1, h2, .display { letter-spacing: -0.02em; }
 body { margin: 0; color: var(--ink); font-family: var(--font-sans); overscroll-behavior-y: none; }
 button { cursor: pointer; }

@@ -191,14 +191,16 @@ function Nav({ path }: { path: string }) {
   const home = path === '/'
   return (
     <nav aria-label="Hauptmenü" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:border-0">
-      <div className={`lg:flex lg:items-center lg:justify-between lg:pt-5 ${home ? 'lg:absolute lg:left-[min(100dvh,58vw)] lg:right-0 lg:px-12' : 'lg:mx-auto lg:max-w-6xl lg:px-16'}`}>
+      {/* Auf „Heute“ liegt das Menü über der Seite, aber an derselben Stelle wie überall. */}
+      <div className={`lg:mx-auto lg:flex lg:max-w-6xl lg:items-center lg:justify-between lg:px-16 lg:pt-5 ${home ? 'lg:absolute lg:inset-x-0' : ''}`}>
         <Link to="/" className={`hidden text-lg font-semibold ${home ? '' : 'lg:block'}`}>Schach-Trainer</Link>
-        <ul className="mx-auto flex max-w-lg lg:mx-0 lg:gap-8">
+        <ul className="mx-auto flex max-w-lg lg:mr-0 lg:gap-8">
           {NAV.map((n) => {
             const on = n.under.test(path)
             return (
+              // Unsichtbar in Fett darunter: So ist jeder Punkt immer gleich breit und schiebt die anderen nicht.
               <li key={n.to} className="min-w-0 flex-1 lg:flex-none">
-                <Link to={n.to} aria-current={on ? 'page' : undefined} className={`flex h-[4.5rem] flex-col items-center justify-center gap-1 text-[0.8125rem] lg:h-11 lg:text-base ${on ? 'font-bold text-accent' : 'font-medium text-muted hover:text-ink'}`}>
+                <Link to={n.to} data-label={n.label} aria-current={on ? 'page' : undefined} className={`flex h-[4.5rem] flex-col items-center justify-center gap-1 text-[0.8125rem] lg:h-11 lg:gap-0 lg:text-base lg:after:invisible lg:after:h-0 lg:after:overflow-hidden lg:after:font-bold lg:after:content-[attr(data-label)] ${on ? 'font-bold text-accent' : 'font-medium text-muted hover:text-ink'}`}>
                   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="lg:hidden">{n.icon}</svg>
                   {n.label}
                 </Link>

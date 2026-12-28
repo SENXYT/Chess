@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Behoben:** Das Menü oben rechts bleibt am iPad und am PC an seinem Platz, wenn du auf „Heute“ tippst. (#16)
 - **Geändert:** Beim Abfragen gelernter Eröffnungen geht es nach einem richtigen Zug von allein weiter, ohne „Weiter“ zu tippen. (#15)
 - **Neu:** Beim Durchgehen einer Partie steht neben dem Brett ein Balken: Er zeigt, wer gerade besser steht. (#14)
 - **Geändert:** Beim Durchgehen einer Partie steht viel weniger Text. Der Coach nennt nur noch den wichtigsten Grund. (#14)

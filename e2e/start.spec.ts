@@ -19,9 +19,13 @@ const watch = (page: Page) =>
       if (!b || b === last) return
       last = b
       let n = 0
+      // Sobald der Test selbst zieht, darf sich etwas bewegen
+      b.addEventListener('mousedown', () => { n = 99 }, { capture: true, once: true })
       const look = () => {
+        if (n > 5) return
         w.moving += b.querySelectorAll('piece.anim').length
-        if (n++ < 5) requestAnimationFrame(look)
+        n++
+        requestAnimationFrame(look)
       }
       look()
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fen'] })
@@ -88,4 +92,21 @@ test('Eigene Fehler: Die nächste Aufgabe zeigt vorab weder Lösung noch alte Vo
   await page.waitForTimeout(300)
   expect(await seen(page)).toEqual([second.fen])
   expect(await moving(page)).toBe(0)
+})
+
+test('Das Menü steht auf allen Seiten an derselben Stelle', async ({ page }, info) => {
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1180, height: 820 }) // iPad quer
+  await page.goto('./#/start')
+  await page.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
+  await expect(page.getByText('Alles bereit')).toBeVisible()
+  await page.goto('./#/')
+  const menu = page.getByRole('navigation', { name: 'Hauptmenü' })
+  const names = ['Heute', 'Üben', 'Spielen', 'Ich']
+  const places = () => Promise.all(names.map((name) => menu.getByRole('link', { name, exact: true }).boundingBox()))
+  const first = await places()
+  for (const name of [...names.slice(1), 'Heute']) {
+    await menu.getByRole('link', { name, exact: true }).click()
+    await expect(menu.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+    expect(await places()).toEqual(first)
+  }
 })
