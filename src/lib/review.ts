@@ -1,32 +1,33 @@
 import { themeOf, type Theme } from '../data/themes'
 import type { Move } from './chess'
 import type { GameReport, GameRow } from './db'
+import { isErrorClass } from './eval'
 
 /** Ein wichtiger Moment beim Durchgehen der Partie. `ply` = Index des Zuges, um den es geht. */
-export interface Stop { kind: 'eroeffnung' | 'fehler' | 'glanz' | 'genutzt'; ply: number }
+export interface Stop { kind: 'eroeffnung' | 'fehler' | 'glanz' | 'gegner' | 'knapp'; ply: number }
 
-const MAX_ERRORS = 5
-const byLoss = (r: GameReport) => (a: number, b: number) => r.losses[b]! - r.losses[a]!
+const MAX_ERRORS = 8
+/** So viele wichtige Momente soll es geben, wenn die Partie sie hergibt */
+const WANTED = 6
 
-/** Welche Stellen lohnen sich? Die teuersten eigenen Fehler, ein besonders guter Zug und ausgenutzte Patzer des Gegners. */
+/**
+ * Welche Stellen lohnen sich? Eigene Fehler, eigene Glanzzüge, Fehler des Gegners und das Ende der gelernten Eröffnung.
+ * Sind das wenige, kommen die Züge dazu, die am meisten gekostet haben, auch wenn sie nur ungenau waren.
+ */
 export function reviewStops(g: Pick<GameRow, 'myColor' | 'evals'> & { report: GameReport }, moves: Move[]): Stop[] {
   const r = g.report
-  const mine = (i: number) => moves[i]?.color === g.myColor
-  const errors = r.moments.map((m) => m.ply).filter((p) => g.evals[p]?.best).sort(byLoss(r)).slice(0, MAX_ERRORS)
-  const at = (c: string) => r.classes.findIndex((x, i) => x === c && mine(i))
-  const top = at('brilliant') >= 0 ? at('brilliant') : at('great')
-  const used = moves
-    .map((_, i) => i)
-    .filter((i) => i > 0 && mine(i) && r.classes[i - 1] === 'blunder' && ['brilliant', 'great', 'best', 'excellent'].includes(r.classes[i]!) && i !== top)
-    .sort((a, b) => r.losses[b - 1]! - r.losses[a - 1]!)
-    .slice(0, 2)
-  const stops: Stop[] = [
-    ...errors.map((ply) => ({ kind: 'fehler' as const, ply })),
-    ...(top >= 0 ? [{ kind: 'glanz' as const, ply: top }] : []),
-    ...used.map((ply) => ({ kind: 'genutzt' as const, ply })),
-    ...(r.leftBookAt !== null && !errors.includes(r.leftBookAt) ? [{ kind: 'eroeffnung' as const, ply: r.leftBookAt }] : []),
-  ]
-  return stops.sort((a, b) => a.ply - b.ply)
+  const stops = new Map<number, Stop>()
+  const add = (kind: Stop['kind'], plies: number[]) => plies.forEach((ply) => { if (!stops.has(ply)) stops.set(ply, { kind, ply }) })
+  const costly = (plies: number[]) => plies.sort((a, b) => r.losses[b]! - r.losses[a]!)
+  const all = moves.map((_, i) => i)
+  const mine = all.filter((i) => moves[i]!.color === g.myColor), theirs = all.filter((i) => moves[i]!.color !== g.myColor)
+  add('fehler', costly(r.moments.map((m) => m.ply).filter((p) => g.evals[p]?.best)).slice(0, MAX_ERRORS))
+  add('glanz', mine.filter((i) => r.classes[i] === 'brilliant' || r.classes[i] === 'great'))
+  add('gegner', costly(theirs.filter((i) => isErrorClass(r.classes[i]))).slice(0, MAX_ERRORS))
+  if (r.leftBookAt !== null) add('eroeffnung', [r.leftBookAt])
+  const rest = costly(all.filter((i) => !stops.has(i) && r.classes[i] !== 'book' && r.losses[i]! >= 3))
+  add('knapp', rest.slice(0, Math.max(0, WANTED - stops.size)))
+  return [...stops.values()].sort((a, b) => a.ply - b.ply)
 }
 
 export interface Lesson { theme: Theme; times: number }

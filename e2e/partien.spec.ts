@@ -200,7 +200,21 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   await page.getByRole('button', { name: 'Laden', exact: true }).click()
   await page.getByRole('link', { name: /gegen Anna/ }).click()
   await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click({ timeout: 60_000 })
-  // Läuft zum ersten wichtigen Moment: Grund nennen, besseren Zug nicht verraten
+  // Es geht mit dem ersten Zug los, „Weiter“ ist immer genau ein Zug und bleibt an derselben Stelle
+  await expect(page.getByText('Gegner: Bauer nach e4')).toBeVisible({ timeout: 10_000 })
+  const weiter = page.getByRole('button', { name: 'Weiter', exact: true })
+  const place = (await weiter.boundingBox())!.y
+  for (const words of ['Du: Bauer nach e5', 'Gegner: Läufer nach c4', 'Du: Springer nach c6', 'Gegner: Dame nach h5']) {
+    await weiter.click()
+    await expect(page.getByText(words)).toBeVisible()
+    expect(Math.abs((await weiter.boundingBox())!.y - place)).toBeLessThan(1)
+  }
+  // Zurück zum Anfang und direkt zum nächsten wichtigen Moment springen: Grund nennen, besseren Zug nicht verraten
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zug zurück' }).click()
+  await expect(page.getByText('Das ist der Anfang der Partie.')).toBeVisible()
+  await page.getByRole('button', { name: 'Wichtiger Moment' }).click()
+  await expect(page.getByText('Gegner: Dame nach h5')).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Wichtiger Moment' }).click()
   await expect(page.getByText('Das war ein schwerer Fehler.')).toBeVisible({ timeout: 10_000 })
   await expect(page.getByRole('img', { name: 'Bewertung: Weiß kann im nächsten Zug mattsetzen' })).toBeVisible()
   await expect(page.getByText('Du: Springer nach f6')).toBeVisible()
@@ -209,7 +223,7 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   // Einzelne Züge: auch gute Züge und die des Gegners bekommen einen Kommentar
   await page.getByRole('button', { name: 'Zug zurück' }).click()
   await expect(page.getByText('Gegner: Dame nach h5')).toBeVisible()
-  await page.getByRole('button', { name: 'Zug vor', exact: true }).click()
+  await weiter.click()
   await page.getByRole('button', { name: '↻ Noch einmal' }).click()
   await expect(page.getByText('Zug 3: Finde einen besseren Zug.')).toBeVisible()
   await expectFen(page, 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b')
@@ -218,7 +232,9 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   await page.getByRole('button', { name: 'Noch einmal versuchen' }).click()
   await move(page, 'g7g6')
   await expect(page.getByText('Gut: Bauer nach g6')).toBeVisible()
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await weiter.click()
+  await expect(page.getByText('Gegner: Dame schlägt Bauer auf f7, Matt')).toBeVisible()
+  await page.getByRole('button', { name: 'Zum Abschluss' }).click()
   await expect(page.getByText('mit deinen besseren Zügen', { exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText('Das nimmst du mit: Matt in 1')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Genau das üben' })).toBeVisible()
@@ -226,6 +242,9 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   await expect(page.getByRole('row', { name: /^Genauigkeit/ })).toBeVisible()
   // Noch einmal, diesmal den besten Zug zeigen lassen
   await page.getByRole('link', { name: 'Mit Merlin durchgehen' }).click()
+  await page.getByRole('button', { name: 'Wichtiger Moment' }).click()
+  await expect(page.getByText('Gegner: Dame nach h5')).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Wichtiger Moment' }).click()
   await page.getByRole('button', { name: '★ Bester Zug' }).click({ timeout: 10_000 })
   await expect(page.getByText('Besser: Bauer nach g6')).toBeVisible()
 })

@@ -126,10 +126,10 @@ export function BoardLayout({ top, task, board, children }: { top?: ReactNode; /
   )
 }
 
-/** Knöpfe einer Übung: Am Handy bleiben sie unten stehen, auch wenn der Text darüber länger wird. */
-export function Actions({ children }: { children: ReactNode }) {
+/** Knöpfe einer Übung: Am Handy bleiben sie unten stehen, auch wenn der Text darüber länger wird. `steady` = auch am PC fest unten neben dem Brett. */
+export function Actions({ steady, children }: { steady?: boolean; children: ReactNode }) {
   return (
-    <div data-actions className="sticky bottom-0 z-10 -mx-6 -mb-5 mt-auto flex flex-wrap gap-2.5 bg-bg px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 *:min-h-14 *:flex-1 lg:static lg:mx-0 lg:mb-0 lg:mt-2 lg:p-0">
+    <div data-actions className={`sticky bottom-0 z-10 -mx-6 -mb-5 mt-auto flex flex-wrap gap-2.5 bg-bg px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 *:min-h-14 *:flex-1 lg:static lg:mx-0 lg:mb-0 lg:p-0 ${steady ? '' : 'lg:mt-2'}`}>
       {children}
     </div>
   )

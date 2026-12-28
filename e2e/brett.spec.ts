@@ -141,7 +141,7 @@ test('Zugarten zählen, zum brillanten Zug springen und die Folge vorspielen', a
   await page.getByRole('button', { name: /^Brillant, du/ }).click()
   await expect(page.getByText('Das war ein brillanter Zug.', { exact: true })).toBeVisible()
   const here = await fenOf(page)
-  await page.getByRole('button', { name: 'Wie geht es weiter?' }).click()
+  await page.getByRole('button', { name: '▶ Warum?' }).click()
   await expect(page.getByText('So geht es wahrscheinlich weiter')).toBeVisible()
   await expect.poll(() => fenOf(page), { timeout: 5000 }).not.toBe(here)
   await page.getByRole('button', { name: 'Vorführung schließen' }).click()
