@@ -54,28 +54,36 @@ export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Pro
   const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length, deleted: [] }
   const gone = await deletedGames(db)
   for (const g of good) {
-    if (await db.games.get(g.id)) {
+    // Dieselbe Partie kann schon aus einer PGN-Datei stammen.
+    const ids = [g.id, ...(g.url ? [`pgn:${g.url.split('/').pop()}`] : [])]
+    if ((await db.games.bulkGet(ids)).some(Boolean)) {
       res.known++
       continue
     }
-    if (gone.has(g.id)) {
+    if (ids.some((id) => gone.has(id))) {
       res.deleted.push(g.id)
       continue
     }
     const o = await nameOpening(g.moves, g.startFen).catch(() => null)
-    await db.games.add({ ...g, ...(o ? { eco: o.eco, openingName: o.name } : {}), state: analyse ? 'running' : 'pending' })
-    res.added++
+    // Noch einmal nachsehen: Ein zweiter Tab oder das automatische Laden kann schneller gewesen sein.
+    const added = await db.transaction('rw', db.games, async () => {
+      if (await db.games.get(g.id)) return false
+      await db.games.add({ ...g, ...(o ? { eco: o.eco, openingName: o.name } : {}), state: analyse ? 'running' : 'pending' })
+      return true
+    })
+    if (added) res.added++
+    else res.known++
   }
   return res
 }
 
-const VIA_PGN = 'Du kannst die Partien dort auch als PGN-Datei herunterladen und hier unter „PGN“ laden.'
+const VIA_PGN = 'Du kannst die Partien dort auch als PGN-Datei herunterladen und unter „Spielen“, „Deine Partien“ als PGN laden.'
 
 /** Netzfehler werden in verständliche Meldungen übersetzt. */
 async function get(url: string, accept: string, who: string, headers: Record<string, string> = {}): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(url, { headers: { Accept: accept, ...headers } })
+    res = await fetch(url, { cache: 'no-cache', headers: { Accept: accept, ...headers } })
   } catch {
     // Browser melden „offline“ und „Seite verweigert den Abruf“ gleich
     throw new Error(navigator.onLine === false ? 'Du bist gerade offline.' : `${who} lässt den Abruf gerade nicht zu. Versuche es später noch einmal. ${VIA_PGN}`)
@@ -87,8 +95,10 @@ async function get(url: string, accept: string, who: string, headers: Record<str
 }
 class NotFound extends Error {}
 
-export async function importLichess(user: string, max: number, analyse: boolean): Promise<ImportResult> {
+/** `since`: nur Partien ab diesem Zeitpunkt */
+export async function importLichess(user: string, max: number, analyse: boolean, since?: number): Promise<ImportResult> {
   const q = new URLSearchParams({ max: String(max), clocks: 'false', evals: 'false', opening: 'false', perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' })
+  if (since) q.set('since', String(since))
   const name = encodeURIComponent(user)
   const key = (await getSettings()).explorerToken
   let res: Response
@@ -104,17 +114,19 @@ export async function importLichess(user: string, max: number, analyse: boolean)
   return saveGames(splitPgn(await res.text()).map((p) => parseGame(p, user, 'lichess', now)), analyse)
 }
 
-export async function importChesscom(user: string, max: number, analyse: boolean): Promise<ImportResult> {
+export async function importChesscom(user: string, max: number, analyse: boolean, since = 0): Promise<ImportResult> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}`
   const { archives } = (await (await get(`${base}/games/archives`, 'application/json', 'Chess.com')).json()) as { archives: string[] }
   const now = Date.now()
   const rows: (GameRow | null)[] = []
+  let done = false
   for (const url of [...archives].reverse()) {
-    if (rows.length >= max) break
+    if (done || rows.length >= max) break
     if (!url.startsWith('https://api.chess.com/')) continue
     const { games } = (await (await get(url, 'application/json', 'Chess.com')).json()) as { games: { pgn?: string; rules: string; end_time: number }[] }
     for (const g of [...games].reverse()) {
-      if (rows.length >= max) break
+      done = g.end_time * 1000 < since
+      if (done || rows.length >= max) break
       if (g.rules !== 'chess' || !g.pgn) continue
       const r = parseGame(g.pgn, user, 'chesscom', now)
       rows.push(r && { ...r, at: g.end_time * 1000 })

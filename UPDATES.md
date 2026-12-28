@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Neu:** In den Einstellungen deinen Namen bei Lichess oder Chess.com eintragen. Neue Partien lädt die App dann immer von allein. (#13)
 - **Neu:** Seite „Üben“ mit allen Übungen, jede mit einem Bild aus einer echten Stellung. „Eigene Fehler“ hat jetzt eine eigene Seite. (#10)
 - **Geändert:** Neues Aussehen mit weißem Grund, Holzbrett und neuer Schrift. Das blaue Brett gibt es weiter in den Einstellungen. (#10)
 - **Geändert:** Das Menü hat nur noch vier Punkte: Heute, Üben, Spielen, Ich. (#10)

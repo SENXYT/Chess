@@ -18,6 +18,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 14. ☑ **Coach-System nach dem Vorbild von Chess.com** – gegen den Coach spielen mit Rückmeldung zu jedem Zug, Partie Zug für Zug mit Coach durchgehen, „Noch einmal“ und „Bester Zug“, Ziel bei Aufgaben, Coach überall antippen und wechseln
 15. ☑ **Ruhiger Aufgabenstart** – die Lösung blitzt beim Wechsel zur nächsten Aufgabe nicht mehr auf, neue Bretter stehen sofort richtig
 16. ☑ **Neues Aussehen „Brett“ und einfacheres Menü** – vier Menüpunkte, „Üben“ mit einem Bild je Bereich, „Spielen“ mit allem auf einer Seite, „Ich“ mit Fortschritt und Einstellungen, Knöpfe bei Übungen immer unten
+17. ☑ **Partien automatisch laden** – Namen bei Lichess und Chess.com einmal eintragen, neue Partien kommen dann von allein
 
 ## Entscheidungen
 - Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.

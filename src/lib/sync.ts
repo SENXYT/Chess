@@ -33,7 +33,7 @@ const LOG: Partial<Record<TableName, string>> = { attempts: 'puzzleId', ratings:
 const KEY: Partial<Record<TableName, string>> = { kv: 'key', days: 'day', sessions: 'day' }
 /** Gehören zum Gerät, nicht zum Konto */
 const LOCAL_SETTINGS = ['explorerToken', 'installedAt', 'lastBackup', 'backupSnooze'] as const
-const LOCAL_KV = new Set(['analysis:paused'])
+const LOCAL_KV = new Set(['analysis:paused', 'partien:automatisch'])
 const META = '#konto'
 const MAX_DOC = 900_000
 /** 2 = gepackt und Protokolle je Tag gebündelt */

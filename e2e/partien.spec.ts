@@ -305,3 +305,33 @@ test('Der Coach spricht mit seiner Aufnahme, auch ohne Internet', async ({ page,
   await expect.poll(played, { timeout: 15_000 }).toBeGreaterThan(0)
   await context.setOffline(false)
 })
+
+test('Name in den Einstellungen: Neue Partien kommen danach immer von allein', async ({ page }) => {
+  const game = (id: string, date: string, white: string) => `[Site "https://lichess.org/${id}"]\n[White "${white}"]\n[Black "Bert"]\n[Result "1-0"]\n[UTCDate "${date}"]\n[UTCTime "10:00:00"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`
+  let games = [game('aaaaaaaa', '2026.03.04', 'Anna')]
+  await page.route('https://lichess.org/api/games/user/**', (r) => r.fulfill({ body: games.join('\n\n'), contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' } }))
+  await page.route('https://api.chess.com/**', (r) => r.fulfill({ status: 404, body: '{}', headers: { 'access-control-allow-origin': '*' } }))
+  await ready(page)
+  await page.goto('./#/einstellungen')
+  await page.getByLabel('Name bei Lichess').fill('https://lichess.org/@/Bert')
+  await page.getByLabel('Name bei Chess.com').fill('gibtsnicht')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByText(/Zuletzt geprüft um .* Uhr: 1 neue Partie\./)).toBeVisible()
+  await expect(page.getByText('Diesen Benutzernamen gibt es bei Chess.com nicht.')).toBeVisible()
+  await expect(page.getByLabel('Name bei Lichess')).toHaveValue('Bert')
+  // Später: App neu öffnen, ohne etwas anzutippen
+  games = [game('bbbbbbbb', '2026.03.06', 'Clara'), ...games]
+  await page.evaluate(() => new Promise<void>((done) => {
+    const open = indexedDB.open('schach-trainer')
+    open.onsuccess = () => {
+      const t = open.result.transaction('kv', 'readwrite')
+      t.objectStore('kv').delete('partien:automatisch')
+      t.oncomplete = () => { open.result.close(); done() }
+    }
+  }))
+  await page.goto('./#/partien')
+  await page.reload()
+  await expect(page.getByRole('link', { name: /gegen Clara/ })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('link', { name: /gegen Anna/ })).toHaveCount(1)
+  await expect(page.getByText('Neue Partien von Bert kommen von allein.', { exact: false })).toBeVisible()
+})
