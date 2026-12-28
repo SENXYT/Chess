@@ -126,7 +126,6 @@ export default function GameDetail() {
       )}
       {!player.active && tab === 'zuege' && (
         <>
-          {evNow && <p className="-mb-1 text-[0.9375rem] text-muted">{barValue(evNow).words}</p>}
           <div className="grid grid-cols-4 gap-2">
             <Button aria-label="Voriger Fehler" disabled={!r?.moments.some((m) => m.ply + 1 < ply)} onClick={() => jump(-1)}>⏮ ??</Button>
             <Button aria-label="Zug zurück" disabled={ply === 0} onClick={() => go(ply - 1)}>◀</Button>

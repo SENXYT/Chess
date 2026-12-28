@@ -13,7 +13,6 @@ import { Actions, CloseButton, Bar, BoardLayout, Button, LinkButton, Loading, Pa
 import { openingById } from '../data/openings'
 import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
 import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
-import { sayMove } from '../lib/coach'
 import { gameComment, barValue, improvedAccuracy, withoutSolution } from '../lib/comment'
 import { logTime } from '../lib/days'
 import { db } from '../lib/db'
@@ -24,6 +23,9 @@ import { saveSettings, useSettings } from '../lib/settings'
 import { hush, prepareVoice } from '../lib/stimme'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
+
+/** Wenig Text: nur der wichtigste Grund, er steht immer zuerst. */
+const main = (reasons: string[]) => reasons.slice(0, 1).map((t) => <p key={t}>{t}</p>)
 
 /** Der eigene Fehler wird noch einmal gespielt. */
 type Retry = { hint: boolean; fb: null | { kind: 'prüfen' } | { kind: 'falsch'; move: Move; same: boolean } | { kind: 'richtig'; move: Move } }
@@ -164,7 +166,6 @@ export default function Review() {
       <>
         <CoachSays line={report.moments.length ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
           {improved.size > 0 && errors > 0 && <p>{improved.size >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${improved.size} von ${errors} besseren Zügen selbst gefunden.`}</p>}
-          {gain && <p>Mit deinen besseren Zügen wäre deine Genauigkeit höher.</p>}
         </CoachSays>
         <dl className={`grid border-t border-line pt-5 ${gain ? 'grid-cols-2' : ''}`}>
           <div><dd className="text-4xl font-bold tabular-nums">{Math.round(report.accuracy)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
@@ -200,22 +201,22 @@ export default function Review() {
     body = (
       <>
         {!fb && (
-          <CoachSays line="frage" seed={`${id}:${at}`}>
-            <p>Zug {cur.before.split(' ')[5]}: Finde einen besseren Zug.</p>
-            <p className="text-muted">Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(cur)}.</p>
+          <CoachSays line={null} seed={`${id}:${at}`}>
+            <p className="text-lg font-semibold">Zug {cur.before.split(' ')[5]}: Finde einen besseren Zug.</p>
+            <p className="text-muted">Roter Pfeil: dein Zug aus der Partie.</p>
           </CoachSays>
         )}
         {fb?.kind === 'prüfen' && <p className="text-muted">Zug wird geprüft …</p>}
         {fb?.kind === 'falsch' && !player.active && (
           <CoachNote tone="bad" title={fb.same ? 'Das war dein Zug aus der Partie' : `Das hilft nicht: ${moveWords(fb.move)}`} line="falsch" seed={`${at}${fb.move.san}`}>
             {ref.state?.reply && <p><b>Der Gegner antwortet:</b> {moveWords(ref.state.reply)}</p>}
-            {ref.state?.verdict && withoutSolution(verdictText(ref.state.verdict)).map((t) => <p key={t}>{t}</p>)}
+            {ref.state?.verdict && main(withoutSolution(verdictText(ref.state.verdict)))}
           </CoachNote>
         )}
         {fb?.kind === 'richtig' && !player.active && (
           <CoachNote tone="good" title={`Gut: ${moveWords(fb.move)}`} line={retry.hint ? 'hilfe' : 'richtig'} seed={`${id}:${at}`}>
             {best && fb.move.san !== best.san && <p>Noch etwas besser: {moveWords(best)}</p>}
-            {c.better?.why.map((t) => <p key={t}>{t}</p>)}
+            {main(c.better?.why ?? [])}
           </CoachNote>
         )}
         {player.panel}
@@ -236,9 +237,8 @@ export default function Review() {
     body = (
       <>
         {!player.active && (
-          <CoachNote tone="good" icon={CLASS_INFO.best.mark} title={`${c.mine ? 'Besser' : 'Besser für den Gegner'}: ${moveWords(b.move)}`} line={c.mine ? 'gezeigt' : null} seed={`${id}:${at}`}>
-            {!c.mine && <p>Das hier wäre besser gewesen.</p>}
-            {b.why.length ? b.why.map((t) => <p key={t}>{t}</p>) : <p>Einen einzelnen klaren Grund gibt es nicht. Sieh dir an, wie es weitergeht.</p>}
+          <CoachNote tone="good" icon={CLASS_INFO.best.mark} title={`${c.mine ? 'Besser' : 'Besser für den Gegner'}: ${moveWords(b.move)}`} seed={`${id}:${at}`}>
+            {b.why.length ? main(b.why) : <p>Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>
         )}
         {player.panel}
@@ -254,10 +254,10 @@ export default function Review() {
       <>
         {!cur && <CoachSays line={null} seed={id}><p className="font-bold">Das ist der Anfang der Partie.</p></CoachSays>}
         {cur && c && !player.active && (
-          <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} line={stop?.kind === 'genutzt' ? 'genutzt' : sayMove(c.cls, c.mine)} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
+          <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
             <p><b>{c.verdict}</b></p>
-            {withoutSolution(c.why).map((t) => <p key={t}>{t}</p>)}
-            {stop?.kind === 'eroeffnung' && <p>Hier hast du deine gelernte Eröffnung verlassen. Gelernt hast du: {report.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}.</p>}
+            {stop?.kind !== 'eroeffnung' && main(withoutSolution(c.why))}
+            {stop?.kind === 'eroeffnung' && <p>Gelernt hast du etwas anderes: {report.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}.</p>}
           </CoachNote>
         )}
         {player.panel}
@@ -277,7 +277,6 @@ export default function Review() {
   }
   return (
     <BoardLayout top={top} board={<BoardWithEval value={bar} orientation={me}>{board}</BoardWithEval>}>
-      {!player.active && <p className="-mb-1 text-[0.9375rem] text-muted">{bar.words}</p>}
       {!ended && !retry && !showBest && !player.active && <MoveStrip moves={moves} ply={at} onSelect={go} classes={report.classes} />}
       {body}
     </BoardLayout>
