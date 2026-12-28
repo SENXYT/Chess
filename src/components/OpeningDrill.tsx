@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { START_FEN, tryMove, playMoves, type Move } from '../lib/chess'
 import { db } from '../lib/db'
 import { logTime } from '../lib/days'
@@ -17,35 +17,16 @@ import { useLinePlayer } from './LinePlayer'
 
 type Feedback = { kind: 'right' } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
 
+type Others = (key: string, color: string) => { san: string; name: string }[]
+
 /** Fragt einzelne Stellungen ab. Fehler werden in derselben Einheit noch einmal gefragt. */
-export function OpeningDrill({ items, others, title, onDone, onExit }: { items: DrillItem[]; others: (key: string, color: string) => { san: string; name: string }[]; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
+export function OpeningDrill({ items, others, title, onDone, onExit }: { items: DrillItem[]; others: Others; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
   const [queue, setQueue] = useState(() => items.map((it) => ({ it, again: false })))
   const [i, setI] = useState(0)
-  const [ready, setReady] = useState(false)
-  const [fb, setFb] = useState<Feedback>(null)
-  const failed = useRef(false)
   const solved = useRef(0)
-  const t0 = useRef(performance.now())
-  const abort = useRef<AbortController | null>(null)
+  const results = useRef(new Map<DrillItem, boolean>())
   const cur = queue[i]!
   const { it } = cur
-  const player = useLinePlayer(it.color, `${i}:${fb?.kind ?? ''}`)
-  const prev = it.before.length ? playMoves(START_FEN, it.before).at(-1)! : null
-
-  useEffect(() => {
-    setReady(false)
-    setFb(null)
-    failed.current = false
-    t0.current = performance.now()
-    const t = setTimeout(() => {
-      setReady(true)
-      if (prev) play('move')
-    }, prev ? 450 : 50)
-    return () => {
-      clearTimeout(t)
-      abort.current?.abort()
-    }
-  }, [i])
 
   const next = () => {
     if (i + 1 < queue.length) setI(i + 1)
@@ -61,9 +42,8 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
       onDone({ solved: solved.current, total: items.length })
     }
   }
-  const results = useRef(new Map<DrillItem, boolean>())
 
-  const grade = async (ok: boolean) => {
+  const grade = async (ok: boolean, ms: number) => {
     if (cur.again || results.current.has(it)) return
     results.current.set(it, ok)
     if (ok) solved.current++
@@ -71,12 +51,56 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
     const payload = { opening: { color: it.color, openingId: it.openingId, key: it.key, san: it.san } }
     // Ohne Karte: eine Variante, die man laut eigener Angabe schon kann. Stimmt das, kommt sie erst spät wieder.
     if (!(await answerCard(it.id, ok ? 'good' : 'again'))) await ensureCard(it.id, 'opening', payload, ok ? 'easy' : 'again')
-    await logTime(performance.now() - t0.current)
+    await logTime(ms)
   }
+
+  return (
+    <DrillCard
+      key={i}
+      it={it}
+      again={cur.again}
+      others={others}
+      onGrade={(ok, ms) => void grade(ok, ms)}
+      onNext={next}
+      top={
+        <>
+          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
+          <div className="flex-1">
+            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
+            <Bar label="Fortschritt" value={i / queue.length} />
+          </div>
+        </>
+      }
+    />
+  )
+}
+
+/** Eine Stellung. Jede bekommt ihre eigene Karte (`key`): So kann nie die Auflösung der vorigen auf dem neuen Brett aufblitzen. */
+function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem; again: boolean; others: Others; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
+  const [ready, setReady] = useState(false)
+  const [fb, setFb] = useState<Feedback>(null)
+  const failed = useRef(false)
+  const t0 = useRef(performance.now())
+  const abort = useRef<AbortController | null>(null)
+  const player = useLinePlayer(it.color, fb?.kind)
+  const prev = it.before.length ? playMoves(START_FEN, it.before).at(-1)! : null
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setReady(true)
+      if (prev) play('move')
+    }, prev ? 450 : 50)
+    return () => {
+      clearTimeout(t)
+      abort.current?.abort()
+    }
+  }, [])
+
+  const grade = (ok: boolean) => onGrade(ok, performance.now() - t0.current)
 
   const onMove = async (m: Move) => {
     if (m.san === it.san) {
-      if (!failed.current) void grade(true)
+      if (!failed.current) grade(true)
       play('good')
       setFb({ kind: 'right' })
       return
@@ -97,35 +121,27 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
     if (verdict?.good) setFb({ kind: 'other', move: m, text: 'Auch gut, aber nicht in deinem Repertoire.' })
     else {
       failed.current = true
-      void grade(false)
+      grade(false)
       play('bad')
       setFb({ kind: 'wrong', move: m, verdict })
     }
   }
   const reveal = () => {
     failed.current = true
-    void grade(false)
+    grade(false)
     setFb({ kind: 'wrong', move: null })
   }
-  useKeys({ Enter: fb?.kind === 'right' ? next : undefined, Space: fb?.kind === 'right' ? next : undefined })
+  useKeys({ Enter: fb?.kind === 'right' ? onNext : undefined, Space: fb?.kind === 'right' ? onNext : undefined })
 
   const target = tryMove(it.fen, it.san)!
   const right = fb?.kind === 'right'
   const words = moveWords(target)
   return (
     <BoardLayout
-      top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
-            <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
-        </>
-      }
+      top={top}
       task={
         <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)}>
-          <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{cur.again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
+          <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
         </Task>
       }
       board={
@@ -157,7 +173,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
         </div>
       )}
       {right && <CoachNote tone="good" line="richtig" seed={it.fen} title={`Richtig: ${words}`}><p>{it.why}</p></CoachNote>}
-      {right ? <Button variant="primary" onClick={next}>Weiter</Button> : fb?.kind !== 'wrong' && <Button variant="ghost" onClick={reveal}>Weiß ich nicht</Button>}
+      {right ? <Button variant="primary" onClick={onNext}>Weiter</Button> : fb?.kind !== 'wrong' && <Button variant="ghost" onClick={reveal}>Weiß ich nicht</Button>}
     </BoardLayout>
   )
 }

@@ -26,10 +26,13 @@ export function useLinePlayer(me: Color, resetKey: unknown) {
   const [line, setLine] = useState<PlayLine | null>(null)
   const [i, setI] = useState(0)
   const [auto, setAuto] = useState(false)
-  useEffect(() => {
+  // Gleich beim Zeichnen zurücksetzen, nicht danach: Sonst steht die alte Vorführung noch einen Augenblick auf dem Brett.
+  const [key, setKey] = useState(resetKey)
+  if (key !== resetKey) {
+    setKey(resetKey)
     setLine(null)
     setAuto(false)
-  }, [resetKey])
+  }
   const moves = useMemo(() => (line ? playMoves(line.fen, line.moves.slice(0, line.max ?? 7)) : []), [line])
   const go = (n: number) => {
     const m = moves[n - 1]
