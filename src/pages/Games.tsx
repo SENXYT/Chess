@@ -2,14 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
-import { useCoach } from '../components/Coach'
-import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
+import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { queueGames, runQueue } from '../lib/analysis'
-import { coachById } from '../lib/coach'
-import { db, type GameRow, type SrsCard } from '../lib/db'
+import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
-import { dueCards, mistakeGroups } from '../lib/srs'
 import { deleteGames, forgetDeleted } from '../lib/sync'
 import { formatDate } from '../lib/time'
 
@@ -81,60 +78,9 @@ function ImportPanel({ main }: { main: boolean }) {
   )
 }
 
-const ROUNDS = [5, 10, 20, 0] as const
-
-/** Eigene Fehler: selbst wählen, wie viele, und wegwerfen, was man nicht will. */
-function OwnMistakes({ cards, due }: { cards: SrsCard[]; due: number }) {
-  const s = useSettings()
-  const [tidy, setTidy] = useState(false)
-  const [ask, setAsk] = useState<{ ids: string[]; what: string } | null>(null)
-  if (!s) return null
-  if (!cards.length) return <p className="text-muted">Sobald eine deiner Partien analysiert ist, werden deine Fehler hier zu Übungen.</p>
-  const g = mistakeGroups(cards, Date.now())
-  /** Nur Mengen anbieten, die es auch gibt */
-  const sizes = ROUNDS.filter((v) => v === 0 || v < due)
-  const size = sizes.includes(s.mistakeRound) ? s.mistakeRound : 0
-  const n = size || due
-  return (
-    <div className="space-y-3">
-      {due > 0 ? (
-        <>
-          <p className="text-muted">{sizes.length > 1 ? 'Wie viele möchtest du üben? Die teuersten kommen zuerst.' : 'Finde diesmal den besseren Zug.'}</p>
-          {sizes.length > 1 && <Segmented label="Fehler je Runde" value={size} onChange={(mistakeRound) => void saveSettings({ mistakeRound })} options={sizes.map((v) => ({ value: v, label: v ? String(v) : `Alle ${due}` }))} />}
-          <LinkButton to="/partien/fehler" variant="primary" className="w-full">{n === 1 ? 'Eine Stellung üben' : `${n} Stellungen üben`}</LinkButton>
-        </>
-      ) : (
-        <>
-          <p className="text-muted">Für heute hast du alle geübt. Du kannst trotzdem weitermachen.</p>
-          <LinkButton to="/partien/fehler">Noch ein paar üben</LinkButton>
-        </>
-      )}
-      {!tidy ? (
-        <p className="text-sm text-muted">{cards.length} gespeichert · <button className="min-h-8 font-semibold text-accent underline" onClick={() => setTidy(true)}>Übungen löschen</button></p>
-      ) : ask ? (
-        <div className="space-y-2">
-          <Note tone="warn" title={ask.ids.length === 1 ? 'Eine Übung löschen?' : `${ask.ids.length} Übungen löschen?`}>{ask.what} Deine Partien und ihre Analyse bleiben.</Note>
-          <div className="flex gap-2">
-            <Button variant="danger" onClick={() => void db.cards.bulkDelete(ask.ids).then(() => { setAsk(null); setTidy(false) })}>Löschen</Button>
-            <Button onClick={() => setAsk(null)}>Abbrechen</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-2">
-          {g.klein.length > 0 && <Button onClick={() => setAsk({ ids: g.klein, what: 'Weg kommen nur kleinere Fehler, die Patzer bleiben.' })}>Nur kleine Fehler ({g.klein.length})</Button>}
-          {g.alt.length > 0 && <Button onClick={() => setAsk({ ids: g.alt, what: 'Weg kommt alles, was älter als 30 Tage ist.' })}>Älter als 30 Tage ({g.alt.length})</Button>}
-          <Button onClick={() => setAsk({ ids: g.alle, what: 'Weg kommen alle Übungen aus deinen Partien.' })}>Alle ({g.alle.length})</Button>
-          <Button variant="ghost" onClick={() => setTidy(false)}>Doch nicht</Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 const MONTH = 30 * 86_400_000
 
 export default function Games() {
-  const coach = useCoach()
   /** null = normale Liste, sonst die zum Löschen markierten Partien */
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [sure, setSure] = useState(false)
@@ -153,32 +99,16 @@ export default function Games() {
     games: await db.games.orderBy('at').reverse().limit(limit).toArray(),
     total: await db.games.count(),
     pending: await db.games.where('state').equals('pending').primaryKeys(),
-    due: (await dueCards(['mistake'])).length,
-    cards: await db.cards.where('kind').equals('mistake').toArray(),
   }), [limit])
   if (!data) return <Loading />
   return (
-    <Page title="Partien">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
-          <AnalysisStatus />
-          <Panel title="Aus eigenen Fehlern lernen">
-            <OwnMistakes cards={data.cards} due={data.due} />
-          </Panel>
-          <Panel title="Spielen und ausprobieren">
-            <div className="grid grid-cols-1 gap-2">
-              <LinkButton to="/partien/computer">{coach ? `Gegen ${coachById(coach).name} spielen` : 'Gegen den Computer spielen'}</LinkButton>
-              <LinkButton to="/endspiele">Endspiele üben</LinkButton>
-              <LinkButton to="/analyse">Analysebrett</LinkButton>
-            </div>
-          </Panel>
-          <ImportPanel main={!data.due} />
-        </div>
+    <Page title="Partien" back="/spielen">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-8 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
           {data.games.length === 0 && <p className="text-muted">Noch keine Partien. Lade welche von Lichess oder Chess.com, oder spiele gegen den Computer.</p>}
           {gone > 0 && !picked && <div className="mb-3"><Note tone="good" title={gone === 1 ? 'Eine Partie gelöscht' : `${gone} Partien gelöscht`} /></div>}
           {picked && (
-            <div className="sticky top-0 z-10 -mx-1 mb-2 space-y-2 border-b border-line bg-surface px-1 py-2">
+            <div className="sticky top-0 z-10 mb-2 space-y-2 border-b border-line bg-bg py-2">
               <p className="font-semibold">Was möchtest du löschen?</p>
               <div className="flex flex-wrap gap-2">
                 <Button className="!min-h-10 !text-sm" onClick={() => void db.games.toCollection().primaryKeys().then(pick)}>Alle</Button>
@@ -196,7 +126,7 @@ export default function Games() {
           <ul className="divide-y divide-line">
             {data.games.map((g) => {
               const o = outcomeOf(g)
-              const cls = 'flex min-h-16 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-accent-soft'
+              const cls = 'flex min-h-18 w-full items-center gap-3 py-2 text-left hover:bg-sunken'
               const row = (
                 <>
                   <span aria-hidden className={`w-6 text-center text-lg font-bold ${MARK[o][1]}`}>{MARK[o][0]}</span>
@@ -225,6 +155,10 @@ export default function Games() {
           </ul>
           {data.total > limit && <Button className="mt-3" onClick={() => setLimit(limit + 30)}>Mehr anzeigen</Button>}
         </Panel>
+        <div className={data.total ? 'lg:order-2' : 'order-first lg:order-2'}>
+          <AnalysisStatus />
+          <ImportPanel main={!data.total} />
+        </div>
       </div>
     </Page>
   )

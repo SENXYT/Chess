@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { CoachSays } from '../components/Coach'
+import { Crop } from '../components/Crop'
 import { ComputerGame } from '../components/ComputerGame'
 import { EndgamePlay } from '../components/EndgamePlay'
 import { LearnLine } from '../components/LearnLine'
 import { MistakeRun } from '../components/MistakeRun'
 import { OpeningDrill } from '../components/OpeningDrill'
 import { PuzzleRun, type RunSummary } from '../components/PuzzleRun'
-import { Bar, Button, Loading } from '../components/ui'
+import { Button, CloseButton, Loading } from '../components/ui'
 import { useKeys } from '../components/useKeys'
+import type { Picture } from '../data/bilder'
 import { START_FEN } from '../lib/chess'
 import { db, type Puzzle, type SrsCard } from '../lib/db'
 import { loadCurrent, saveCurrent, type CurrentGame } from '../lib/games-store'
 import { dueOpeningItems, loadRepertoire, type Repertoire } from '../lib/openings-store'
+import { blockPicture } from '../lib/picture'
 import type { Block } from '../lib/plan'
 import { findPuzzles, mixedSet, recentIds, shuffle } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
@@ -38,6 +41,13 @@ export default function Training() {
   }
   useEffect(() => void refresh(), [])
   const block = session?.plan.blocks.find((b) => !session.done.includes(b.id))
+  const [picture, setPicture] = useState<Picture | null>(null)
+  useEffect(() => {
+    let live = true
+    setPicture(null)
+    if (block) void blockPicture(block).then((p) => live && setPicture(p))
+    return () => { live = false }
+  }, [block?.id])
   const home = () => nav('/')
   const start = () => { setLast(null); setRunning(true) }
   useKeys({ Enter: session && !running ? (block ? start : home) : undefined })
@@ -56,28 +66,30 @@ export default function Training() {
   const total = session.plan.blocks.length
   const n = session.done.length
   return (
-    <div className="mx-auto flex min-h-[85dvh] max-w-md flex-col gap-5 p-5">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-6 pt-3">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" className="!px-2 text-xl" aria-label="Zur Startseite" onClick={home}>✕</Button>
-        <div className="flex-1"><Bar label="Fortschritt des Trainings" value={n / total} /></div>
-        <span className="text-sm tabular-nums text-muted">{n} / {total}</span>
+        <CloseButton label="Zur Startseite" onClick={home} />
+        <div role="progressbar" aria-label="Fortschritt des Trainings" aria-valuenow={n} aria-valuemin={0} aria-valuemax={total} className="flex flex-1 gap-1">
+          {session.plan.blocks.map((b, i) => <span key={b.id} className={`h-1 flex-1 rounded-full ${i < n ? 'bg-accent' : i === n ? 'bg-ink' : 'bg-line'}`} />)}
+        </div>
       </div>
       {isComplete(session) || !block ? (
         <div className="flex flex-1 flex-col justify-center gap-4">
-          <h1 className="text-3xl font-extrabold">Training geschafft</h1>
+          <h1 className="text-4xl font-bold leading-tight">Training geschafft</h1>
           <CoachSays line="geschafft" seed={session.day + session.plan.round} mood="froh" />
           <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}Was noch nicht saß, kommt morgen von allein wieder.</p>
           <ul className="space-y-1">{session.plan.blocks.map((b) => <li key={b.id}><span aria-hidden className="mr-2 font-bold text-good">✓</span>{b.title}</li>)}</ul>
           <Button variant="primary" className="min-h-14" onClick={home}>Fertig</Button>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col justify-center gap-4">
+        <div className="flex flex-1 flex-col gap-4">
+          {picture && <div className="-mx-6 mb-2 mt-2 lg:mx-0"><Crop key={block.id} picture={picture} cols={5} rows={3} className="lg:rounded-xl" /></div>}
           {last && last.total > 0 && <p className="font-semibold text-good">✓ {last.solved} von {last.total} geschafft</p>}
           <p className="text-muted">{n === 0 ? 'Zuerst' : n === total - 1 ? 'Zum Schluss' : 'Als Nächstes'}, etwa {block.minutes} {block.minutes === 1 ? 'Minute' : 'Minuten'}</p>
-          <h1 className="text-4xl font-extrabold leading-tight">{block.title}</h1>
+          <h1 className="text-4xl font-bold leading-tight">{block.title}</h1>
           <p className="text-lg"><b>Warum heute:</b> {block.why}</p>
-          <Button variant="primary" className="min-h-14 !text-lg" onClick={start}>Los geht’s</Button>
-          <Button variant="ghost" onClick={() => void done(null)}>Diesen Block auslassen</Button>
+          <Button variant="primary" className="mt-auto min-h-14 !text-lg" onClick={start}>Los geht’s</Button>
+          <Button onClick={() => void done(null)}>Diesen Block auslassen</Button>
         </div>
       )}
     </div>

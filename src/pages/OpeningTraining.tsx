@@ -4,7 +4,7 @@ import { LearnLine } from '../components/LearnLine'
 import { OpeningDrill } from '../components/OpeningDrill'
 import { PlayGame, type BookMove } from '../components/PlayGame'
 import type { RunSummary } from '../components/PuzzleRun'
-import { Button, LinkButton, Loading } from '../components/ui'
+import { Button, Finish, LinkButton, Loading } from '../components/ui'
 import { START_FEN } from '../lib/chess'
 import { db } from '../lib/db'
 import { storeComputerGame } from '../lib/games-store'
@@ -48,11 +48,10 @@ export function DrillPage() {
   if (!data) return <Loading />
   if (done || !data.items.length)
     return (
-      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-3xl font-bold">{done ? `${done.solved} von ${done.total} gewusst` : 'Heute ist nichts fällig'}</h1>
+      <Finish title={done ? `${done.solved} von ${done.total} gewusst` : 'Heute ist nichts fällig'}>
         <p className="text-muted">{done ? (done.solved === done.total ? 'Die Abstände bis zur nächsten Abfrage werden länger.' : 'Was nicht saß, kommt morgen wieder.') : 'Lerne eine neue Variante oder komm morgen wieder.'}</p>
         <Button variant="primary" onClick={back}>Fertig</Button>
-      </div>
+      </Finish>
     )
   return <OpeningDrill items={data.items} others={otherMoves(data.rep)} title="Abfragen" onDone={setDone} onExit={back} />
 }

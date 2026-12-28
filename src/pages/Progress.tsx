@@ -1,8 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { LineChart } from '../components/Charts'
+import { Link } from 'react-router-dom'
+import { LineChart, Spark } from '../components/Charts'
 import { CoachSays } from '../components/Coach'
 import { Bar, LinkButton, Loading, Page, Panel, Segmented } from '../components/ui'
+import { Crop } from '../components/Crop'
+import { GABEL, type Picture } from '../data/bilder'
 import { openingById } from '../data/openings'
 import { THEMES } from '../data/themes'
 import type { Say } from '../lib/coach'
@@ -10,6 +13,7 @@ import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
 import { mean } from '../lib/eval'
 import { loadRepertoire } from '../lib/openings-store'
+import { puzzlePicture } from '../lib/picture'
 import { themeStats } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
 import { getSettings } from '../lib/settings'
@@ -27,14 +31,20 @@ export default function Progress() {
   const [view, setView] = useState<View>('ueberblick')
   const d = useLiveQuery(async () => {
     const [attempts, games, ratings, days, rep, s] = await Promise.all([db.attempts.toArray(), db.games.toArray(), db.ratings.orderBy('at').toArray(), db.days.toArray(), loadRepertoire(), getSettings()])
-    return { attempts, games, ratings, days, rep, rating: (await currentRating(s.startRating)).rating }
+    const rating = (await currentRating(s.startRating)).rating
+    const weak = enoughData(attempts, games) ? findWeaknesses(attempts, games, rating).slice(0, 3) : null
+    // Bild zur größten Schwäche: eine eigene Aufgabe, in der genau dieses Motiv vorkam
+    const key = weak?.[0]?.kind === 'motif' ? weak[0].key : null
+    const own = key ? await db.cards.where('kind').equals('puzzle').filter((c) => !!c.puzzle?.themes.includes(key)).first() : undefined
+    const picture: Picture | null = puzzlePicture(own) ?? (key === 'fork' ? GABEL : null)
+    return { attempts, games, ratings, days, rep, rating, weak, picture }
   }, [])
   if (!d) return <Loading />
   const now = Date.now()
   const active = d.days.filter((x) => x.planDone || x.seconds >= MIN_SECONDS).map((x) => x.day)
   const c = consistency(d.games)
   const done = analysedByDate(d.games)
-  const weak = enoughData(d.attempts, d.games) ? findWeaknesses(d.attempts, d.games, d.rating).slice(0, 3) : null
+  const weak = d.weak
   const rating = ratingByDay(d.ratings)
   const stats = [...themeStats(d.attempts).values()].filter((x) => x.tries >= MIN_TRIES)
   const phase = (p: 'opening' | 'middlegame' | 'endgame') => done.slice(-20).map((g) => g.report!.phaseAccuracy[p]).filter((x): x is number => x !== null)
@@ -48,39 +58,57 @@ export default function Progress() {
   const trend: Say = !c ? 'wenig' : !c.before ? 'stand' : Math.abs(c.now.blunders - c.before.blunders) < 0.3 ? 'gleich' : c.now.blunders < c.before.blunders ? 'besser' : 'schlechter'
   const top = weak?.[0]
   const first = rating[0]?.rating
-  const big = (value: string, label: string, note?: string) => (
-    <div className="px-2 py-1 text-center">
-      <dd className="display text-3xl font-extrabold tabular-nums sm:text-4xl">{value}</dd>
-      <dt className="text-sm leading-tight text-muted">{label}</dt>
-      {note && <dd className="mt-1 text-sm">{note}</dd>}
+  const gain = first === undefined ? 0 : Math.round(d.rating) - Math.round(first)
+  const figure = (value: string, label: string, note?: string) => (
+    <div>
+      <dd className="text-[2rem] font-bold leading-tight tabular-nums">{value}</dd>
+      <dt className="leading-snug text-muted">{label}</dt>
+      {note && <dd className="text-[0.9375rem] text-muted">{note}</dd>}
     </div>
   )
 
   return (
-    <Page title="Fortschritt">
-      <div className="mx-auto max-w-2xl space-y-4">
+    <Page
+      title="Ich"
+      actions={
+        <Link to="/einstellungen" aria-label="Einstellungen" className="-mr-2.5 inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-sunken">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /></svg>
+        </Link>
+      }
+    >
+      <div className="mx-auto max-w-2xl space-y-6 lg:mx-0">
         <Segmented<View> label="Ansicht" value={view} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'partien', label: 'Partien' }, { value: 'taktik', label: 'Taktik' }, { value: 'eroeffnungen', label: 'Eröffnung' }]} />
         {view === 'ueberblick' && (
           <>
+            <section>
+              <h2 className="text-muted">Taktikwertung</h2>
+              <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[4rem] font-bold leading-none tracking-tight tabular-nums">{Math.round(d.rating)}</span>{rating.length >= 2 && gain !== 0 && <span className={`font-semibold ${gain > 0 ? 'text-good' : 'text-muted'}`}>{Math.abs(gain)} {gain > 0 ? 'mehr' : 'weniger'} seit Beginn</span>}</p>
+              {rating.length >= 2 ? <Spark label="Verlauf deiner Taktikwertung" values={rating.slice(-60).map((r) => r.rating)} /> : <p className="mt-3 text-[0.9375rem] text-muted">Der Verlauf erscheint, sobald du an zwei Tagen Aufgaben gelöst hast.</p>}
+            </section>
+            <dl className="grid grid-cols-2 gap-4">
+              {figure(c ? de(c.now.blunders) : '–', 'Patzer pro Partie', c ? undefined : 'Noch zu wenig Daten')}
+              {figure(String(active.length), active.length === 1 ? 'Trainingstag' : 'Trainingstage', n >= 2 ? `${n} in Folge` : undefined)}
+            </dl>
             <CoachSays once line={trend} seed={done.length} mood={trend === 'besser' ? 'froh' : 'normal'}>
               {c?.before && trend !== 'gleich' && <p>Zuletzt {de(c.now.blunders)} Patzer pro Partie, in den {c.before.games} Partien davor {de(c.before.blunders)}.</p>}
-              {!c && <p>Ab {MIN_GAMES} analysierten Partien siehst du hier mehr. Bisher: {done.length}.</p>}
+              {!c && <p className="text-muted">Ab {MIN_GAMES} analysierten Partien siehst du hier mehr. Bisher: {done.length}.</p>}
             </CoachSays>
-            <dl className="grid grid-cols-3 divide-x-2 divide-line rounded-lg bg-surface py-4">
-              {big(String(Math.round(d.rating)), 'Taktikwertung', rating.length >= 2 && first !== undefined ? `${d.rating >= first ? '+' : '−'}${Math.abs(Math.round(d.rating) - Math.round(first))} seit Beginn` : undefined)}
-              {big(c ? de(c.now.blunders) : '–', 'Patzer pro Partie', c ? undefined : 'Noch zu wenig Daten')}
-              {big(String(active.length), active.length === 1 ? 'Trainingstag' : 'Trainingstage', n >= 2 ? `${n} in Folge` : undefined)}
-            </dl>
             {top ? (
-              <Panel title={`Das bringt dir am meisten: ${top.title}`}>
-                <p className="mb-4 text-muted">{top.why}</p>
-                <LinkButton to={top.to} variant="primary" className="w-full">Jetzt trainieren</LinkButton>
-              </Panel>
+              <section className="flex items-start gap-4 rounded-2xl bg-sunken p-4">
+                {d.picture && <span className="w-28 shrink-0"><Crop picture={d.picture} cols={3} rows={3} className="rounded-lg" /></span>}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.9375rem] text-muted">Das bringt dir am meisten</p>
+                  <h2 className="text-xl font-semibold leading-snug">{top.title}</h2>
+                  <p className="mb-3 mt-1 text-[0.9375rem] leading-snug text-muted">{top.why}</p>
+                  <LinkButton to={top.to} variant="primary">Jetzt trainieren</LinkButton>
+                </div>
+              </section>
             ) : (
-              <Panel title="Dein nächster Schritt">
-                <p className="mb-4 text-muted">{weak ? 'Im Moment fällt nichts deutlich ab. Mach mit dem Tagesplan weiter.' : `Um deine größte Schwäche zu finden, braucht die App etwa 30 gelöste Aufgaben oder ${MIN_GAMES} analysierte Partien.`}</p>
-                <LinkButton to="/" variant="primary" className="w-full">Zum Tagesplan</LinkButton>
-              </Panel>
+              <section className="rounded-2xl bg-sunken p-5">
+                <h2 className="text-xl font-semibold leading-snug">Dein nächster Schritt</h2>
+                <p className="mb-4 mt-1 text-muted">{weak ? 'Im Moment fällt nichts deutlich ab. Mach mit dem Tagesplan weiter.' : `Um deine größte Schwäche zu finden, braucht die App etwa 30 gelöste Aufgaben oder ${MIN_GAMES} analysierte Partien.`}</p>
+                <LinkButton to="/" variant="primary">Zum Tagesplan</LinkButton>
+              </section>
             )}
           </>
         )}
@@ -133,7 +161,7 @@ export default function Progress() {
           ) : (
             <ol className="grid grid-cols-1 gap-3 ">
               {weak.map((w, i) => (
-                <li key={w.key} className="flex flex-col gap-2 rounded-xl bg-sunken p-3">
+                <li key={w.key} className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
                   <p className="font-bold">{i + 1}. {w.title}</p>
                   <p className="flex-1 text-muted">{w.why}</p>
                   <LinkButton to={w.to} >Jetzt trainieren</LinkButton>

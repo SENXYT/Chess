@@ -39,11 +39,13 @@ export interface Settings {
   installedAt: number
   backupSnooze: number
   autoAnalyse: boolean
+  /** Fassung des Aussehens. Fehlt sie, stammt der Stand aus der Zeit, als „Schiefer“ die Vorgabe war. */
+  look: number
 }
 
 export const DEFAULTS: Settings = {
   theme: 'auto',
-  board: 'schiefer',
+  board: 'holz',
   pieces: 'cburnett',
   sound: true,
   minutes: 20,
@@ -70,11 +72,15 @@ export const DEFAULTS: Settings = {
   installedAt: 0,
   backupSnooze: 0,
   autoAnalyse: true,
+  look: 2,
 }
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings')
-  const s = { ...DEFAULTS, ...((row?.value as Partial<Settings>) ?? {}) }
+  const old = (row?.value as Partial<Settings>) ?? {}
+  const s = { ...DEFAULTS, ...old }
+  // Einmalig auf das neue Holzbrett umstellen. Wer Schiefer lieber mag, wählt es danach wieder und behält es.
+  if (!old.look && old.board === 'schiefer') s.board = 'holz'
   // Frühere Fassung kannte auch „nur bei Partien“
   return s.voice === 'tippen' ? s : { ...s, voice: 'immer' }
 }

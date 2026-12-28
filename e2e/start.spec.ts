@@ -73,7 +73,7 @@ test('Eigene Fehler: Die nächste Aufgabe zeigt vorab weder Lösung noch alte Vo
     }))
     await new Promise((r) => { t.oncomplete = r })
   }, tasks)
-  await page.goto('./#/partien')
+  await page.goto('./#/ueben/fehler')
   await page.getByRole('link', { name: '2 Stellungen üben' }).click()
   await expect(page.getByText('1 / 2')).toBeVisible()
   const now = (await page.locator('.board').first().getAttribute('data-fen'))!

@@ -13,7 +13,7 @@ import { moveWords } from '../lib/words'
 import { Board, type Arrow } from './Board'
 import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
-import { BoardLayout, Button } from './ui'
+import { Actions, BoardLayout, Button } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
 import { useRefutation } from './useRefutation'
@@ -151,11 +151,11 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
   return (
     <BoardLayout
       top={top}
-      task={
+      task={(quick || (phase !== 'wrong' && !over)) && (
         <Task title={goal} say={quick ? undefined : `${goal}.`} flash={!quick && idx > 1 && phase !== 'wrong' && !over ? { tone: 'good', text: 'Richtig, weiter so.' } : undefined} side={phase === 'intro' ? { ...moveSide(me), text: 'Der Gegner zieht …' } : moveSide(me)}>
           {!quick && <p>{reason ?? 'Rechne in Ruhe. Tempo bringt keine Punkte.'}</p>}
         </Task>
-      }
+      )}
       board={
         <Board
           fen={phase === 'wrong' && wrong ? wrong.after : pos.fen}
@@ -201,29 +201,29 @@ export function PuzzleSolve({ puzzle, top, onResult, onNext, quick, reason, next
           ▶ {over ? 'Lösung Zug für Zug ansehen' : 'Zeigen, wie es weitergeht'}
         </Button>
       )}
-      {!quick && (
-        <div className="flex flex-wrap gap-2">
-          {phase === 'solve' && (
-            <>
-              <Button disabled={hints >= 3} onClick={hint}>{['Hinweis: Motiv', 'Hinweis: Figur', 'Hinweis: Zug', 'Kein Hinweis mehr'][hints]}</Button>
-              <Button variant="ghost" onClick={showSolution}>Lösung zeigen</Button>
-            </>
-          )}
-          {phase === 'wrong' && (
-            <>
-              <Button variant="primary" className="flex-1" onClick={retry}>Noch einmal versuchen</Button>
-              <Button onClick={() => { retry(); showSolution() }}>Lösung zeigen</Button>
-            </>
-          )}
-          {over && <Button variant="primary" className="flex-1" onClick={onNext}>{nextLabel}</Button>}
-        </div>
-      )}
       {over && !quick && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           <span>Schwierigkeit {puzzle.rating}</span>
           {delta !== null && <span className="font-bold text-ink">Deine Wertung {delta >= 0 ? '+' : '−'}{Math.abs(delta)}</span>}
           <Link className="inline-flex min-h-11 items-center font-semibold text-accent underline" to={`/analyse?fen=${encodeURIComponent(start.current.after)}&seite=${me}`}>Auf dem Analysebrett ansehen</Link>
         </p>
+      )}
+      {!quick && (
+        <Actions>
+          {phase === 'solve' && (
+            <>
+              <Button disabled={hints >= 3} onClick={hint}>{['Hinweis: Motiv', 'Hinweis: Figur', 'Hinweis: Zug', 'Kein Hinweis mehr'][hints]}</Button>
+              <Button onClick={showSolution}>Lösung zeigen</Button>
+            </>
+          )}
+          {phase === 'wrong' && (
+            <>
+              <Button onClick={() => { retry(); showSolution() }}>Lösung zeigen</Button>
+              <Button variant="primary" onClick={retry}>Noch einmal versuchen</Button>
+            </>
+          )}
+          {over && <Button variant="primary" onClick={onNext}>{nextLabel}</Button>}
+        </Actions>
       )}
     </BoardLayout>
   )

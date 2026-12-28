@@ -55,7 +55,7 @@ test('Erster Start: Einstufung, dann eine Trainingseinheit mit Unterbrechung', a
   }
   await expect(page.getByText(/Deine Taktikwertung startet bei/)).toBeVisible()
   await page.getByRole('button', { name: 'Zum heutigen Training' }).click()
-  await page.getByRole('button', { name: 'Heutiges Training starten' }).click()
+  await page.getByRole('button', { name: 'Training starten' }).click()
   let trained = false
   for (let n = 0; n < 8; n++) {
     await expect(page.getByText(/Warum heute:|Training geschafft/)).toBeVisible()

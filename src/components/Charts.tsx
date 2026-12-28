@@ -75,7 +75,7 @@ export function EvalChart({ wins, ply, moments, onSelect }: { wins: number[]; pl
         ref={ref}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-24 w-full cursor-pointer touch-pan-y rounded-lg border border-line bg-[#1b2745]"
+        className="h-24 w-full cursor-pointer touch-pan-y rounded-lg border border-line bg-[#2a2622]"
         role="slider"
         aria-label="Bewertungsverlauf der Partie"
         aria-valuemin={0}
@@ -85,9 +85,9 @@ export function EvalChart({ wins, ply, moments, onSelect }: { wins: number[]; pl
         onPointerDown={at}
         onPointerMove={(e) => e.buttons > 0 && at(e)}
       >
-        <polygon points={`0,${H} ${wins.map((w, i) => `${x(i)},${y(w)}`).join(' ')} ${W},${H}`} fill="#f3f6fb" />
-        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="#7c95b8" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} stroke="#dba400" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        <polygon points={`0,${H} ${wins.map((w, i) => `${x(i)},${y(w)}`).join(' ')} ${W},${H}`} fill="#f5f3ef" />
+        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="#9a8f80" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} stroke="#3f9d66" strokeWidth="3" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="relative h-5" aria-hidden>
         {moments.map((m) => (
@@ -96,5 +96,19 @@ export function EvalChart({ wins, ply, moments, onSelect }: { wins: number[]; pl
       </div>
       <figcaption className="text-sm text-muted">Hell = Weiß, dunkel = Schwarz. Tippe hinein, um den Zug zu sehen.</figcaption>
     </figure>
+  )
+}
+
+/** Verlauf auf einen Blick: nur die Linie und der Stand von heute. Die genauen Werte stehen in `LineChart`. */
+export function Spark({ values, label }: { values: number[]; label: string }) {
+  const W = 348, H = 150, lo = Math.min(...values), span = Math.max(20, Math.max(...values) - lo)
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * (W - 12) + 3, H - 14 - ((v - lo) / span) * (H - 30)] as const)
+  const [x, y] = pts.at(-1)!
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: von ${Math.round(values[0]!)} auf ${Math.round(values.at(-1)!)}`} className="mt-4 w-full">
+      <path d={`M0 ${H - 1}H${W}`} stroke="var(--line)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <polyline points={pts.map((q) => q.join(',')).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x} cy={y} r="4" fill="var(--accent)" />
+    </svg>
   )
 }

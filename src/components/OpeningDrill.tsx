@@ -10,7 +10,7 @@ import type { DrillItem } from '../lib/repertoire'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
-import { Bar, BoardLayout, Button, Note } from './ui'
+import { Actions, BoardLayout, Button, Note, RunTop } from './ui'
 import type { RunSummary } from './PuzzleRun'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
@@ -63,13 +63,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
       onGrade={(ok, ms) => void grade(ok, ms)}
       onNext={next}
       top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
-            <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
-        </>
+        <RunTop title={title} i={i} total={queue.length} onExit={onExit} />
       }
     />
   )
@@ -139,11 +133,11 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
   return (
     <BoardLayout
       top={top}
-      task={
+      task={!right && (
         <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)}>
           <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
         </Task>
-      }
+      )}
       board={
         <Board
           fen={right ? target.after : ready || !prev ? it.fen : prev.before}
@@ -173,7 +167,7 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
         </div>
       )}
       {right && <CoachNote tone="good" line="richtig" seed={it.fen} title={`Richtig: ${words}`}><p>{it.why}</p></CoachNote>}
-      {right ? <Button variant="primary" onClick={onNext}>Weiter</Button> : fb?.kind !== 'wrong' && <Button variant="ghost" onClick={reveal}>Weiß ich nicht</Button>}
+      {right ? <Actions><Button variant="primary" onClick={onNext}>Weiter</Button></Actions> : fb?.kind !== 'wrong' && <Actions><Button onClick={reveal}>Weiß ich nicht</Button></Actions>}
     </BoardLayout>
   )
 }

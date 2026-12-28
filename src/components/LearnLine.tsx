@@ -8,7 +8,7 @@ import { moveWords } from '../lib/words'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
-import { Bar, BoardLayout, Button, Note } from './ui'
+import { Actions, Bar, BoardLayout, Button, CloseButton, Note } from './ui'
 import { useKeys } from './useKeys'
 
 /** Runde 1: Züge mit Pfeil und Erklärung nachspielen. Runde 2: dieselbe Variante aus dem Kopf. */
@@ -70,9 +70,9 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
     <BoardLayout
       top={
         <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
+          <CloseButton onClick={onExit} />
           <div className="flex-1">
-            <p className="text-sm font-semibold">{line.name}<span className="float-right text-muted">{round === 1 ? 'Ansehen' : 'Aus dem Kopf'}</span></p>
+            <p className="mb-1.5 text-sm font-semibold">{line.name}<span className="float-right font-normal text-muted">{round === 1 ? 'Ansehen' : 'Aus dem Kopf'}</span></p>
             <Bar label="Fortschritt" value={(i + (round > 1 ? steps.length : 0)) / (steps.length * 2)} />
           </div>
         </>
@@ -98,7 +98,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       {round === 1 && i === 0 && <p className="text-muted">{line.when}</p>}
       {step?.mine && round === 1 && <p className="text-lg">{step.why}</p>}
       {step && !step.mine && (step.why ? <p>{step.why}</p> : lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>)}
-      {round === 1 && i <= 2 && <Button variant="ghost" className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
+      {round === 1 && i <= 2 && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (
         <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>
           <p>Hier kommt: {words}. {step.why}</p>
@@ -107,7 +107,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       {!step && round === 1 && (
         <>
           <Note tone="info" title="Das war die ganze Variante">Jetzt spielst du sie noch einmal, ohne Pfeile.</Note>
-          <Button variant="primary" onClick={startRecall}>Aus dem Kopf spielen</Button>
+          <Actions><Button variant="primary" onClick={startRecall}>Aus dem Kopf spielen</Button></Actions>
         </>
       )}
       {round === 3 && (
@@ -115,7 +115,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
           <CoachNote tone="good" title="Variante gelernt" line="richtig" seed={missed.current.size}>
             <p>{missed.current.size === 0 ? 'Alles richtig.' : `${missed.current.size} ${missed.current.size === 1 ? 'Stellung war' : 'Stellungen waren'} noch unsicher und ${missed.current.size === 1 ? 'kommt' : 'kommen'} morgen wieder.`} Die übrigen Stellungen fragt dich die App in den nächsten Tagen ab.</p>
           </CoachNote>
-          <Button variant="primary" onClick={onDone}>Weiter</Button>
+          <Actions><Button variant="primary" onClick={onDone}>Weiter</Button></Actions>
         </>
       )}
     </BoardLayout>

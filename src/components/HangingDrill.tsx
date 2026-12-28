@@ -8,7 +8,7 @@ import { cap, pieceOf } from '../lib/words'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
 import { pickSide, Task, wrongSide } from './Task'
-import { BoardLayout, Button } from './ui'
+import { Actions, BoardLayout, Button } from './ui'
 import { useKeys } from './useKeys'
 
 /** Warum ist die Figur auf `sq` zu gewinnen? Rein aus Angreifern, Verteidigern und Figurenwert. `me` = wer liest, für „dein“ und „gegnerisch“. */
@@ -71,11 +71,11 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
   return (
     <BoardLayout
       top={top}
-      task={
+      task={!checked && (
         <Task title={question} say={question} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}>
           <p>Bauern zählen mit. Es zählt nur, was {side === 'mine' ? 'er' : 'du'} mit Gewinn schlagen {side === 'mine' ? 'könnte' : 'kannst'}. Vielleicht ist es auch nichts.</p>
         </Task>
-      }
+      )}
       board={
         <Board
           fen={fen}
@@ -92,6 +92,7 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
         />
       }
     >
+      {checked && <p className="-mb-1 text-muted">{question}</p>}
       {checked && (
         <CoachNote line={right ? 'richtig' : 'falsch'} seed={fen} tone={right ? 'good' : 'bad'} title={right ? 'Alles gefunden' : missed.length ? `${missed.length} übersehen` : 'Nicht alles davon hängt'}>
           {solution.map((s) => <p key={s}>{whyHanging(fen, s, me)}</p>)}
@@ -99,7 +100,7 @@ export function HangingDrill({ puzzle, side, top, onResult, onNext }: { puzzle: 
           {solution.length === 0 && <p>Hier hängt nichts.</p>}
         </CoachNote>
       )}
-      {checked ? <Button variant="primary" onClick={onNext}>Weiter</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : 'Keine davon'}</Button>}
+      <Actions>{checked ? <Button variant="primary" onClick={onNext}>Weiter</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : 'Keine davon'}</Button>}</Actions>
     </BoardLayout>
   )
 }

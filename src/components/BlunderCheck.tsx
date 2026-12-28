@@ -11,7 +11,7 @@ import { Board } from './Board'
 import { threats, whySafe } from './HangingDrill'
 import { CoachNote } from './Coach'
 import { moveSide, pickSide, Task, wrongSide } from './Task'
-import { BoardLayout, Button, Note } from './ui'
+import { Actions, BoardLayout, Button, Note } from './ui'
 import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
 import { useRefutation } from './useRefutation'
@@ -88,9 +88,9 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   return (
     <BoardLayout
       top={top}
-      task={
+      task={!(step < 2 && checked) && step < 3 && (
         <Task title={Q.q} say={Q.q.slice(3)} side={asked} flash={other && !checked ? { tone: 'warn', text: wrongSide(asked) } : undefined}><p>{Q.t}</p></Task>
-      }
+      )}
       board={
         <Board
           fen={final ? final.after : fen}
@@ -115,6 +115,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
         />
       }
     >
+      {step < 2 && checked && <p className="-mb-1 text-muted">{Q.q.slice(3)}</p>}
       {step < 2 && checked && (
         <CoachNote line={right ? 'richtig' : 'falsch'} seed={fen + step} tone={right ? 'good' : 'bad'} title={right ? 'Genau' : missed.length ? `${missed.length} übersehen` : 'Nicht ganz'}>
           {step === 0 && (danger.length ? danger.map((d) => <p key={d.square}>{d.text}</p>) : <p>Es droht kein direkter Verlust.</p>)}
@@ -130,7 +131,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
           )}
         </CoachNote>
       )}
-      {step < 2 && (checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Keine davon' : 'Alles ist gedeckt'}</Button>)}
+      {step < 2 && <Actions>{checked ? <Button variant="primary" onClick={advance}>Nächste Frage</Button> : <Button variant="primary" onClick={check}>{picked.length ? `Prüfen (${picked.length} markiert)` : step === 0 ? 'Keine davon' : 'Alles ist gedeckt'}</Button>}</Actions>}
       {step === 3 && (
         <>
           <CoachNote tone={ok ? 'good' : 'bad'} title={ok ? 'Bester Zug gefunden' : `Nicht der beste Zug: ${moveWords(final!)}`} line={ok ? 'richtig' : 'falsch'} seed={puzzle.id}>
@@ -146,7 +147,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
           )}
           {player.panel}
           {!player.active && <Button onClick={() => player.start({ title: 'Die Lösung', fen, moves: puzzle.moves.slice(1), max: puzzle.moves.length })}>▶ Lösung Zug für Zug ansehen</Button>}
-          <Button variant="primary" onClick={onNext}>Weiter</Button>
+          <Actions><Button variant="primary" onClick={onNext}>Weiter</Button></Actions>
         </>
       )}
     </BoardLayout>

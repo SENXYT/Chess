@@ -53,7 +53,7 @@ export default function OpeningDetail() {
 
   return (
     <Page title={def.name} lead={`${def.color === 'w' ? 'Weiß' : 'Schwarz'}: ${def.short}`} back="/eroeffnungen">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Panel title="Kannst du das schon?">
             <Segmented label={def.name} value={mode} options={MODES} onChange={(m) => void chooseMode(def.id, m)} />

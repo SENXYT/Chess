@@ -15,7 +15,7 @@ async function begin(p: Page) {
   await p.goto('./#/start')
   await p.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
   await p.getByRole('button', { name: 'Zum heutigen Training' }).click()
-  await expect(p.getByRole('button', { name: 'Heutiges Training starten' })).toBeVisible()
+  await expect(p.getByRole('button', { name: 'Training starten' })).toBeVisible()
 }
 async function enter(p: Page, email: string, neu: boolean, pw = PW) {
   await p.getByRole('radio', { name: neu ? 'Neues Konto' : 'Anmelden' }).click()

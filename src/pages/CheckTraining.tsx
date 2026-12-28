@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { BlunderCheck, suitsCheck } from '../components/BlunderCheck'
 import { HangingDrill, hangingCount } from '../components/HangingDrill'
 import { RunResult, type RunSummary } from '../components/PuzzleRun'
-import { Bar, Button, Loading, Note } from '../components/ui'
+import { Button, Finish, Loading, Note, RunTop } from '../components/ui'
 import type { Puzzle } from '../lib/db'
 import { findPuzzles, recentIds, recordAttempt, recordHanging, shuffle } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
@@ -49,13 +49,7 @@ export function CheckRun({ kind, count, onDone, onExit, onItem, onSkip }: { kind
   if (!items.length) return <div className="space-y-3 p-4"><Note tone="info" title="Gerade keine passenden Stellungen" /><Button variant="primary" onClick={next}>Weiter</Button></div>
   const it = items[i]!
   const top = (
-    <>
-      <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-      <div className="flex-1">
-        <p className="text-sm font-semibold">{kind === 'check' ? 'Patzer-Check' : 'Hängende Figuren'}<span className="float-right tabular-nums text-muted">{i + 1} / {items.length}</span></p>
-        <Bar label="Fortschritt" value={i / items.length} />
-      </div>
-    </>
+    <RunTop title={kind === 'check' ? 'Patzer-Check' : 'Hängende Figuren'} i={i} total={items.length} onExit={onExit} />
   )
   return kind === 'check' ? (
     <BlunderCheck key={i} puzzle={it.p} top={top} onNext={next} onResult={(r) => { onItem?.(); if (r.correct) solved.current++; void recordAttempt(it.p, { ...r, hints: 0, mode: 'check' }) }} />
@@ -70,16 +64,15 @@ export default function CheckTraining({ kind }: { kind: 'check' | 'hanging' }) {
   const [round, setRound] = useState(0)
   if (done)
     return kind === 'check' ? (
-      <RunResult s={done} onAgain={() => { setDone(null); setRound(round + 1) }} onExit={() => nav('/taktik')} />
+      <RunResult s={done} onAgain={() => { setDone(null); setRound(round + 1) }} onExit={() => nav('/ueben')} />
     ) : (
-      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-3xl font-bold">{done.solved} von {done.total} richtig</h1>
+      <Finish title={`${done.solved} von ${done.total} richtig`}>
         <p className="text-muted">Mach diesen Blick zur Gewohnheit: Vor jedem Zug einmal alle Figuren prüfen, deine und die des Gegners.</p>
         <div className="flex gap-2">
           <Button variant="primary" className="flex-1" onClick={() => { setDone(null); setRound(round + 1) }}>Noch eine Runde</Button>
-          <Button className="flex-1" onClick={() => nav('/taktik')}>Fertig</Button>
+          <Button className="flex-1" onClick={() => nav('/ueben')}>Fertig</Button>
         </div>
-      </div>
+      </Finish>
     )
-  return <CheckRun key={round} kind={kind} count={kind === 'check' ? 5 : 10} onDone={setDone} onExit={() => nav('/taktik')} />
+  return <CheckRun key={round} kind={kind} count={kind === 'check' ? 5 : 10} onDone={setDone} onExit={() => nav('/ueben')} />
 }

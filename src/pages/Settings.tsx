@@ -46,8 +46,8 @@ export default function SettingsPage() {
   if (!s) return <Loading />
 
   return (
-    <Page title="Einstellungen" back="/">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <Page title="Einstellungen" back="/ich">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">
         {kontoEnabled && (
           <Panel title="Konto" className="lg:col-span-2">
             <p className="mb-3 text-muted">{signedIn ? <><b className="break-words text-ink">{k.email}</b><br />{syncText(k)}</> : 'Speichere Fortschritt und Partien im Internet und übe auf mehreren Geräten mit demselben Stand.'}</p>
@@ -81,7 +81,7 @@ export default function SettingsPage() {
         <Panel title="Aussehen">
           <div className="space-y-3">
             <Segmented label="Helligkeit" value={s.theme} onChange={(theme) => void saveSettings({ theme })} options={[{ value: 'auto', label: 'Automatisch' }, { value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' }]} />
-            <Segmented label="Brettfarbe" value={s.board} onChange={(board) => void saveSettings({ board })} options={[{ value: 'schiefer', label: 'Schiefer' }, { value: 'holz', label: 'Holz' }, { value: 'salbei', label: 'Salbei' }, { value: 'kontrast', label: 'Kontrast' }]} />
+            <Segmented label="Brettfarbe" value={s.board} onChange={(board) => void saveSettings({ board })} options={[{ value: 'holz', label: 'Holz' }, { value: 'schiefer', label: 'Schiefer' }, { value: 'salbei', label: 'Salbei' }, { value: 'kontrast', label: 'Kontrast' }]} />
             <Segmented label="Figuren" value={s.pieces} onChange={(pieces) => void saveSettings({ pieces })} options={[{ value: 'cburnett', label: 'Klassisch' }, { value: 'linie', label: 'Linie' }]} />
             <div className="mx-auto max-w-64 overflow-hidden rounded-lg">
               <Board fen={DEMO} orientation="w" label="Vorschau" />

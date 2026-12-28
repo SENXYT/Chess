@@ -13,7 +13,7 @@ import { useRefutation } from './useRefutation'
 import type { RunSummary } from './PuzzleRun'
 import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
-import { Bar, BoardLayout, Button, Note } from './ui'
+import { Actions, BoardLayout, Button, Note, RunTop } from './ui'
 import { useKeys } from './useKeys'
 
 type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | { kind: 'right'; move: Move } | { kind: 'shown' } | null
@@ -58,13 +58,7 @@ export function MistakeRun({ cards, title, onDone, onExit }: {
       onNext={next}
       onDrop={drop}
       top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
-            <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
-        </>
+        <RunTop title={title} i={i} total={queue.length} onExit={onExit} />
       }
     />
   )
@@ -126,7 +120,7 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
   return (
     <BoardLayout
       top={top}
-      task={(
+      task={!over && !wrong && (
         <Task title="Finde hier einen besseren Zug" say="Was ist dein bester Zug?" side={moveSide(me)}>
           <p>Der rote Pfeil zeigt deinen Zug aus der Partie: {moveWords(old)}. ({d.label})</p>
         </Task>
@@ -166,7 +160,7 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
       )}
       {player.panel}
       {!player.active && over && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2">
           <Button onClick={() => player.start({ title: 'Mit dem besseren Zug', fen: d.fen, moves: d.bestLine })}>▶ Besseren Zug zeigen</Button>
           {(d.replyLine?.length ?? 0) > 0 && <Button onClick={() => player.start({ title: 'Mit deinem Zug von damals', fen: d.fen, moves: [d.played, ...d.replyLine!] })}>▶ Deinen Zug zeigen</Button>}
         </div>
@@ -174,16 +168,16 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
       {!player.active && wrong && (ref.state?.verdict?.reply.length ?? 0) > 1 && (
         <Button onClick={() => player.start({ title: 'So geht es nach deinem Zug weiter', fen: fb.move.after, moves: ref.state!.verdict!.reply })}>▶ Zeigen, wie es weitergeht</Button>
       )}
-      <div className="flex flex-wrap gap-2">
-        {over ? <Button variant="primary" className="flex-1" onClick={onNext}>Weiter</Button> : (
+      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start px-0! text-[0.9375rem] font-medium text-muted" onClick={onDrop}>Diese Stellung nicht mehr üben</Button>}
+      <Actions>
+        {over ? <Button variant="primary" onClick={onNext}>Weiter</Button> : (
           <>
-            {wrong && <Button variant="primary" className="flex-1" onClick={retry}>Noch einmal versuchen</Button>}
             {!hint && !wrong && <Button onClick={() => setHint(true)}>Hinweis: Figur</Button>}
-            <Button variant="ghost" onClick={() => { grade(false); ref.clear(); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
+            <Button onClick={() => { grade(false); ref.clear(); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
+            {wrong && <Button variant="primary" onClick={retry}>Noch einmal versuchen</Button>}
           </>
         )}
-      </div>
-      {fb?.kind !== 'checking' && <Button variant="ghost" className="self-start !text-sm" onClick={onDrop}>Diese Stellung nicht mehr üben</Button>}
+      </Actions>
     </BoardLayout>
   )
 }

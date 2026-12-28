@@ -67,7 +67,7 @@ export default function AnalysisBoard() {
     <BoardLayout
       top={
         <>
-          <BackLink to="/partien" />
+          <BackLink to="/spielen" />
           <h1 className="flex-1 text-lg font-bold">Analysebrett</h1>
           <Button variant="ghost" onClick={() => setOrientation(orientation === 'w' ? 'b' : 'w')}>Drehen</Button>
         </>
@@ -119,7 +119,7 @@ export default function AnalysisBoard() {
         <Button onClick={() => { setStart(START_FEN); setMoves([]); setPly(0) }}>Grundstellung</Button>
         <LinkButton to={`/partien/computer?fen=${encodeURIComponent(fen)}`}>Ab hier gegen den Computer</LinkButton>
       </div>
-      <details className="rounded-lg bg-surface p-4">
+      <details className="border-t border-line py-4">
         <summary className="cursor-pointer font-semibold">Stellung oder Partie einfügen</summary>
         <textarea aria-label="FEN oder PGN" value={input} onChange={(e) => setInput(e.target.value)} rows={3} className={`${inputCls} mt-3`} placeholder="FEN oder PGN" />
         {inputError && <p className="mt-1 text-bad">✕ {inputError}</p>}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { Task } from '../components/Task'
-import { BoardLayout, Bar, Button, Note, Segmented } from '../components/ui'
+import { Actions, BoardLayout, Button, CloseButton, Note, RunTop, Segmented } from '../components/ui'
 import { SQUARES_ALL, START_FEN, type Color, type Square } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { db } from '../lib/db'
@@ -75,15 +75,9 @@ export default function Squares() {
   return (
     <BoardLayout
       top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={() => nav('/taktik')}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">Felder finden{running && <span className="float-right tabular-nums text-muted">{i + 1} / {COUNT}</span>}</p>
-            <Bar label="Fortschritt" value={running ? i / COUNT : result ? 1 : 0} />
-          </div>
-        </>
+        running ? <RunTop title="Felder finden" i={i} total={COUNT} onExit={() => nav('/ueben')} /> : <CloseButton onClick={() => nav('/ueben')} />
       }
-      task={running && target ? <Task title={<>Tippe auf das Feld <span className="text-4xl">{target}</span></>} /> : undefined}
+      task={running && target ? <Task title={<>Tippe auf <span className="text-accent">{target}</span></>} /> : undefined}
       board={<Board fen={START_FEN} orientation={color} coords={coords} marks={marks} onSquare={running ? tap : undefined} />}
     >
       {running && target && (
@@ -98,11 +92,14 @@ export default function Squares() {
       )}
       {!running && (
         <>
+          {!result && <h1 className="text-[1.75rem] font-bold leading-tight">Felder finden</h1>}
           {!result && <p className="text-muted">Jedes Feld hat einen Buchstaben und eine Zahl. Wer sie schnell findet, versteht Erklärungen und andere Spieler besser. {COUNT} Felder, etwa eine Minute.</p>}
           <Segmented label="Seite" value={color} onChange={(c) => { setColor(c); setResult(null); setList(null) }} options={[{ value: 'w', label: 'Weiß unten' }, { value: 'b', label: 'Schwarz unten' }]} />
           <Segmented label="Beschriftung" value={coords ? 'mit' : 'ohne'} onChange={(v) => { setCoords(v === 'mit'); setResult(null); setList(null) }} options={[{ value: 'mit', label: 'Mit Beschriftung' }, { value: 'ohne', label: 'Ohne' }]} />
-          <Button variant="primary" onClick={start}>{result ? 'Noch einmal' : 'Los'}</Button>
-          {result && <Button onClick={() => nav('/taktik')}>Fertig</Button>}
+          <Actions>
+            {result && <Button onClick={() => nav('/ueben')}>Fertig</Button>}
+            <Button variant="primary" onClick={start}>{result ? 'Noch einmal' : 'Los'}</Button>
+          </Actions>
         </>
       )}
     </BoardLayout>

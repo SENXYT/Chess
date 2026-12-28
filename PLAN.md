@@ -17,6 +17,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 13. ☑ **Eröffnungen nach eigener Auswahl** – „Kann ich“, „Lernen“, „Später“, auch je Variante; von vorn anfangen; Coaches, die von selbst sprechen und sich nicht wiederholen
 14. ☑ **Coach-System nach dem Vorbild von Chess.com** – gegen den Coach spielen mit Rückmeldung zu jedem Zug, Partie Zug für Zug mit Coach durchgehen, „Noch einmal“ und „Bester Zug“, Ziel bei Aufgaben, Coach überall antippen und wechseln
 15. ☑ **Ruhiger Aufgabenstart** – die Lösung blitzt beim Wechsel zur nächsten Aufgabe nicht mehr auf, neue Bretter stehen sofort richtig
+16. ☑ **Neues Aussehen „Brett“ und einfacheres Menü** – vier Menüpunkte, „Üben“ mit einem Bild je Bereich, „Spielen“ mit allem auf einer Seite, „Ich“ mit Fortschritt und Einstellungen, Knöpfe bei Übungen immer unten
 
 ## Entscheidungen
 - Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.
@@ -36,4 +37,5 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Konten laufen über Firebase: funktioniert mit jedem statischen Host, verschickt E-Mails für vergessene Passwörter selbst und lässt sich vollständig mit einem Emulator testen. Abmelden leert das Gerät, damit sich Daten verschiedener Personen nicht mischen.
 - Zusammenarbeit zu zweit läuft über Issues und Pull Requests, nicht mehr direkt auf `main`: Die beiden Claudes sehen ihre Chats nicht, und `main` geht automatisch live. Die Regeln stehen in `CLAUDE.md`.
 - Probephase: Fertig Gebautes und Geprüftes wird direkt veröffentlicht, ohne auf Zustimmung zu warten.
+- Aussehen: Echte Stellungen statt Zeichnungen und Kästen. Bilder zeigen, worum es geht, und passen sich der gewählten Brettfarbe an. Wer noch das alte blaue Brett hatte, bekommt einmal das Holzbrett; Blau bleibt in den Einstellungen wählbar.
 - Kleine Änderungen laufen ohne Issue, nur größere werden vorab angekündigt: weniger Aufwand, und der andere sieht trotzdem früh, woran gebaut wird.

@@ -21,8 +21,7 @@ Dexie.js            Apache-2.0     David Fahlander
 Firebase JS SDK     Apache-2.0     Google
 Workbox             MIT            Google
 Tailwind CSS        MIT            Tailwind Labs
-Atkinson Hyperlegible Next   SIL Open Font License 1.1   Braille Institute of America
-Jost                         SIL Open Font License 1.1   The Jost* Project Authors
+Hanken Grotesk      SIL Open Font License 1.1   The Hanken Grotesk Project Authors
 Figurensatz „Linie“ eigene Zeichnung, Lizenz wie das Projekt
 
 Coaches und Stimmen
