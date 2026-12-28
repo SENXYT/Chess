@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Neu:** Züge vorziehen wie bei Chess.com: Zieh schon, während der Gegner überlegt, auch mehrere Züge hintereinander. Tippen auf ein leeres Feld nimmt sie zurück. (#19)
 - **Neu:** Beim Spielen kannst du mit den Pfeilen unter dem Brett zurückblättern und schauen, was passiert ist. Die Partie läuft einfach weiter. (#18)
 - **Geändert:** Einen Zug zurücknehmen heißt beim Spielen jetzt „Rückgängig“. (#18)
 - **Neu:** Rochade wie bei Chess.com: Zieh den König einfach weit nach rechts oder links, zum Beispiel auf den Turm. (#17)

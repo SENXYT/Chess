@@ -21,7 +21,11 @@ interface Props {
   /** Felder antippen statt ziehen (z. B. hängende Figuren markieren) */
   onSquare?: (sq: Square) => void
   arrows?: Arrow[]
-  marks?: Record<string, 'good' | 'bad' | 'hint'>
+  marks?: Record<string, 'good' | 'bad' | 'hint' | 'pre'>
+  /** Der andere ist am Zug, `movable` darf trotzdem schon ziehen (vorziehen) */
+  onPremove?: (from: string, to: string) => void
+  /** Rechtsklick oder Tippen auf ein Feld ohne eigene Figur: vorgezogene Züge verwerfen */
+  onPremoveCancel?: () => void
   /** Zeichen für die Art des Zuges an der Ecke des Zielfelds */
   /** Buchstaben und Zahlen am Rand zeigen (Standard: ja) */
   coords?: boolean
@@ -36,14 +40,18 @@ const PROMO: { p: PieceSymbol; role: string; name: string }[] = [
   { p: 'n', role: 'knight', name: 'Springer' },
 ]
 
-export function Board({ fen, orientation, movable = null, lastMove, onMove, onSquare, arrows, marks, badge, coords = true, label }: Props) {
+const longColorAt = (pieces: Map<Key, { color: string }>, k: Key) => pieces.get(k)?.color
+
+export function Board({ fen, orientation, movable = null, lastMove, onMove, onSquare, onPremove, onPremoveCancel, arrows, marks, badge, coords = true, label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null)
   const [nonce, setNonce] = useState(0)
   const fenRef = useRef(fen)
-  const cb = useRef({ onMove, onSquare })
-  cb.current = { onMove, onSquare }
+  const cb = useRef({ onMove, onSquare, onPremove, onPremoveCancel })
+  cb.current = { onMove, onSquare, onPremove, onPremoveCancel }
+  /** Eine gezogene Figur liegt schon auf ihrem Feld und soll nicht noch einmal dorthin fliegen */
+  const dropped = useRef(false)
   /** Gerade gespielter Zug, über den die Übung noch entscheidet */
   const hold = useRef<Move | null>(null)
   /** Zielfeld unter dem Finger. Gezogen wird erst beim Loslassen auf demselben Feld. */
@@ -81,12 +89,26 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       orientation: longColor(orientation),
       animation: { enabled: true, duration: 180 },
       highlight: { lastMove: true, check: true },
-      premovable: { enabled: false },
+      premovable: {
+        enabled: false,
+        events: {
+          set: (o, d) => {
+            const st = api.current!.state
+            st.premovable.current = undefined // die Liste führt die Seite, nicht das Brett
+            dropped.current = !!st.draggable.current?.started
+            cb.current.onPremove?.(o, d)
+          },
+        },
+      },
       drawable: { enabled: true, eraseOnMovablePieceClick: true },
       draggable: { enabled: true, showGhost: true, autoDistance: true },
       movable: { free: false, showDests: true, rookCastle: true, events: { after: (o, d) => afterRef.current(o, d) } },
       events: {
-        select: (k) => cb.current.onSquare?.(k as Square),
+        select: (k) => {
+          cb.current.onSquare?.(k as Square)
+          const st = api.current?.state
+          if (st && !st.selected && longColorAt(st.pieces, k) !== st.movable.color) cb.current.onPremoveCancel?.()
+        },
         move: (_o, _d, captured) => play(captured ? 'capture' : 'move'),
       },
     })
@@ -109,10 +131,11 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
         e.stopPropagation()
         return stop()
       }
+      if ('button' in e && e.button === 2) cb.current.onPremoveCancel?.()
       if ('button' in e ? e.button !== 0 || e.shiftKey : e.touches.length > 1) return
       const st = api.current?.state
       const sq = at(e)
-      if (!st?.selected || !sq || !st.movable.dests?.get(st.selected)?.includes(sq as Key)) return
+      if (!st?.selected || !sq || !(st.premovable.dests ?? st.movable.dests?.get(st.selected))?.includes(sq as Key)) return
       e.stopPropagation()
       if (e.cancelable) e.preventDefault()
       target = sq
@@ -183,7 +206,9 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     const show = held?.after ?? fen
     const color = turnOf(show)
     const check = new Chess(show, { skipValidation: true }).isCheck()
+    if (dropped.current) a.state.animation.enabled = false
     a.set({
+      premovable: { enabled: !!onPremove },
       fen: show,
       orientation: longColor(orientation),
       turnColor: longColor(color),
@@ -194,8 +219,10 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       movable: { color: movable ? longColor(movable) : undefined, dests: (held ? new Map() : dests) as unknown as Map<Key, Key[]> },
       highlight: { custom: new Map(Object.entries(marks ?? {}).map(([k, v]) => [k as Key, `mark-${v}`])) },
     })
+    a.state.animation.enabled = true
+    dropped.current = false
     if (onSquare) a.selectSquare(null)
-  }, [fen, orientation, movable, lastMove?.[0], lastMove?.[1], dests, marks, nonce, onSquare])
+  }, [fen, orientation, movable, lastMove?.[0], lastMove?.[1], dests, marks, nonce, onSquare, !onPremove])
 
   useLayoutEffect(() => {
     api.current?.setAutoShapes((arrows ?? []).map((s): DrawShape => ({ orig: s.from as Key, dest: s.to as Key | undefined, brush: s.color ?? 'green', ...(s.label ? { label: { text: s.label } } : {}) })))
