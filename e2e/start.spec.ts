@@ -19,9 +19,13 @@ const watch = (page: Page) =>
       if (!b || b === last) return
       last = b
       let n = 0
+      // Sobald der Test selbst zieht, darf sich etwas bewegen
+      b.addEventListener('mousedown', () => { n = 99 }, { capture: true, once: true })
       const look = () => {
+        if (n > 5) return
         w.moving += b.querySelectorAll('piece.anim').length
-        if (n++ < 5) requestAnimationFrame(look)
+        n++
+        requestAnimationFrame(look)
       }
       look()
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fen'] })
