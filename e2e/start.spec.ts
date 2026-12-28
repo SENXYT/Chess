@@ -89,3 +89,20 @@ test('Eigene Fehler: Die nächste Aufgabe zeigt vorab weder Lösung noch alte Vo
   expect(await seen(page)).toEqual([second.fen])
   expect(await moving(page)).toBe(0)
 })
+
+test('Das Menü steht auf allen Seiten an derselben Stelle', async ({ page }, info) => {
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1180, height: 820 }) // iPad quer
+  await page.goto('./#/start')
+  await page.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
+  await expect(page.getByText('Alles bereit')).toBeVisible()
+  await page.goto('./#/')
+  const menu = page.getByRole('navigation', { name: 'Hauptmenü' })
+  const names = ['Heute', 'Üben', 'Spielen', 'Ich']
+  const places = () => Promise.all(names.map((name) => menu.getByRole('link', { name, exact: true }).boundingBox()))
+  const first = await places()
+  for (const name of [...names.slice(1), 'Heute']) {
+    await menu.getByRole('link', { name, exact: true }).click()
+    await expect(menu.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+    expect(await places()).toEqual(first)
+  }
+})
