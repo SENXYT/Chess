@@ -33,6 +33,7 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Balken neben dem Brett (`BoardWithEval`, Werte aus `barValue`): beim Durchgehen und in der Partieauswertung. Eigene Farbe unten, die Worte dazu stehen nur im `aria-label`.
 - Beim Durchgehen steht wenig Text: je Zug die Einstufung und nur der wichtigste Grund, ohne Spruch. Sprüche gibt es dort nur bei eigenen Antworten und am Ende.
 - Gegen den Coach spielen (`PlayGame` mit `rival`): Rückmeldung zu jedem eigenen Zug, Drohungen, Tipp in zwei Stufen. Dass sein eigener Zug ein Fehler war, sagt er nur, wenn Stockfish es gerechnet hat. Ernstfall und Endspiele laufen ohne ihn als Gegner.
+- Beim Spielen blättert `MoveStrip` nur zum Anschauen zurück (`look`), das ändert nie die Partie. Zurücknehmen ist ein eigener Knopf („Rückgängig“).
 - Das Gesicht des Coaches ist überall ein Knopf (`CoachButton`) zum Wechseln und Stummschalten.
 - Aussehen (`src/styles.css`): Das Brett ist das einzige Bild, Grund weiß, Holz vom Brett. Filzgrün (`accent`, `variant="primary"`) zeigt nur den einen wichtigsten Schritt je Ansicht und den Ort im Menü. Schrift: Hanken Grotesk. Gegliedert wird mit Abstand und feinen Linien, nicht mit Kästen; `bg-sunken` nur für einzelne Hervorhebungen.
 - Bilder sind Ausschnitte echter Stellungen (`src/components/Crop.tsx`, feste Stellungen in `src/data/bilder.ts`). Neue Bilder immer mit einer Prüfung in `tests/bilder.test.ts`. Bilder zu fälligen Übungen verraten nie die Lösung (`src/lib/picture.ts`).

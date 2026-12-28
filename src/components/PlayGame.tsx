@@ -16,7 +16,8 @@ import { useLinePlayer } from './LinePlayer'
 import { CoachNote, CoachSays } from './Coach'
 import { coachById, sayMove, type CoachId } from '../lib/coach'
 import { EvalBar } from './EvalBar'
-import { MoveIcon } from './Moves'
+import { MoveStrip } from './Moves'
+import { useKeys } from './useKeys'
 import { Actions, BoardLayout, Button, Note, Panel, Toggle, type Tone, CloseButton } from './ui'
 
 export type Result = '1-0' | '0-1' | '1/2-1/2'
@@ -76,6 +77,8 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   /** Bewertung aus Sicht von Weiß und bester eigener Zug, für Balken und grünen Pfeil */
   const [now, setNow] = useState<{ fen: string; score: Score; best: string | null } | null>(null)
   const [options, setOptions] = useState(false)
+  /** Nur zum Anschauen zurückgeblättert: so viele Halbzüge stehen auf dem Brett. null = die laufende Stellung */
+  const [look, setLook] = useState<number | null>(null)
   const s = useSettings()
   const live = !!rival && !!s
   const names = useRef<Record<string, unknown>>({})
@@ -232,6 +235,12 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     }
   }
 
+  // Zurückschauen ändert nichts an der Partie, der Gegner zieht dabei weiter
+  const lookAt = (n: number) => { if (!pending && !warning) setLook(n >= moves.length ? null : Math.max(0, n)) }
+  const at = look ?? moves.length
+  const past = look === null ? null : (moves[look - 1] ?? null)
+  useKeys({ ArrowLeft: at > 0 ? () => lookAt(at - 1) : undefined, ArrowRight: look !== null ? () => lookAt(at + 1) : undefined })
+
   const undo = () => {
     let n = moves.length - 1
     while (n > 0 && turnOf(moves[n - 1]!.after) !== myColor) n--
@@ -270,9 +279,13 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
           )}
         </>
       }
-      task={live && s.liveBar ? <EvalBar score={now?.score ?? null} /> : undefined}
-      board={<Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
+      task={live && s.liveBar ? <div className={look !== null ? 'invisible' : ''}><EvalBar score={now?.score ?? null} /></div> : undefined}
+      board={look !== null ? <Board fen={past?.after ?? startFen} orientation={myColor} lastMove={past ? [past.from, past.to] : null} /> : <Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
     >
+      {moves.length > 0 && !warning && <MoveStrip moves={moves} ply={at} onSelect={lookAt} />}
+      {look !== null && <p className="text-muted">{past ? `${past.color === myColor ? 'Du' : 'Gegner'}: ${moveWords(past)}` : 'So fing es an.'}</p>}
+      {/* Beim Zurückschauen nur unsichtbar: Sonst würde der Coach danach alles noch einmal sagen. */}
+      <div className={look !== null ? 'invisible absolute h-0 overflow-hidden' : 'contents'}>
       {live && options && (
         <Panel title="Hilfen beim Spielen">
           <Toggle label="Rückmeldung zu jedem Zug" checked={s.liveFeedback} onChange={(liveFeedback) => void saveSettings({ liveFeedback })} />
@@ -340,16 +353,13 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
           )}
         </>
       )}
-      {moves.length > 0 && (
-        <p className="flex flex-wrap gap-x-2 text-sm leading-relaxed text-muted" aria-label="Zugliste">
-          {moves.map((m, i) => <span key={i} className="inline-flex items-center gap-1">{(m.color === 'w' || i === 0) && `${m.before.split(' ')[5]}. `}<MoveIcon m={m} /></span>)}
-        </p>
-      )}
-      {!over && !warning && (
+      </div>
+      {look !== null && <Actions><Button variant="primary" onClick={() => setLook(null)}>{over ? 'Zur Schlussstellung' : 'Zurück zur Partie'}</Button></Actions>}
+      {look === null && !over && !warning && (
           <Actions>
             {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button className="px-3!" disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
             {canUndo && !(live && s.liveThreats) && <Button className="px-3!" disabled={!myTurn || !!pending} onClick={() => setHelp({ kind: 'droht', moves: threatMoves(fen, myColor).map((w) => w.move) })}>Was droht?</Button>}
-            {canUndo && <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Zug zurück</Button>}
+            {canUndo && <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Rückgängig</Button>}
             {confirmResign ? (
               <>
                 <Button variant="danger" onClick={() => setResigned(true)}>Wirklich aufgeben</Button>

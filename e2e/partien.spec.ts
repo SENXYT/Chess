@@ -229,6 +229,32 @@ test('Der Coach geht die Partie durch wie bei einer Trainerstunde: erklären, se
   await expect(page.getByText('Besser: Bauer nach g6')).toBeVisible()
 })
 
+test('Beim Spielen zurückblättern: nur anschauen, die Partie bleibt stehen', async ({ page }) => {
+  await ready(page)
+  const start = '4k3/8/8/8/8/8/4P3/R3K2R w KQ - 0 1'
+  await page.goto('./#/partien/computer?fen=' + encodeURIComponent(start))
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await expect(page.getByText('Los geht es. Du fängst an.')).toBeVisible()
+  await move(page, 'a1a7')
+  await expect(page.getByRole('group', { name: 'Zugliste' }).getByRole('button')).toHaveCount(2, { timeout: 20_000 })
+  const now = (await page.locator('.board').first().getAttribute('data-fen'))!
+  await page.getByRole('button', { name: 'Zug zurück' }).click()
+  await expectFen(page, '4k3/R7/8/8/8/8/4P3/4K2R b')
+  await expect(page.getByText('Du: Turm nach a7').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Zug zurück' }).click()
+  await expectFen(page, start)
+  await move(page, 'h1h8') // beim Zurückschauen zieht man nicht
+  await expectFen(page, start)
+  await page.getByRole('button', { name: 'Zurück zur Partie' }).click()
+  await expectFen(page, now)
+  // Mit dem Pfeil bis zum Ende geht es auch zurück in die Partie
+  await page.getByRole('button', { name: 'Zug zurück' }).click()
+  await page.getByRole('button', { name: 'Zug vor', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Rückgängig' }).click()
+  await expectFen(page, start)
+})
+
 test('Gegen den Coach spielen: Er kommentiert Züge, warnt vor Drohungen, und man kann ihn antippen und wechseln', async ({ page }) => {
   test.setTimeout(60_000)
   await ready(page)

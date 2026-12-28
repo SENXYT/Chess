@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Neu:** Beim Spielen kannst du mit den Pfeilen unter dem Brett zurückblättern und schauen, was passiert ist. Die Partie läuft einfach weiter. (#18)
+- **Geändert:** Einen Zug zurücknehmen heißt beim Spielen jetzt „Rückgängig“. (#18)
 - **Neu:** Rochade wie bei Chess.com: Zieh den König einfach weit nach rechts oder links, zum Beispiel auf den Turm. (#17)
 - **Geändert:** Kommt beim Eröffnungen-Abfragen ein Fehler noch einmal dran, zeigt das Brett den letzten Zug des Gegners noch einmal. (#17)
 - **Behoben:** Das Menü oben rechts bleibt am iPad und am PC an seinem Platz, wenn du auf „Heute“ tippst. (#16)
