@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Geändert:** Beim Abfragen gelernter Eröffnungen geht es nach einem richtigen Zug von allein weiter, ohne „Weiter“ zu tippen. (#15)
 - **Neu:** Beim Durchgehen einer Partie steht neben dem Brett ein Balken: Er zeigt, wer gerade besser steht. (#14)
 - **Geändert:** Beim Durchgehen einer Partie steht viel weniger Text. Der Coach nennt nur noch den wichtigsten Grund. (#14)
 - **Neu:** In den Einstellungen deinen Namen bei Lichess oder Chess.com eintragen. Neue Partien lädt die App dann immer von allein. (#13)

@@ -48,7 +48,8 @@ test('Eröffnungen abfragen: Die nächste Aufgabe zeigt vorab nicht die Lösung'
     await move(page, step.uci)
     await expect(page.getByText(/^✓?\s*Richtig: /).first()).toBeVisible()
     await seen(page)
-    await page.getByRole('button', { name: 'Weiter' }).click()
+    // Kein Knopf nötig: Die nächste Stellung kommt von allein
+    await expect(page.getByRole('button', { name: 'Weiter' })).toHaveCount(0)
   }
   expect(await moving(page)).toBe(0)
 })

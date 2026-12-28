@@ -38,6 +38,7 @@ test('Variante lernen, abfragen, Fehler wird erneut gefragt', async ({ page }) =
   await expect(page.getByText('1 / 9')).toBeVisible()
   await move(page, 'e2e4')
   await expect(page.getByText('Richtig: Bauer nach e4')).toBeVisible()
+  await expect(page.getByText('2 / 9')).toBeVisible()
 })
 
 test('eigene Variante anlegen und als PGN speichern', async ({ page }) => {
