@@ -36,3 +36,4 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 - Konten laufen über Firebase: funktioniert mit jedem statischen Host, verschickt E-Mails für vergessene Passwörter selbst und lässt sich vollständig mit einem Emulator testen. Abmelden leert das Gerät, damit sich Daten verschiedener Personen nicht mischen.
 - Zusammenarbeit zu zweit läuft über Issues und Pull Requests, nicht mehr direkt auf `main`: Die beiden Claudes sehen ihre Chats nicht, und `main` geht automatisch live. Die Regeln stehen in `CLAUDE.md`.
 - Probephase: Fertig Gebautes und Geprüftes wird direkt veröffentlicht, ohne auf Zustimmung zu warten.
+- Kleine Änderungen laufen ohne Issue, nur größere werden vorab angekündigt: weniger Aufwand, und der andere sieht trotzdem früh, woran gebaut wird.
