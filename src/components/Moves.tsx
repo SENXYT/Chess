@@ -60,7 +60,7 @@ export function MoveStrip({ moves, ply, onSelect, classes }: { moves: Move[]; pl
     const b = box.current, el = b?.querySelector<HTMLElement>('[aria-current="true"]')
     if (b) b.scrollLeft = el ? el.offsetLeft - b.clientWidth / 2 + el.clientWidth / 2 : 0
   }, [ply])
-  const arrow = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-lg text-accent hover:bg-accent-soft disabled:opacity-40'
+  const arrow = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sunken text-lg text-ink hover:bg-line disabled:opacity-40'
   return (
     <div className="flex items-center gap-1">
       <button type="button" aria-label="Zug zurück" disabled={ply === 0} onClick={() => onSelect(ply - 1)} className={arrow}>◀</button>

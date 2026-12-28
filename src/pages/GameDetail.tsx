@@ -102,16 +102,16 @@ export default function GameDetail() {
           <Panel title="Wer stand wann besser?">
             <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
           </Panel>
-          <dl className="grid grid-cols-2 rounded-lg bg-surface py-3 text-center">
-            <div><dd className="display text-4xl font-extrabold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
-            <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
+          <dl className="grid grid-cols-2 border-t border-line pt-5">
+            <div><dd className="text-4xl font-bold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
+            <div className=""><dd className="text-4xl font-bold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
           </dl>
           {r.moments.length > 0 && <LinkButton to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
           {(errors.length > 0 || top >= 0) && (
             <Panel title="Die wichtigsten Momente">
               <div className="grid grid-cols-1 gap-1">
                 {[...errors.map((m) => m.ply), ...(top >= 0 ? [top] : [])].sort((a, b) => a - b).map((p) => (
-                  <button key={p} onClick={() => go(p + 1)} className="flex min-h-12 items-center gap-3 rounded-lg px-2 text-left hover:bg-accent-soft">
+                  <button key={p} onClick={() => go(p + 1)} className="flex min-h-12 items-center gap-3 rounded-lg text-left hover:bg-sunken">
                     <ClassBadge c={r.classes[p]!} />
                     <span className="min-w-0 flex-1"><b>{CLASS_INFO[r.classes[p]!].name}:</b> {moveWords(moves[p]!)}</span>
                     <span className="shrink-0 text-sm text-muted">Zug {moves[p]!.before.split(' ')[5]}</span>

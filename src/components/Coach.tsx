@@ -4,9 +4,9 @@ import { useSettings } from '../lib/settings'
 import { hush, speak } from '../lib/stimme'
 import { CoachButton } from './CoachMenu'
 import { SpeakButton } from './SpeakButton'
-import { Note, NOTE, type Tone } from './ui'
+import { NOTE, type Tone } from './ui'
 
-export { CoachFace } from './CoachFace'
+export { CoachFace, CoachPortrait } from './CoachFace'
 export { CoachButton } from './CoachMenu'
 export { CoachPicker } from './CoachPicker'
 export { SpeakButton } from './SpeakButton'
@@ -51,7 +51,9 @@ function useLine(id: CoachId | null, line: Say | null | undefined, seed: string 
   return kept.current.text
 }
 
-/** Wie `Note`, aber gesagt vom Coach. Ohne Coach bleibt der normale Hinweis. */
+const TEXT: Record<Tone, string> = { good: 'text-good', bad: 'text-bad', warn: 'text-warn', info: 'text-ink' }
+
+/** Rückmeldung zu einer Antwort: Zeichen, Überschrift, Text. Mit Coach stehen sein Gesicht und der Lautsprecher daneben. */
 export function CoachNote({ tone, title, icon, line, seed = '', mood, also, children, actions }: { /** wird mitgesprochen, steht aber woanders auf der Seite */ also?: string[]; tone: Tone; title: string; icon?: string; line?: Say | null; seed?: string | number; mood?: Mood; children?: ReactNode; actions?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
@@ -59,28 +61,29 @@ export function CoachNote({ tone, title, icon, line, seed = '', mood, also, chil
   const words = useLine(id, line, seed)
   useAutoSpeak(id, text)
   const n = NOTE[tone]
-  if (!id) return <Note tone={tone} title={title} icon={icon}>{children}{actions}</Note>
   return (
-    <div role="status" className="flex items-end gap-2">
-      <CoachButton id={id} mood={mood ?? (tone === 'good' ? 'froh' : tone === 'info' ? 'normal' : 'ernst')} className="h-16 w-16" />
-      <div className={`relative min-w-0 flex-1 rounded-xl rounded-bl-none p-3 ${n.cls}`}>
-        <div className="flex gap-1">
-          <div ref={box} className="min-w-0 flex-1">
-            <p className="font-bold"><span aria-hidden className="mr-1.5">{icon ?? n.icon}</span>{title}</p>
-            <div className="mt-0.5 space-y-1 text-ink">
-              {words && <p>{words}</p>}
-              {children}
-            </div>
+    <div role="status">
+      <div className="flex items-start gap-3">
+        <div ref={box} className="min-w-0 flex-1">
+          <p className={`flex gap-2.5 text-[1.375rem] font-bold leading-tight ${TEXT[tone]}`}>{(icon ?? (tone !== 'info' && n.icon)) && <span aria-hidden>{icon ?? n.icon}</span>}<span className="min-w-0">{title}</span></p>
+          <div className="mt-2 space-y-1.5">
+            {words && <p>{words}</p>}
+            {children}
           </div>
-          <SpeakButton id={id} text={text} />
         </div>
-        {actions}
+        {id && (
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            <CoachButton id={id} mood={mood ?? (tone === 'good' ? 'froh' : tone === 'info' ? 'normal' : 'ernst')} />
+            <SpeakButton id={id} text={text} />
+          </div>
+        )}
       </div>
+      {actions}
     </div>
   )
 }
 
-/** Freie Sprechblase, z. B. für Zusammenfassungen */
+/** Der Coach sagt etwas, z. B. eine Zusammenfassung */
 export function CoachSays({ line, seed, mood = 'normal', once, also, children }: { /** nicht bei jedem Besuch der Seite neu sprechen */ once?: boolean; also?: string[]; line: Say | null; seed: string | number; mood?: Mood; children?: ReactNode }) {
   const id = useCoach()
   const box = useRef<HTMLDivElement>(null)
@@ -89,15 +92,13 @@ export function CoachSays({ line, seed, mood = 'normal', once, also, children }:
   useAutoSpeak(id, text, once)
   if (!id) return children ? <div className="space-y-1">{children}</div> : null
   return (
-    <div className="flex items-end gap-3">
-      <CoachButton id={id} mood={mood} className="h-20 w-20 lg:h-24 lg:w-24" />
-      <div className="flex min-w-0 flex-1 gap-1 rounded-xl rounded-bl-none bg-accent-soft p-3">
-        <div ref={box} className="min-w-0 flex-1 space-y-1">
-          {words && <p className="text-lg font-bold leading-snug">{words}</p>}
-          {children}
-        </div>
-        <SpeakButton id={id} text={text} />
+    <div className="flex items-start gap-3">
+      <CoachButton id={id} mood={mood} className="h-12 w-12" />
+      <div ref={box} className="min-w-0 flex-1 space-y-1 pt-0.5">
+        {words && <p className="text-lg font-semibold leading-snug">{words}</p>}
+        {children}
       </div>
+      <SpeakButton id={id} text={text} />
     </div>
   )
 }

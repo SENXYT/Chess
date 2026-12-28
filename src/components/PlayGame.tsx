@@ -17,7 +17,7 @@ import { CoachNote, CoachSays } from './Coach'
 import { coachById, sayMove, type CoachId } from '../lib/coach'
 import { EvalBar } from './EvalBar'
 import { MoveIcon } from './Moves'
-import { BoardLayout, Button, Note, Panel, Toggle, type Tone } from './ui'
+import { Actions, BoardLayout, Button, Note, Panel, Toggle, type Tone, CloseButton } from './ui'
 
 export type Result = '1-0' | '0-1' | '1/2-1/2'
 export interface BookMove { san: string; why: string; mine: boolean }
@@ -260,7 +260,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     <BoardLayout
       top={
         <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Partie verlassen" onClick={onExit}>✕</Button>
+          <CloseButton label="Partie verlassen" onClick={onExit} />
           <p className="flex-1 font-semibold">{title}</p>
           <span className="text-sm text-muted">{over ? 'Partie zu Ende' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : `${name} denkt …`}</span>
           {live && (
@@ -270,7 +270,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
           )}
         </>
       }
-      task={live && s.liveBar ? <div className="px-3 pb-2 lg:px-0"><EvalBar score={now?.score ?? null} /></div> : undefined}
+      task={live && s.liveBar ? <EvalBar score={now?.score ?? null} /> : undefined}
       board={<Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={pending ? pending.after : fen} orientation={myColor} movable={myTurn && !pending ? myColor : null} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined} {...player.board} />}
     >
       {live && options && (
@@ -318,7 +318,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
                 seed={mine ? mine.move.after : ''}
               >
                 {mine && s.liveFeedback && <><p>{mine.verdict}</p>{mine.why.map((t) => <p key={t}>{t}</p>)}</>}
-                {mine && s.liveFeedback && last && last.color !== myColor && <p className="border-t-2 border-current/15 pt-1"><b>Ich: {moveWords(last)}</b></p>}
+                {mine && s.liveFeedback && last && last.color !== myColor && <p className="border-t border-line pt-1.5"><b>Ich: {moveWords(last)}</b></p>}
                 {theirs?.fen === fen && theirs.text.map((t) => <p key={t}>{t}</p>)}
               </CoachNote>
             )
@@ -338,25 +338,27 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
               {help.step === 1 ? <p>Diese Figur kann etwas Gutes. Findest du den Zug selbst?</p> : explainGood(fen, help.pv).map((t) => <p key={t}>{t}</p>)}
             </CoachNote>
           )}
-          <div className="flex flex-wrap gap-2">
-            {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
-            {canUndo && !(live && s.liveThreats) && <Button disabled={!myTurn || !!pending} onClick={() => setHelp({ kind: 'droht', moves: threatMoves(fen, myColor).map((w) => w.move) })}>Was droht?</Button>}
-            {canUndo && <Button disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Zug zurück</Button>}
-            {confirmResign ? (
-              <>
-                <Button variant="danger" onClick={() => setResigned(true)}>Wirklich aufgeben</Button>
-                <Button onClick={() => setConfirmResign(false)}>Weiterspielen</Button>
-              </>
-            ) : (
-              <Button variant="ghost" onClick={() => setConfirmResign(true)}>Aufgeben</Button>
-            )}
-          </div>
         </>
       )}
       {moves.length > 0 && (
         <p className="flex flex-wrap gap-x-2 text-sm leading-relaxed text-muted" aria-label="Zugliste">
           {moves.map((m, i) => <span key={i} className="inline-flex items-center gap-1">{(m.color === 'w' || i === 0) && `${m.before.split(' ')[5]}. `}<MoveIcon m={m} /></span>)}
         </p>
+      )}
+      {!over && !warning && (
+          <Actions>
+            {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button className="px-3!" disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
+            {canUndo && !(live && s.liveThreats) && <Button className="px-3!" disabled={!myTurn || !!pending} onClick={() => setHelp({ kind: 'droht', moves: threatMoves(fen, myColor).map((w) => w.move) })}>Was droht?</Button>}
+            {canUndo && <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Zug zurück</Button>}
+            {confirmResign ? (
+              <>
+                <Button variant="danger" onClick={() => setResigned(true)}>Wirklich aufgeben</Button>
+                <Button onClick={() => setConfirmResign(false)}>Weiterspielen</Button>
+              </>
+            ) : (
+              <Button className="px-3!" onClick={() => setConfirmResign(true)}>Aufgeben</Button>
+            )}
+          </Actions>
       )}
     </BoardLayout>
   )

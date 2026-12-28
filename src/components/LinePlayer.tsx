@@ -4,7 +4,7 @@ import { explainGood } from '../lib/explain'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import type { Arrow } from './Board'
-import { Button } from './ui'
+import { Button, CloseButton } from './ui'
 
 export interface PlayLine {
   title: string
@@ -69,10 +69,10 @@ export function useLinePlayer(me: Color, resetKey: unknown) {
       arrows: futureArrows(moves.slice(i), me),
     },
     panel: (
-      <section aria-label={line.title} className="rounded-lg border-2 border-accent bg-surface p-3">
+      <section aria-label={line.title} className="rounded-2xl bg-sunken p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="font-bold">{line.title}</p>
-          <Button variant="ghost" className="!min-h-9 !px-2" aria-label="Vorführung schließen" onClick={() => setLine(null)}>✕</Button>
+          <CloseButton label="Vorführung schließen" onClick={() => setLine(null)} />
         </div>
         <div className="min-h-20" aria-live="polite">
           {cur ? (
@@ -85,9 +85,9 @@ export function useLinePlayer(me: Color, resetKey: unknown) {
           )}
         </div>
         <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2">
-          <Button aria-label="Vorführung: Zug zurück" disabled={i === 0} onClick={() => step(i - 1)}>◀</Button>
+          <Button className="bg-surface!" aria-label="Vorführung: Zug zurück" disabled={i === 0} onClick={() => step(i - 1)}>◀</Button>
           <Button variant="primary" aria-label={auto ? 'Anhalten' : i >= moves.length ? 'Noch einmal zeigen' : 'Abspielen'} onClick={() => { if (i >= moves.length) setI(0); setAuto(!auto) }}>{auto ? '❚❚' : i >= moves.length ? '↻' : '▶▶'}</Button>
-          <Button aria-label="Vorführung: Zug vor" disabled={i >= moves.length} onClick={() => step(i + 1)}>▶</Button>
+          <Button className="bg-surface!" aria-label="Vorführung: Zug vor" disabled={i >= moves.length} onClick={() => step(i + 1)}>▶</Button>
           <span className="min-w-12 text-right text-sm tabular-nums text-muted">{i} / {moves.length}</span>
         </div>
       </section>

@@ -23,8 +23,8 @@ export default function Tactics() {
   const weak = enoughData(data.attempts, data.games) ? findWeaknesses(data.attempts, data.games, data.rating).filter((w) => w.kind === 'motif') : []
 
   return (
-    <Page title="Taktik" lead={<>Deine Taktikwertung: <b className="text-ink tabular-nums">{Math.round(data.rating)}</b></>}>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <Page title="Taktik" back="/ueben" lead={<>Deine Taktikwertung: <b className="text-ink tabular-nums">{Math.round(data.rating)}</b></>}>
+      <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">
         <div className="space-y-4">
           {data.due > 0 && (
             <Panel title={`${data.due} ${data.due === 1 ? 'Aufgabe' : 'Aufgaben'} zu wiederholen`}>
@@ -53,10 +53,6 @@ export default function Tactics() {
               <LinkButton to="/taktik/haengend">Nur hängende Figuren finden</LinkButton>
             </div>
           </Panel>
-          <Panel title="Felder finden">
-            <p className="mb-3 text-muted">Wo ist e5? Eine Minute, und du findest dich auf dem Brett schneller zurecht.</p>
-            <LinkButton to="/taktik/felder" className="w-full">Felder üben</LinkButton>
-          </Panel>
         </div>
         <div className="space-y-4">
           <Panel title="Deine Lernreihenfolge" aside={stage < LADDER.length ? `Stufe ${stage + 1} von ${LADDER.length}` : 'Geschafft'}>
@@ -66,8 +62,8 @@ export default function Tactics() {
                 const done = i < stage
                 return (
                   <li key={t.key}>
-                    <Link to={`/taktik/ueben?motiv=${t.key}`} className={`flex min-h-12 items-center gap-3 rounded-xl px-2 py-1 hover:bg-accent-soft ${i === stage ? 'bg-accent-soft' : ''}`}>
-                      <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${done ? 'border-good text-good' : i === stage ? 'border-accent text-accent' : 'border-line text-muted'}`}>{done ? '✓' : i + 1}</span>
+                    <Link to={`/taktik/ueben?motiv=${t.key}`} className={`flex min-h-12 items-center gap-3 py-1.5 hover:bg-sunken`}>
+                      <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${done ? 'border-good text-good' : i === stage ? 'border-accent bg-accent text-accent-ink' : 'border-line text-muted'}`}>{done ? '✓' : i + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="font-semibold">{t.name}</span>
                         <Bar label={`${t.name}: Trefferquote`} value={s.rate} tone={s.rate >= 0.75 ? 'good' : 'accent'} />

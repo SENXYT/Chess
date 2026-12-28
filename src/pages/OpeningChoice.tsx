@@ -40,8 +40,8 @@ export default function OpeningChoice() {
   if (!rep) return <Loading />
   const learning = rep.openings.filter((o) => o.mode === 'lernen').length
   const row = ({ def, mode }: { def: OpeningDef; mode: OpeningMode }) => (
-    <li key={def.id} className="flex gap-3 rounded-lg bg-surface p-3">
-      <div className="w-28 shrink-0 self-start"><Board fen={playMoves(START_FEN, SIGNATURE[def.id]!).at(-1)!.after} orientation={def.color} coords={false} label={`So sieht ${def.name} aus`} /></div>
+    <li key={def.id} className="flex gap-4 border-t border-line pt-4">
+      <div className="w-28 shrink-0 self-start overflow-hidden rounded-xl"><Board fen={playMoves(START_FEN, SIGNATURE[def.id]!).at(-1)!.after} orientation={def.color} coords={false} label={`So sieht ${def.name} aus`} /></div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
           <h3 className="text-lg font-bold leading-tight">{def.name}</h3>
@@ -63,7 +63,7 @@ export default function OpeningChoice() {
         {(['w', 'b'] as const).map((c) => (
           <section key={c}>
             <h2 className="mb-3 text-xl font-bold">Mit {c === 'w' ? 'Weiß' : 'Schwarz'}</h2>
-            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{rep.openings.filter((o) => o.def.color === c).map(row)}</ul>
+            <ul className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">{rep.openings.filter((o) => o.def.color === c).map(row)}</ul>
           </section>
         ))}
         <Button variant="primary" className="w-full sm:w-auto" onClick={() => void saveSettings({ openingsChosen: true }).then(() => nav('/eroeffnungen'))}>Fertig</Button>

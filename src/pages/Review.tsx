@@ -9,7 +9,7 @@ import { useLinePlayer } from '../components/LinePlayer'
 import { MoveStrip } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
 import { useRefutation } from '../components/useRefutation'
-import { Bar, BoardLayout, Button, LinkButton, Loading, Panel, type Tone } from '../components/ui'
+import { Actions, CloseButton, Bar, BoardLayout, Button, LinkButton, Loading, Panel, type Tone } from '../components/ui'
 import { openingById } from '../data/openings'
 import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
 import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
@@ -94,7 +94,7 @@ export default function Review() {
   const me = g.myColor
   const top = (
     <>
-      <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={exit}>✕</Button>
+      <CloseButton onClick={exit} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{g.white} – {g.black}</p>
         <Bar label="Fortschritt" value={ended ? 1 : moves.length ? at / moves.length : 0} />
@@ -120,7 +120,7 @@ export default function Review() {
   const c = cur && !walking && !ended ? gameComment({ ...g, report }, moves, at - 1) : null
   const card = c?.mine ? cards.get(at - 1) : undefined
   const stop = stops.find((x) => x.ply === at - 1)
-  const bar = <div className="px-3 pb-2 lg:px-0"><EvalBar score={shownScore(g.evals[retry || showBest ? at - 1 : at]!)} /></div>
+  const bar = <div><EvalBar score={shownScore(g.evals[retry || showBest ? at - 1 : at]!)} /></div>
 
   const onRetry = async (m: Move) => {
     let ok = !!card?.accepted.includes(uciOf(m)) || m.san.endsWith('#')
@@ -144,10 +144,9 @@ export default function Review() {
   }
   const again = () => { ref.clear(); setRetry((r) => r && { ...r, fb: null }) }
 
-  const small = 'flex-1 whitespace-nowrap !px-2'
-  /** Knöpfe bleiben am Handy unten stehen, auch wenn der Coach länger spricht */
+  const small = 'flex-1 whitespace-nowrap px-1! text-[0.9375rem]!'
   const buttons = (extra: ReactNode, primary = <Button variant="primary" className="flex-1" onClick={next}>Weiter</Button>) => (
-    <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap gap-2 bg-bg px-3 pb-3 pt-2 lg:static lg:mx-0 lg:p-0">{extra}{primary}</div>
+    <Actions>{extra}{primary}</Actions>
   )
   let board: ReactNode
   let body: ReactNode
@@ -164,9 +163,9 @@ export default function Review() {
           {improved.size > 0 && errors > 0 && <p>{improved.size >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${improved.size} von ${errors} besseren Zügen selbst gefunden.`}</p>}
           {gain && <p>Mit deinen besseren Zügen wäre deine Genauigkeit höher.</p>}
         </CoachSays>
-        <dl className={`grid rounded-lg bg-surface py-3 text-center ${gain ? 'grid-cols-2' : ''}`}>
-          <div><dd className="display text-4xl font-extrabold tabular-nums">{Math.round(report.accuracy)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
-          {gain && <div className="border-l-2 border-line"><dd className="display text-4xl font-extrabold tabular-nums text-good">{Math.round(better)} %</dd><dt className="text-sm text-muted">mit deinen besseren Zügen</dt></div>}
+        <dl className={`grid border-t border-line pt-5 ${gain ? 'grid-cols-2' : ''}`}>
+          <div><dd className="text-4xl font-bold tabular-nums">{Math.round(report.accuracy)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
+          {gain && <div className="pl-2"><dd className="text-4xl font-bold tabular-nums text-good">{Math.round(better)} %</dd><dt className="text-sm text-muted">mit deinen besseren Zügen</dt></div>}
         </dl>
         {lesson && (
           <Panel title={`Das nimmst du mit: ${lesson.theme.name}`}>
@@ -261,12 +260,12 @@ export default function Review() {
         {player.panel}
         {!player.active && buttons(
           cur && c && (
-            <>
+            <div className="flex min-h-12! basis-full flex-wrap gap-2 empty:hidden">
               {c.better && <Button className={small} onClick={() => { hush(); setShowBest(true) }}>★ Bester Zug</Button>}
               {c.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
               {c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>▶ Zeigen</Button>}
               {stop?.kind === 'eroeffnung' && report.openingId && openingById(report.openingId) && <LinkButton to={`/eroeffnungen/${report.openingId}`}>{openingById(report.openingId)!.name} ansehen</LinkButton>}
-            </>
+            </div>
           ),
           <Button variant="primary" className="min-w-full flex-1 !text-lg" onClick={next}>{upcoming ? 'Weiter' : 'Zum Abschluss'}</Button>,
         )}

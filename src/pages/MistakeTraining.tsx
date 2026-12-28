@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CoachSays } from '../components/Coach'
 import { MistakeRun } from '../components/MistakeRun'
 import type { RunSummary } from '../components/PuzzleRun'
-import { Button, Loading } from '../components/ui'
+import { Button, Finish, Loading } from '../components/ui'
 import { gameMoves, mistakesOf } from '../lib/analysis'
 import { db, type SrsCard } from '../lib/db'
 import { shuffle } from '../lib/puzzles'
@@ -36,17 +36,16 @@ export default function MistakeTraining() {
     setLeft(game ? 0 : (await dueCards(['mistake'])).length)
     setDone(r)
   }
-  const back = () => nav(game ? `/partien/${encodeURIComponent(game)}` : '/partien')
+  const back = () => nav(game ? `/partien/${encodeURIComponent(game)}` : '/ueben/fehler')
   if (!cards) return <Loading />
   if (done || !cards.length)
     return (
-      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-4xl font-extrabold">{done ? `${done.solved} von ${done.total} verbessert` : 'Keine Fehler zum Üben'}</h1>
+      <Finish title={done ? `${done.solved} von ${done.total} verbessert` : 'Keine Fehler zum Üben'}>
         {done && done.total > 0 && <CoachSays line={done.solved * 2 >= done.total ? 'richtig' : 'verlorenRunde'} seed={`${done.solved}/${done.total}`} mood={done.solved * 2 >= done.total ? 'froh' : 'normal'} />}
         <p className="text-muted">{done ? 'Diese Stellungen kommen wieder, damit dir der Fehler nicht noch einmal passiert.' : 'Analysiere zuerst eine Partie.'}</p>
         {left > 0 && <Button variant="primary" onClick={() => { setCards(null); setDone(null); setRound(round + 1) }}>Noch eine Runde</Button>}
         <Button variant={left > 0 ? 'secondary' : 'primary'} onClick={back}>Fertig</Button>
-      </div>
+      </Finish>
     )
   return <MistakeRun cards={cards} title="Eigene Fehler" onDone={(r) => void finish(r)} onExit={back} />
 }

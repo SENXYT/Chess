@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
 import { autoResume } from './lib/analysis'
@@ -24,6 +24,9 @@ const LineEditor = lazy(() => import('./pages/LineEditor'))
 const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
 const DrillPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.DrillPage })))
 const RealPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.RealPage })))
+const Practice = lazy(() => import('./pages/Practice'))
+const Mistakes = lazy(() => import('./pages/Mistakes'))
+const Play = lazy(() => import('./pages/Computer'))
 const Today = lazy(() => import('./pages/Today'))
 const Training = lazy(() => import('./pages/Training'))
 const Start = lazy(() => import('./pages/Start'))
@@ -31,7 +34,6 @@ const Games = lazy(() => import('./pages/Games'))
 const GameDetail = lazy(() => import('./pages/GameDetail'))
 const Review = lazy(() => import('./pages/Review'))
 const MistakeTraining = lazy(() => import('./pages/MistakeTraining'))
-const Computer = lazy(() => import('./pages/Computer'))
 const Endgames = lazy(() => import('./pages/Endgames'))
 const EndgamePage = lazy(() => import('./pages/Endgames').then((m) => ({ default: m.EndgamePage })))
 const Progress = lazy(() => import('./pages/Progress'))
@@ -41,13 +43,11 @@ const SettingsPage = lazy(() => import('./pages/Settings'))
 /** Auf Übungsseiten stört das Hauptmenü nur. */
 const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/durchgehen)|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
 
-const NAV: { to: string; label: string; icon: ReactNode; desktop?: boolean }[] = [
-  { to: '/', label: 'Heute', icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
-  { to: '/eroeffnungen', label: 'Eröffnungen', icon: <path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13" /> },
-  { to: '/taktik', label: 'Taktik', icon: <path d="M13 3 5 14h6l-1 7 8-11h-6z" /> },
-  { to: '/partien', label: 'Partien', icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
-  { to: '/fortschritt', label: 'Fortschritt', icon: <path d="M4 20h16M4 16l5-5 4 3 7-8" /> },
-  { to: '/einstellungen', label: 'Einstellungen', desktop: true, icon: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /> },
+const NAV: { to: string; label: string; icon: ReactNode; /** diese Seiten gehören auch dazu */ under: RegExp }[] = [
+  { to: '/', label: 'Heute', under: /^\/$/, icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
+  { to: '/ueben', label: 'Üben', under: /^\/(ueben|taktik|eroeffnungen|endspiele)/, icon: <path d="M13 3 5 14h6l-1 7 8-11h-6z" /> },
+  { to: '/spielen', label: 'Spielen', under: /^\/(spielen|partien|analyse)/, icon: <path d="M4 4h16v16H4zM4 12h16M12 4v16" /> },
+  { to: '/ich', label: 'Ich', under: /^\/(ich|einstellungen|konto)/, icon: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6" /> },
 ]
 
 class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
@@ -73,7 +73,7 @@ function UpdateHint() {
   const { needRefresh: [need, setNeed], updateServiceWorker } = useRegisterSW()
   if (!need) return null
   return (
-    <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-lg border-2 border-line bg-surface p-3 shadow-lg lg:bottom-6">
+    <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl border border-line bg-surface p-3 pl-5 shadow-lg lg:bottom-6">
       <span className="flex-1">Eine neue Version ist da.</span>
       <Button variant="ghost" onClick={() => setNeed(false)}>Später</Button>
       <Button variant="primary" onClick={() => void updateServiceWorker(true)}>Laden</Button>
@@ -130,8 +130,9 @@ export default function App() {
   if (!s) return <Loading />
   const focus = FOCUS.test(loc.pathname)
   return (
-    <div className={`min-h-dvh bg-bg ${focus ? '' : 'lg:pl-52'}`}>
-      <main className={focus ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'}>
+    <div className="min-h-dvh bg-bg">
+      {!focus && <Nav path={loc.pathname} />}
+      <main className={focus ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'}>
         <ErrorBoundary resetKey={loc.pathname}>
           <Suspense fallback={<Loading />}>
             <Routes>
@@ -139,13 +140,17 @@ export default function App() {
               <Route path="/start" element={<Start />} />
               <Route path="/training" element={<Training />} />
               <Route path="/partien" element={<Games />} />
-              <Route path="/partien/computer" element={<Computer key={loc.search} />} />
+              <Route path="/partien/computer" element={<Play key={loc.search} />} />
+              <Route path="/spielen" element={<Play />} />
+              <Route path="/ueben" element={<Practice />} />
+              <Route path="/ueben/fehler" element={<Mistakes />} />
               <Route path="/partien/fehler" element={<MistakeTraining />} />
               <Route path="/partien/:id/durchgehen" element={<Review />} />
               <Route path="/partien/:id" element={<GameDetail />} />
               <Route path="/endspiele" element={<Endgames />} />
               <Route path="/endspiele/:id/:n" element={<EndgamePage />} />
-              <Route path="/fortschritt" element={<Progress />} />
+              <Route path="/ich" element={<Progress />} />
+              <Route path="/fortschritt" element={<Navigate to="/ich" replace />} />
               <Route path="/taktik" element={<Tactics />} />
               <Route path="/taktik/ueben" element={<TacticsTrain />} />
               <Route path="/taktik/zeit" element={<TimedTactics />} />
@@ -167,39 +172,32 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      {!focus && <Nav />}
       <UpdateHint />
     </div>
   )
 }
 
-function Nav() {
+/** Am Handy unten, am PC oben. Auf „Heute“ steht links das große Brett, das Menü beginnt dann daneben. */
+function Nav({ path }: { path: string }) {
+  const home = path === '/'
   return (
-    <nav
-      aria-label="Hauptmenü"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-r lg:border-t-0 lg:p-3"
-    >
-      <p className="display hidden px-3 pb-6 pt-3 text-2xl font-extrabold leading-none lg:block">Schach-<br />Trainer</p>
-      <ul className="mx-auto flex max-w-lg lg:flex-col lg:gap-1">
-        {NAV.map((n) => (
-          <li key={n.to} className={`min-w-0 flex-1 ${n.desktop ? 'hidden lg:block' : ''}`}>
-            <NavLink
-              to={n.to}
-              end={n.to === '/'}
-              className={({ isActive }) =>
-                `flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3 lg:text-base ${isActive ? 'text-ink lg:bg-marker lg:text-marker-ink [&_.nav-icon]:bg-marker [&_.nav-icon]:text-marker-ink' : 'text-muted hover:text-ink'}`
-              }
-            >
-              <span className="nav-icon rounded-md px-3 py-1 lg:p-0">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  {n.icon}
-                </svg>
-              </span>
-              {n.label}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+    <nav aria-label="Hauptmenü" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:border-0">
+      <div className={`lg:flex lg:items-center lg:justify-between lg:pt-5 ${home ? 'lg:absolute lg:left-[min(100dvh,58vw)] lg:right-0 lg:px-12' : 'lg:mx-auto lg:max-w-6xl lg:px-16'}`}>
+        <Link to="/" className={`hidden text-lg font-semibold ${home ? '' : 'lg:block'}`}>Schach-Trainer</Link>
+        <ul className="mx-auto flex max-w-lg lg:mx-0 lg:gap-8">
+          {NAV.map((n) => {
+            const on = n.under.test(path)
+            return (
+              <li key={n.to} className="min-w-0 flex-1 lg:flex-none">
+                <Link to={n.to} aria-current={on ? 'page' : undefined} className={`flex h-[4.5rem] flex-col items-center justify-center gap-1 text-[0.8125rem] lg:h-11 lg:text-base ${on ? 'font-bold text-accent' : 'font-medium text-muted hover:text-ink'}`}>
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="lg:hidden">{n.icon}</svg>
+                  {n.label}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </nav>
   )
 }

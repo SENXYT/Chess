@@ -155,3 +155,12 @@ export function CoachFace({ id: raw, mood = 'normal', className = 'h-14 w-14' }:
     </svg>
   )
 }
+
+/** Kleines rundes Bild des Coaches */
+export function CoachPortrait({ id, mood, className = 'h-11 w-11' }: { id: CoachId; mood?: Mood; className?: string }) {
+  return (
+    <span className={`flex shrink-0 overflow-hidden rounded-full bg-[#e9e3d8] ${className}`}>
+      <CoachFace id={id} mood={mood} className="h-full w-full translate-y-[7%] scale-[0.94]" />
+    </span>
+  )
+}

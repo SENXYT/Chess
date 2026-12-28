@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PuzzleSolve } from '../components/PuzzleSolve'
-import { Button, Loading, Note } from '../components/ui'
+import { Button, CloseButton, Finish, Loading, Note } from '../components/ui'
 import type { Puzzle } from '../lib/db'
 import { findPuzzles, recentIds, recordAttempt } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
@@ -57,13 +57,12 @@ export default function TimedTactics() {
   if (!list || !end) return <Loading text="Aufgaben werden ausgesucht …" />
   if (over)
     return (
-      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-3xl font-bold">{score} {score === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst</h1>
+      <Finish title={`${score} ${score === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst`}>
         <p className="text-muted">
           {wrong >= LIVES ? 'Drei Fehler, damit ist die Runde vorbei.' : 'Die Zeit ist um.'} {wrong > 0 && `${wrong === 1 ? 'Der Fehler kommt' : `Die ${wrong} Fehler kommen`} morgen zur Wiederholung.`} Deine Taktikwertung bleibt im Zeitmodus unverändert.
         </p>
         <Button variant="primary" onClick={() => nav('/taktik')}>Fertig</Button>
-      </div>
+      </Finish>
     )
   const p = list[i]!
   return (
@@ -73,7 +72,7 @@ export default function TimedTactics() {
       quick
       top={
         <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={() => nav('/taktik')}>✕</Button>
+          <CloseButton onClick={() => nav('/taktik')} />
           <p className="flex-1 text-2xl font-bold tabular-nums" role="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
           <p className="font-semibold">✓ {score}</p>
           <p className="ml-3 font-semibold">✕ {wrong} / {LIVES}</p>

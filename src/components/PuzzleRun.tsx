@@ -3,7 +3,7 @@ import type { AttemptMode, Puzzle } from '../lib/db'
 import { recordAttempt } from '../lib/puzzles'
 import { PuzzleSolve } from './PuzzleSolve'
 import { CoachSays } from './Coach'
-import { Bar, Button, Loading, Note } from './ui'
+import { Button, Finish, Loading, Note, RunTop } from './ui'
 
 export interface RunSummary { solved: number; total: number }
 
@@ -75,13 +75,7 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
       puzzle={item.p}
       reason={item.again ? 'Noch einmal: Diese Aufgabe hat vorhin nicht geklappt.' : reason}
       top={
-        <>
-          <Button variant="ghost" className="!px-2 text-xl" aria-label="Beenden" onClick={onExit}>✕</Button>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">{title}<span className="float-right tabular-nums text-muted">{i + 1} / {queue.length}</span></p>
-            <Bar label="Fortschritt" value={i / queue.length} />
-          </div>
-        </>
+        <RunTop title={title} i={i} total={queue.length} onExit={onExit} />
       }
       onNext={next}
       onResult={(r) => {
@@ -98,8 +92,7 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
 
 export function RunResult({ s, onAgain, onExit }: { s: RunSummary; onAgain?: () => void; onExit: () => void }) {
   return (
-    <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-4xl font-extrabold">{s.solved} von {s.total} gelöst</h1>
+    <Finish title={`${s.solved} von ${s.total} gelöst`}>
       {s.total > 0 && <CoachSays line={s.solved * 2 >= s.total ? 'richtig' : 'verlorenRunde'} seed={`${s.solved}/${s.total}`} mood={s.solved * 2 >= s.total ? 'froh' : 'normal'} />}
       <p className="text-muted">
         {s.solved === s.total ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} morgen zur Wiederholung zurück.`}
@@ -108,6 +101,6 @@ export function RunResult({ s, onAgain, onExit }: { s: RunSummary; onAgain?: () 
         {onAgain && <Button variant="primary" className="flex-1" onClick={onAgain}>Weiter üben</Button>}
         <Button className="flex-1" onClick={onExit}>Fertig</Button>
       </div>
-    </div>
+    </Finish>
   )
 }

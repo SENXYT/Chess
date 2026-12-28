@@ -30,11 +30,11 @@ export default function Endgames() {
     </Panel>
   )
   return (
-    <Page title="Endspiele" lead="Wenige Figuren, klare Regeln. Wer diese Stellungen kann, gewinnt gewonnene Partien auch wirklich." back="/partien">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{ENDGAMES.filter((e) => e.stage === 1).map(card)}</div>
+    <Page title="Endspiele" lead="Wenige Figuren, klare Regeln. Wer diese Stellungen kann, gewinnt gewonnene Partien auch wirklich." back="/ueben">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">{ENDGAMES.filter((e) => e.stage === 1).map(card)}</div>
       <h2 className="mb-3 mt-8 text-xl font-bold">Für später</h2>
       {open2 || early ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{ENDGAMES.filter((e) => e.stage === 2).map(card)}</div>
+        <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">{ENDGAMES.filter((e) => e.stage === 2).map(card)}</div>
       ) : (
         <div className="space-y-3">
           <p className="text-muted">Dame gegen Bauer und zwei wichtige Turmendspiele. Sie öffnen sich, wenn du alle Grundlagen oben geschafft hast.</p>

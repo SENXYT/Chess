@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { PuzzleSolve } from '../components/PuzzleSolve'
-import { Bar, Button, inputCls, LinkButton, Loading, Note, Segmented } from '../components/ui'
+import { Button, inputCls, LinkButton, Loading, Note, RunTop, Segmented } from '../components/ui'
 import { LEVELS } from '../lib/bot'
 import { db, type Puzzle } from '../lib/db'
 import { kontoEnabled } from '../lib/konto'
@@ -73,7 +73,7 @@ export default function Start() {
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col justify-center gap-5 p-5"><h1 className="text-3xl font-bold leading-tight">{title}</h1>{children}</div>
+  return <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col justify-center gap-5 p-6"><h1 className="text-4xl font-bold leading-tight">{title}</h1>{children}</div>
 }
 
 function Placement({ start, onDone }: { start: number; onDone: (r: { rating: number; rd: number } | null) => void }) {
@@ -107,10 +107,7 @@ function Placement({ start, onDone }: { start: number; onDone: (r: { rating: num
       puzzle={cur.p}
       reason={cur.n === 0 ? 'Es beginnt sehr leicht und wird langsam schwerer. Fehler sind hier nicht schlimm.' : 'Lass dir Zeit. Was du nicht findest, zeigt die App dir.'}
       top={
-        <div className="flex-1">
-          <p className="text-sm font-semibold">Einstufung<span className="float-right tabular-nums text-muted">{cur.n + 1} / {PLACEMENT_COUNT}</span></p>
-          <Bar label="Fortschritt der Einstufung" value={cur.n / PLACEMENT_COUNT} />
-        </div>
+        <RunTop title="Fortschritt der Einstufung" i={cur.n} total={PLACEMENT_COUNT} />
       }
       onResult={async (r) => { await recordAttempt(cur.p, { ...r, mode: 'placement' }) }}
       onNext={() => void load()}
