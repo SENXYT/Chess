@@ -2,189 +2,82 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
-import { Board, type Arrow } from '../components/Board'
 import { EvalChart } from '../components/Charts'
-import { CoachNote, CoachSays, useCoach } from '../components/Coach'
-import { BoardWithEval } from '../components/EvalBar'
-import { useLinePlayer } from '../components/LinePlayer'
-import { ClassBadge, MoveList } from '../components/Moves'
-import { useKeys } from '../components/useKeys'
-import { BackLink, BoardLayout, Button, Fold, LinkButton, Loading, Note, Panel, Segmented, type Tone } from '../components/ui'
-import { openingById } from '../data/openings'
+import { CoachSays, useCoach } from '../components/Coach'
+import { ClassBadge } from '../components/Moves'
+import { BackLink, Button, Fold, LinkButton, Loading, Panel } from '../components/ui'
 import { gameMoves, queueGames } from '../lib/analysis'
-import { colorName, START_FEN, tryMove } from '../lib/chess'
-import { coachById, gameStory, outcomeText, resultOf, sayMove } from '../lib/coach'
-import { barValue, gameComment } from '../lib/comment'
+import { colorName } from '../lib/chess'
+import { coachById, gameStory, outcomeText, resultOf } from '../lib/coach'
 import { db, type MoveClass } from '../lib/db'
 import { CLASS_INFO, CLASS_ORDER, scoreOf, winPercent } from '../lib/eval'
 import { deleteGames } from '../lib/sync'
-import { moveWords } from '../lib/words'
 
-type View = 'ueberblick' | 'zuege' | 'zahlen'
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? '–' : `${Math.round(x)} %`)
 
+/** Übersicht einer Partie: Wie gut haben beide gespielt? Die Züge selbst sieht man in „Partie durchgehen“. */
 export default function GameDetail() {
-  const { id } = useParams()
+  const { id = '' } = useParams()
   const nav = useNavigate()
   const coach = useCoach()
-  const g = useLiveQuery(async () => (await db.games.get(id ?? '')) ?? null, [id])
-  /** null = noch nichts gewählt: Der Überblick zeigt dann den wichtigsten Moment. */
-  const [chosen, setPly] = useState<number | null>(null)
-  const [view, setView] = useState<View>('ueberblick')
+  const g = useLiveQuery(async () => (await db.games.get(id)) ?? null, [id])
   const [confirm, setConfirm] = useState(false)
   const moves = useMemo(() => (g ? gameMoves(g) : []), [g?.id, g?.moves.length])
   const story = useMemo(() => (g?.report ? gameStory({ ...g, report: g.report }, moves) : null), [g, moves])
-  const ply = chosen ?? (story && story.key !== null ? story.key + 1 : 0)
-  const go = (n: number) => { setPly(Math.max(0, Math.min(moves.length, n))); setView('zuege') }
-  const player = useLinePlayer(g?.myColor ?? 'w', `${g?.id}:${ply}`)
-  useKeys({ ArrowLeft: () => go(ply - 1), ArrowRight: () => go(ply + 1), Home: () => go(0), End: () => go(moves.length) })
   if (g === undefined) return <Loading />
   if (g === null) return <Navigate to="/partien" replace />
-  const start = g.startFen ?? START_FEN
-  const cur = ply > 0 ? moves[ply - 1]! : null
-  const fen = cur?.after ?? start
   const r = g.report
-  const cls = r && cur ? r.classes[ply - 1]! : null
   const me = g.myColor
-  const evNow = g.evals[ply]
-  const c = r && cur ? gameComment({ ...g, report: r }, moves, ply - 1) : null
-  // Grün = das wäre besser gewesen, Rot = so antwortet der andere darauf
-  const arrows: Arrow[] = [
-    ...(c?.better ? [{ from: c.better.move.from, to: c.better.move.to, color: 'green' as const }] : []),
-    ...(c?.isError && c.reply ? [{ from: c.reply.from, to: c.reply.to, color: 'red' as const }] : []),
-  ]
-  const tab: View = r ? view : 'zuege'
-  const errors = [...(r?.moments ?? [])].sort((a, b) => r!.losses[b.ply]! - r!.losses[a.ply]!).slice(0, 3).sort((a, b) => a.ply - b.ply)
-  const mineIs = (c: MoveClass) => r?.classes.findIndex((x, i) => x === c && moves[i]!.color === me) ?? -1
-  const top = mineIs('brilliant') >= 0 ? mineIs('brilliant') : mineIs('great')
-  /** Springt zum nächsten Zug dieser Art; nach dem letzten wieder von vorn. */
-  const jumpTo = (c: MoveClass, mine: boolean) => {
-    const hits = r!.classes.flatMap((x, i) => (x === c && (moves[i]!.color === me) === mine ? [i + 1] : []))
-    go(hits.find((p) => p > ply) ?? hits[0]!)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-  const jump = (dir: 1 | -1) => {
-    const list = (r?.moments ?? []).map((m) => m.ply + 1)
-    const t = dir === 1 ? list.find((p) => p > ply) : [...list].reverse().find((p) => p < ply)
-    if (t !== undefined) go(t)
-  }
+  const walk = `/partien/${encodeURIComponent(g.id)}/durchgehen`
+  /** Alle Züge dieser Art von einer Seite */
+  const hits = (c: MoveClass, mine: boolean) => r!.classes.flatMap((x, i) => (x === c && (moves[i]!.color === me) === mine ? [i] : []))
   const swap = async () => {
     // Andere Seite: Auswertung neu aus den gespeicherten Bewertungen ableiten
     await db.cards.where('id').startsWith(`mi:${g.id}:`).delete()
-    await db.games.update(g.id, { myColor: g.myColor === 'w' ? 'b' : 'w', report: undefined, state: 'pending', reviewedAt: undefined })
+    await db.games.update(g.id, { myColor: me === 'w' ? 'b' : 'w', report: undefined, state: 'pending', reviewedAt: undefined })
     if (g.state !== 'pending') await queueGames([g.id])
   }
+  const big = 'text-center text-2xl font-bold tabular-nums'
 
   return (
-    <BoardLayout
-      top={<><BackLink to="/partien" /><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{g.white} – {g.black}</h1><p className="truncate text-sm text-muted">{outcomeText(story?.result ?? resultOf(g), g.myColor)}{g.openingName ? `, ${g.openingName}` : ''}</p></div></>}
-      board={
-        <BoardWithEval value={evNow && !player.active ? barValue(evNow) : null} orientation={me}>
-        <Board
-          fen={fen}
-          orientation={me}
-          lastMove={cur ? [cur.from, cur.to] : null}
-          arrows={arrows}
-          badge={cur && cls && !player.active ? { square: cur.to, cls } : undefined}
-          {...player.board}
-        />
-        </BoardWithEval>
-      }
-    >
-      {player.panel}
+    <div className="mx-auto w-full max-w-6xl px-6 pb-12 lg:px-16">
+      <header className="flex min-h-15 items-center gap-2 py-2">
+        <BackLink to="/partien" />
+        <div className="min-w-0 flex-1"><h1 className="truncate font-bold">{g.white} – {g.black}</h1><p className="truncate text-sm text-muted">{outcomeText(story?.result ?? resultOf(g), me)}</p></div>
+      </header>
       {g.state === 'running' && <AnalysisStatus />}
-      {g.state === 'pending' && <Button variant="primary" onClick={() => void queueGames([g.id])}>Partie analysieren</Button>}
-      {r && !player.active && <Segmented<View> label="Ansicht" value={tab} onChange={setView} options={[{ value: 'ueberblick', label: 'Überblick' }, { value: 'zuege', label: 'Zug für Zug' }, { value: 'zahlen', label: 'Zahlen' }]} />}
-      {r && story && tab === 'ueberblick' && (
-        <>
-          <CoachSays once line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
-            {story.facts.map((t) => <p key={t}>{t}</p>)}
-          </CoachSays>
-          <LinkButton variant="primary" className="min-h-14 !text-lg" to={`/partien/${encodeURIComponent(g.id)}/durchgehen`}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
-          <Panel title="Wer stand wann besser?">
-            <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={ply} onSelect={go} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
-          </Panel>
-          <dl className="grid grid-cols-2 border-t border-line pt-5">
-            <div><dd className="text-4xl font-bold tabular-nums">{pct(r.accuracy)}</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
-            <div className=""><dd className="text-4xl font-bold tabular-nums text-muted">{pct(r.opponentAccuracy)}</dd><dt className="text-sm text-muted">Gegner</dt></div>
-          </dl>
-          {r.moments.length > 0 && <LinkButton to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
-          {(errors.length > 0 || top >= 0) && (
-            <Panel title="Die wichtigsten Momente">
-              <div className="grid grid-cols-1 gap-1">
-                {[...errors.map((m) => m.ply), ...(top >= 0 ? [top] : [])].sort((a, b) => a - b).map((p) => (
-                  <button key={p} onClick={() => go(p + 1)} className="flex min-h-12 items-center gap-3 rounded-lg text-left hover:bg-sunken">
-                    <ClassBadge c={r.classes[p]!} />
-                    <span className="min-w-0 flex-1"><b>{CLASS_INFO[r.classes[p]!].name}:</b> {moveWords(moves[p]!)}</span>
-                    <span className="shrink-0 text-sm text-muted">Zug {moves[p]!.before.split(' ')[5]}</span>
-                  </button>
-                ))}
-              </div>
-            </Panel>
-          )}
-        </>
-      )}
-      {!player.active && tab === 'zuege' && (
-        <>
-          <div className="grid grid-cols-4 gap-2">
-            <Button aria-label="Voriger Fehler" disabled={!r?.moments.some((m) => m.ply + 1 < ply)} onClick={() => jump(-1)}>⏮ ??</Button>
-            <Button aria-label="Zug zurück" disabled={ply === 0} onClick={() => go(ply - 1)}>◀</Button>
-            <Button aria-label="Zug vor" disabled={ply === moves.length} onClick={() => go(ply + 1)}>▶</Button>
-            <Button aria-label="Nächster Fehler" disabled={!r?.moments.some((m) => m.ply + 1 > ply)} onClick={() => jump(1)}>?? ⏭</Button>
-          </div>
-          {cur && c && (
-            <CoachNote tone={{ top: 'good', good: 'good', warn: 'warn', bad: c.mine ? 'bad' : 'info', muted: 'info' }[CLASS_INFO[c.cls].tone] as Tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} line={sayMove(c.cls, c.mine)} seed={ply} mood={c.mine ? undefined : 'normal'}>
-              <p><b>{c.verdict}</b></p>
-              {c.why.map((t) => <p key={t}>{t}</p>)}
-            </CoachNote>
-          )}
-          {c?.better && (
-            <Note tone="good" title={`Besser war: ${moveWords(c.better.move)}`}>
-              {c.better.why.map((t) => <p key={t}>{t}</p>)}
-              <p className="text-sm text-muted">Grüner Pfeil: der bessere Zug.{c.reply ? ` Roter Pfeil: so antwortet ${c.mine ? 'der Gegner' : 'man am besten'} auf den gespielten.` : ''}</p>
-            </Note>
-          )}
-          {evNow && evNow.pv.length > 0 && (
-            <div className={`grid grid-cols-1 gap-2 ${c?.better ? 'sm:grid-cols-2' : ''}`}>
-              {c?.better && <Button onClick={() => player.start({ title: 'So wäre es besser gegangen', fen: cur!.before, moves: c.better!.pv })}>▶ Besseren Zug zeigen</Button>}
-              <Button onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen, moves: evNow.pv })}>▶ Wie geht es weiter?</Button>
-            </div>
-          )}
-          {r && r.leftBookAt !== null && ply === r.leftBookAt + 1 && cur && (
-            <Note tone="info" title="Hier hast du deine gelernte Eröffnung verlassen">
-              <p>Gelernt hast du: {r.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}{r.openingId ? ` (${openingById(r.openingId)?.name})` : ''}.</p>
-            </Note>
-          )}
-          <MoveList moves={moves} ply={ply} onSelect={go} classes={r?.classes} />
-          <LinkButton to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${g.myColor}`}>Stellung auf dem Analysebrett öffnen</LinkButton>
-        </>
-      )}
-      {r && tab === 'zahlen' && !player.active && (
-        <>
-          <Panel title="Alle Züge nach Art" aside="Antippen zeigt den Zug">
+      {g.state === 'pending' && <Button variant="primary" className="w-full" onClick={() => void queueGames([g.id])}>Partie analysieren</Button>}
+      {r && story && (
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-x-16">
+          <section aria-label="So habt ihr gespielt">
             <table className="w-full">
               <thead>
-                <tr className="text-sm text-muted">
-                  <th className="text-left font-normal"><span className="sr-only">Art</span></th>
-                  <th className="w-20 pb-1 font-semibold">Du</th>
-                  <th className="w-20 pb-1 font-semibold">Gegner</th>
+                <tr>
+                  <th><span className="sr-only">Art</span></th>
+                  <th className="w-20 pb-1 text-sm font-semibold sm:w-24">Du</th>
+                  <th className="w-20 pb-1 text-sm font-semibold text-muted sm:w-24">Gegner</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className="border-t border-line">
-                  <th className="py-2 text-left font-semibold">Genauigkeit</th>
-                  <td className="text-center text-xl font-bold tabular-nums">{pct(r.accuracy)}</td>
-                  <td className="text-center text-xl font-bold tabular-nums">{pct(r.opponentAccuracy)}</td>
+                  <th className="py-2.5 text-left font-semibold">Gespielt wie Elo</th>
+                  <td className={big}>{r.elo?.mine ?? '–'}</td>
+                  <td className={`${big} text-muted`}>{r.elo?.opponent ?? '–'}</td>
+                </tr>
+                <tr className="border-t border-line">
+                  <th className="py-2.5 text-left font-semibold">Genauigkeit</th>
+                  <td className={big}>{pct(r.accuracy)}</td>
+                  <td className={`${big} text-muted`}>{pct(r.opponentAccuracy)}</td>
                 </tr>
                 {CLASS_ORDER.map((c) => {
-                  const n = [true, false].map((mine) => r.classes.filter((x, i) => x === c && (moves[i]!.color === me) === mine).length)
-                  if (!n[0] && !n[1]) return null
+                  const both = [hits(c, true), hits(c, false)]
+                  if (!both[0]!.length && !both[1]!.length) return null
                   return (
                     <tr key={c} className="border-t border-line">
-                      <th className="text-left font-semibold"><span className="flex items-center gap-2 py-1"><ClassBadge c={c} />{CLASS_INFO[c].name}</span></th>
-                      {n.map((k, j) => (
-                        <td key={j} className="p-0.5 text-center">
-                          {k ? <button className="min-h-10 w-full rounded-lg font-bold tabular-nums text-accent underline hover:bg-accent-soft" aria-label={`${CLASS_INFO[c].name}, ${j ? 'Gegner' : 'du'}: ${k}. Zum Zug springen`} onClick={() => jumpTo(c, j === 0)}>{k}</button> : <span className="text-muted">0</span>}
+                      <th className="text-left font-normal"><span className="flex items-center gap-2.5"><ClassBadge c={c} />{CLASS_INFO[c].name}</span></th>
+                      {both.map((h, j) => (
+                        <td key={j} className="text-center">
+                          {h.length ? <button className="min-h-11 w-full rounded-lg text-lg font-bold tabular-nums hover:bg-sunken" aria-label={`${CLASS_INFO[c].name}, ${j ? 'Gegner' : 'du'}: ${h.length}. Zug ansehen`} onClick={() => nav(`${walk}?zug=${h[0]! + 1}`)}>{h.length}</button> : <span className="text-muted">0</span>}
                         </td>
                       ))}
                     </tr>
@@ -192,19 +85,37 @@ export default function GameDetail() {
                 })}
               </tbody>
             </table>
-            <details className="mt-2 text-sm">
-              <summary className="cursor-pointer py-2 font-semibold text-accent">Was bedeutet das?</summary>
-              <ul className="space-y-1">{CLASS_ORDER.filter((c) => r.classes.includes(c)).map((c) => <li key={c}><b>{CLASS_INFO[c].name}:</b> {CLASS_INFO[c].what}</li>)}</ul>
-              <p className="mt-2 text-muted">Die Genauigkeit ist an echte Chess.com-Partien angepasst. Die genaue Formel hält Chess.com geheim, deshalb kann der Wert dort um einige Punkte abweichen.{r.lichess?.mine !== null && r.lichess ? ` Lichess würde etwa ${pct(r.lichess.mine)} (Gegner ${pct(r.lichess.opponent)}) anzeigen.` : ''}</p>
-            </details>
-            {r.leftBookAt !== null && <p className="mt-3 text-sm">Gelernte Eröffnung verlassen in <button className="font-semibold text-accent underline" onClick={() => go(r.leftBookAt! + 1)}>Zug {moves[r.leftBookAt]!.before.split(' ')[5]}</button>.</p>}
-          </Panel>
-        </>
+          </section>
+          <div className="flex flex-col gap-5">
+            <div className="sticky bottom-0 z-10 -mx-6 bg-bg px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 lg:static lg:order-2 lg:m-0 lg:p-0">
+              <LinkButton variant="primary" className="min-h-14 w-full !text-lg" to={walk}>{coach ? `Mit ${coachById(coach).name} durchgehen` : 'Partie durchgehen'}</LinkButton>
+            </div>
+            <div className="lg:order-1">
+              <CoachSays once line={story.result} seed={g.id} mood={story.result === 'gewonnen' ? 'froh' : 'normal'}>
+                {story.facts.slice(-1).map((t) => <p key={t}>{t}</p>)}
+              </CoachSays>
+            </div>
+            <div className="lg:order-3">
+              <Panel title="Wer stand wann besser?">
+                <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={(story.key ?? -1) + 1} onSelect={(n) => nav(`${walk}?zug=${n}`)} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
+              </Panel>
+              {r.moments.length > 0 && <LinkButton className="w-full" to={`/partien/fehler?partie=${encodeURIComponent(g.id)}`}>{r.moments.length === 1 ? 'Den Fehler' : `${r.moments.length} Fehler`} selbst verbessern</LinkButton>}
+            </div>
+          </div>
+        </div>
       )}
-      {!player.active && (
+      <div className="mt-6 border-b border-line">
+        {r && (
+          <Fold title="Was bedeuten die Zahlen?">
+            <ul className="space-y-1">{CLASS_ORDER.filter((c) => r.classes.includes(c)).map((c) => <li key={c}><b>{CLASS_INFO[c].name}:</b> {CLASS_INFO[c].what}</li>)}</ul>
+            <p className="mt-3">Was als Fehler zählt, richtet sich nach deiner Spielstärke. Kleinigkeiten zählen am Anfang nicht.</p>
+            <p className="mt-3"><b>Gespielt wie Elo:</b> Geschätzt. Ausgangspunkt ist {me === 'w' ? (g.whiteElo ? 'deine Wertung' : 'deine letzte bekannte Wertung') : g.blackElo ? 'deine Wertung' : 'deine letzte bekannte Wertung'}. Warst du genauer als andere auf deinem Niveau, steigt die Zahl, sonst sinkt sie. Verglichen wird mit 12 649 echten Partien von Lichess.</p>
+            <p className="mt-3"><b>Genauigkeit:</b> An echte Partien von Chess.com angepasst, kann dort um einige Punkte abweichen.{r.lichess?.mine !== null && r.lichess ? ` Lichess würde etwa ${pct(r.lichess.mine)} (Gegner ${pct(r.lichess.opponent)}) anzeigen.` : ''}</p>
+          </Fold>
+        )}
         <Fold title="Mehr">
           <div className="flex flex-wrap items-center gap-2">
-            {g.source === 'pgn' && <Button onClick={() => void swap()}>Ich war {colorName(g.myColor === 'w' ? 'b' : 'w')}</Button>}
+            {g.source === 'pgn' && <Button onClick={() => void swap()}>Ich war {colorName(me === 'w' ? 'b' : 'w')}</Button>}
             {confirm ? (
               <Button variant="danger" onClick={async () => { await deleteGames(db, [g.id]); nav('/partien') }}>Wirklich löschen</Button>
             ) : (
@@ -213,7 +124,7 @@ export default function GameDetail() {
             {g.url && <a className="inline-flex min-h-11 items-center font-semibold text-accent underline" href={g.url} target="_blank" rel="noreferrer">Im Original ansehen</a>}
           </div>
         </Fold>
-      )}
-    </BoardLayout>
+      </div>
+    </div>
   )
 }

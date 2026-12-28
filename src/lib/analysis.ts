@@ -7,11 +7,15 @@ import { OPENINGS } from '../data/openings'
 import { loadNames } from './opening-names'
 import { openingLines, type Line } from './repertoire'
 import { specialClass } from './special'
+import { gameElo, levelWin, ownLevel } from './niveau'
 import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 4
+export const REPORT_VERSION = 5
+
+/** Unter dieser Wertung zählt ein Zug nur als Fehler, wenn sich zeigen lässt, was er kostet. */
+const CLEAR_BELOW = 1400
 
 export const gameMoves = (g: Pick<GameRow, 'moves' | 'startFen'>): Move[] => playMoves(g.startFen ?? START_FEN, g.moves)
 
@@ -82,12 +86,14 @@ export function theoryPlies(moves: Move[], known: (key: string) => boolean): num
   return n
 }
 
-export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false, learned = lines): GameReport {
+export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false, learned = lines, level = 800): GameReport {
   const rep = repertoireCheck(g, moves, lines)
   const left = learned === lines ? rep : repertoireCheck(g, moves, learned)
   const book = Math.max(rep.bookPlies, g.startFen && g.startFen !== START_FEN ? 0 : theoryPlies(moves, known))
   const classes: MoveClass[] = []
   const losses: number[] = []
+  /** Verlust nach Spielstärke: danach richtet sich die Zugart */
+  const own: number[] = []
   const mine: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
   const theirs: number[] = []
   const moments: GameReport['moments'] = []
@@ -96,25 +102,31 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
     const after = forColor(scoreOf(evals[i + 1]!), m.color)
     const isBest = evals[i]!.best === uciOf(m) || m.san.endsWith('#')
     const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
-    const cls: MoveClass = i < book && loss < 10
+    const felt = isBest ? 0 : Math.max(0, levelWin(before, level) - levelWin(after, level))
+    let cls: MoveClass = i < book && loss < 10
       ? 'book'
-      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0 }) ?? classify(loss, isBest, givesAway(m, before, after, evals[i + 1]!.pv)))
+      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0, own: { loss: felt, prevLoss: own[i - 1] ?? 0 } }) ?? classify(felt, isBest, givesAway(m, before, after, evals[i + 1]!.pv)))
+    const x = isErrorClass(cls) ? explainMistake({ fen: m.before, played: uciOf(m), bestPv: evals[i]!.pv, replyPv: evals[i + 1]!.pv, before, after, me: g.myColor }) : null
+    // Ohne handfesten Grund lernt man am Anfang nichts daraus
+    if (x && !x.clear && cls !== 'blunder' && level < CLEAR_BELOW) cls = 'inaccuracy'
+    own.push(felt)
     classes.push(cls)
     losses.push(loss)
     const counted = cls === 'book' ? 0 : loss
     if (m.color !== g.myColor) return theirs.push(counted)
     mine[phaseOf(m.before, i)].push(counted)
-    if (isErrorClass(cls)) {
-      const x = explainMistake({ fen: m.before, played: uciOf(m), bestPv: evals[i]!.pv, replyPv: evals[i + 1]!.pv, before, after })
+    if (x && isErrorClass(cls)) {
       moments.push({ ply: i, cls, motifs: x.motifs, text: x.text })
     }
   })
-  const own = classes.filter((_, i) => moves[i]!.color === g.myColor)
-  const count = (c: MoveClass) => own.filter((x) => x === c).length
+  const mineOnly = classes.filter((_, i) => moves[i]!.color === g.myColor)
+  const of = (c: 'w' | 'b') => losses.filter((_, i) => moves[i]!.color === c)
+  const count = (c: MoveClass) => mineOnly.filter((x) => x === c).length
   const acc = (xs: number[]) => (xs.length >= 3 ? accuracyOf(xs) : null)
   const li = lichessAccuracy(evals.map((e) => winPercent(scoreOf(e))), moves[0]?.color ?? 'w')
   return {
-    v: REPORT_VERSION,
+    v: REPORT_VERSION, level,
+    elo: { mine: gameElo(of(g.myColor), level), opponent: gameElo(of(g.myColor === 'w' ? 'b' : 'w'), (g.myColor === 'w' ? g.blackElo : g.whiteElo) ?? level) },
     classes, losses,
     accuracy: accuracyOf([...mine.opening, ...mine.middlegame, ...mine.endgame]),
     opponentAccuracy: acc(theirs),
@@ -179,7 +191,7 @@ export async function upgradeReports(): Promise<number> {
     const g = await db.games.get(id)
     if (!g || g.evals.length !== g.moves.length + 1) continue
     const moves = gameMoves(g)
-    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, rep.lines, known, rep.learned(g.at)) }
+    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, rep.lines, known, rep.learned(g.at), await ownLevel(g)) }
     await db.transaction('rw', db.games, db.cards, async () => {
       await db.games.update(id, { report: next.report })
       const data = new Map(mistakesOf(next, moves).map((x) => [x.id, x.data]))
@@ -216,7 +228,8 @@ export async function analyseGame(id: string, signal: AbortSignal, e: UciEngine 
   g = await db.games.get(id)
   if (!g) return // gerade gelöscht
   const rep = await repertoireLines()
-  const report = buildReport(g, moves, evals, rep.lines, await knownTheory(), rep.learned(g.at))
+  const known = await knownTheory(), level = await ownLevel(g)
+  const report = buildReport(g, moves, evals, rep.lines, known, rep.learned(g.at), level)
   const done: GameRow = { ...g, evals, report, state: 'done' }
   if (!(await db.games.update(id, { evals, report, state: 'done' }))) return
   // Alle Fehler werden zu Übungen. Wie viele man übt, wählt man selbst (`mistakeRound`).

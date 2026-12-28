@@ -26,12 +26,18 @@ const RULES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^Vorher auf .. stand (er|sie) sicher/, (m) => `Vorher stand ${m[1]} sicher.`],
   [/ ist kein sicheres Feld/, 'Das neue Feld ist auch nicht sicher.'],
   [/^Vorher hat .* gedeckt/, 'Vorher war die Figur gedeckt.'],
-  [/^Danach (verlierst du|verliert der Gegner) Material/, (m) => `Danach ${m[1]} Material.`],
+  [/^Du konntest .* gewinnen/, 'Da hast du eine Chance verpasst.'],
+  [/^(?:Danach|Kurz darauf) (verlierst du|verliert der Gegner) /, (m) => `Danach ${m[1]} Material.`],
   [/^Mit dem besseren Zug (hättest du|hätte der Gegner)/, (m) => `Mit dem besseren Zug ${m[1]} später mehr Material.`],
   [/^Damit setzt (du|der Gegner) in \d+ Zügen matt/, 'Das führt zum Matt, egal was die andere Seite spielt.'],
   [/^Hier wird getauscht/, 'Hier wird getauscht.'],
   [/^Als Nächstes droht Matt/, 'Als Nächstes droht Matt.'],
   [/^Deine Gewinnchance (fällt|fiel)/, 'Deine Gewinnchance ist dadurch gesunken.'],
+  [/^(?:Vorher (?:standest du|stand es) .*(?:besser|schlechter|gleich)|Du stehst danach etwas (?:besser|schlechter) als vorher)\.$/, (m) => {
+    const rank = (t: string) => ['klar schlechter', 'etwas schlechter', 'gleich', 'etwas besser', 'klar besser'].findIndex((w) => t.includes(w))
+    const [a, b] = m[0].startsWith('Du') ? ['gleich', m[0]] : m[0].split(', jetzt ')
+    return `Deine Gewinnchance ist dadurch ${rank(b!) > rank(a!) ? 'gestiegen' : 'gesunken'}.`
+  }],
   [/^Deine Gewinnchance steigt/, 'Deine Gewinnchance ist dadurch gestiegen.'],
   [/^Du standest zwischendurch schon klar besser/, 'Du standest zwischendurch schon klar besser.'],
   [/^Du lagst zwischendurch schon deutlich hinten/, 'Du lagst zwischendurch schon deutlich hinten und hast es noch gedreht.'],

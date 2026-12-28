@@ -1,4 +1,4 @@
-import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, type Color, type Move, type Square } from './chess'
+import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, uciOf, type Color, type Move, type PieceSymbol, type Square } from './chess'
 import type { Score } from './eval'
 import { captureGain, discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, mateInOne, winningCaptures, withTurn } from './facts'
 import { cap, inline, list, moveWords, pieceOf, pron, withPiece } from './words'
@@ -17,18 +17,40 @@ export interface ExplainInput {
   /** Wer liest die Erklärung? Standard: die Seite, die gezogen hat */
   me?: Color
 }
-export interface Explanation { motifs: string[]; text: string[] }
+/** `clear` = der Grund ist handfest: Matt oder Material, keine Frage des Geschmacks. */
+export interface Explanation { motifs: string[]; text: string[]; clear: boolean }
 
 /** Materialänderung für `color` entlang der Variante; hört erst auf, wenn kein Schlagabtausch mehr läuft. */
 export function lineSwing(fen: string, pv: string[], color: Color, min = 3, max = 9): number {
-  const moves = playMoves(fen, pv.slice(0, max + 1))
-  let end = fen
-  for (let i = 0; i < Math.min(moves.length, max); i++) {
-    end = moves[i]!.after
-    if (i + 1 >= min && !moves[i + 1]?.captured) break
-  }
+  const end = untilQuiet(fen, pv, min, max).at(-1)?.after ?? fen
   return material(end, color) - material(fen, color)
 }
+function untilQuiet(fen: string, pv: string[], min: number, max = 9): Move[] {
+  const moves = playMoves(fen, pv.slice(0, max + 1))
+  for (let i = min; i < Math.min(moves.length, max); i++) if (!moves[i]!.captured) return moves.slice(0, i)
+  return moves.slice(0, max)
+}
+
+const COUNT: Record<PieceSymbol, [string, string]> = { p: ['einen Bauern', 'Bauern'], n: ['einen Springer', 'Springer'], b: ['einen Läufer', 'Läufer'], r: ['einen Turm', 'Türme'], q: ['die Dame', 'Damen'], k: ['', ''] }
+const things = (xs: PieceSymbol[]) => list((['q', 'r', 'b', 'n', 'p'] as const).flatMap((t) => {
+  const n = xs.filter((x) => x === t).length
+  return n ? [n === 1 ? COUNT[t][0] : `${['zwei', 'drei', 'vier', 'fünf'][n - 2] ?? n} ${COUNT[t][1]}`] : []
+}))
+/** Was wechselt in dieser Zugfolge die Seite? Gleichwertiges hebt sich auf. */
+function ledger(moves: Move[], color: Color): { lost: PieceSymbol[]; won: PieceSymbol[] } {
+  const lost = moves.flatMap((m) => (m.color !== color && m.captured ? [m.captured] : []))
+  const won: PieceSymbol[] = []
+  for (const m of moves) {
+    if (m.color !== color || !m.captured) continue
+    const same = lost.findIndex((t) => PIECE[t].value === PIECE[m.captured!].value)
+    if (same >= 0) lost.splice(same, 1)
+    else won.push(m.captured)
+  }
+  return { lost, won }
+}
+const sum = (xs: PieceSymbol[]) => xs.reduce((a, t) => a + PIECE[t].value, 0)
+/** Materialwert, vorstellbar gemacht */
+const worth = (n: number) => (n <= 1 ? 'einen Bauern' : n === 2 ? 'zwei Bauern' : `etwa so viel wie ${n < 5 ? 'einen Springer' : n < 8 ? 'einen Turm' : 'eine Dame'}`)
 
 /**
  * Schenkt der Zug nachweislich eine Figur her oder läuft in ein schnelles Matt? In schon verlorenen oder klar gewonnenen Stellungen
@@ -41,10 +63,10 @@ export function givesAway(m: Move, before: Score, after: Score, replyPv: string[
   return lineSwing(m.after, replyPv, m.color, 1) + (m.captured ? PIECE[m.captured].value : 0) <= -2
 }
 
+const cpOf = (s: Score) => (s.mate !== null ? Math.sign(s.mate) * 1200 : Math.max(-1200, Math.min(1200, s.cp ?? 0)))
 const board = (fen: string) => new Chess(fen, { skipValidation: true })
 const at = (fen: string, sq: Square) => board(fen).get(sq)!
 const kann = (c: Color, me: Color) => (c === me ? 'kannst du' : 'kann der Gegner')
-const pawns = (n: number) => (n === 1 ? 'einen Bauern' : `${n} Bauern`)
 /** Feld der geschlagenen Figur (beim Schlagen im Vorbeigehen nicht das Zielfeld) */
 const victim = (m: Move) => (m.isEnPassant() ? ((m.to[0]! + m.from[1]!) as Square) : m.to)
 
@@ -109,12 +131,13 @@ function causeOf(played: Move, sq: Square, me: Color): string {
 /** Begründet einen Fehler ausschließlich mit nachgerechneten Tatsachen. Leer = kein klarer Grund erkennbar. */
 export function explainMistake(x: ExplainInput): Explanation {
   const played = tryMove(x.fen, x.played)
-  if (!played) return { motifs: [], text: [] }
+  if (!played) return { motifs: [], text: [], clear: false }
   const mover = turnOf(x.fen)
   const me = x.me ?? mover
   const foe = opposite(mover)
   const motifs = new Set<string>()
   const text: string[] = []
+  let clear = true
   const best = x.bestPv[0] ? tryMove(x.fen, x.bestPv[0]) : null
 
   // 1. Eigenes Matt verpasst
@@ -137,7 +160,8 @@ export function explainMistake(x: ExplainInput): Explanation {
     if (last && isBackRankMate(last)) motifs.add('backRankMate')
   } else if (reply && !missedMate) {
     // 3. Was gewinnt die andere Seite? Eigenes Schlagen davor wird gegengerechnet (Tausch ist kein Einstellen).
-    const net = lineSwing(played.after, x.replyPv, mover, 1) + (played.captured ? PIECE[played.captured].value : 0)
+    const taken = played.captured ? PIECE[played.captured].value : 0
+    const net = lineSwing(played.after, x.replyPv, mover, 1) + taken
     if (net <= -1) {
       const t = tacticOf(reply, x.replyPv, me, false)
       if (t) {
@@ -145,31 +169,52 @@ export function explainMistake(x: ExplainInput): Explanation {
         text.push(t.text)
         const c = reply.captured ? causeOf(played, victim(reply), me) : ''
         if (c) text.push(c)
-      } else if (net <= -2) text.push(`Danach ${mover === me ? 'verlierst du' : 'verliert der Gegner'} Material im Wert von etwa ${pawns(-net)}. Es beginnt mit: ${moveWords(reply)}.`)
+      }
+    }
+    // Kein Schlag sofort, aber ein paar Züge später: nur sagen, wenn der bessere Zug das vermieden hätte.
+    // Der Grund muss auch zur Größe des Fehlers passen: Ein verlorener Bauer erklärt keine Stellung, die ganz gekippt ist.
+    const instead = lineSwing(x.fen, x.bestPv, mover)
+    const need = Math.min(3, (cpOf(x.before) - cpOf(x.after)) / 200)
+    const later = [1, 3, 5].map((min) => ({ min, net: lineSwing(played.after, x.replyPv, mover, min) + taken })).filter((s) => s.net <= -1 && instead - s.net >= 1)
+    const found = later.find((s) => -s.net >= need) ?? (text.length ? undefined : later[0])
+    if (found && (!text.length || (-net < need && net - found.net >= 2))) {
+      const line = [played, ...untilQuiet(played.after, x.replyPv, found.min)]
+      const { lost, won } = ledger(line, mover)
+      const when = found.min === 1 ? 'Danach' : 'Kurz darauf'
+      const cost = line.some((m) => m.promotion && m.color === foe) ? `${when} ${foe === me ? 'bekommst du' : 'bekommt der Gegner'} eine neue Dame.`
+        : sum(lost) > sum(won) ? `${when} ${mover === me ? 'verlierst du' : 'verliert der Gegner'} ${things(lost)}${won.length ? ` und ${mover === me ? 'bekommst' : 'bekommt'} dafür nur ${things(won)}` : ''}.` : ''
+      if (cost) text.splice(0, text.length, `${foe === me ? 'Du kannst antworten' : 'Der Gegner antwortet'}: ${moveWords(reply)}. ${cost}`)
     }
   }
 
   // 4. Verpasste Gelegenheit
   if (best && !missedMate && best.san !== played.san && text.length === 0) {
     const t = tacticOf(best, x.bestPv, me, false)
-    if (t && !(played.captured && best.to === played.to)) {
+    // Geht es um mehr als den ersten Schlag, dann sagen, was am Ende herauskommt
+    const now = lineSwing(x.fen, x.bestPv, mover, 1)
+    const line = [3, 5].map((n) => untilQuiet(x.fen, x.bestPv, n)).find((l) => l.length && material(l.at(-1)!.after, mover) - material(x.fen, mover) - Math.max(0, now) >= 2)
+    const more = line && ledger(line, mover)
+    if (more && sum(more.won) > sum(more.lost) && !line.some((m) => m.promotion)) {
+      if (t) motifs.add(t.motif)
+      text.push(`Der Zug lässt eine Chance liegen. ${mover === me ? 'Du konntest' : 'Der Gegner konnte'} ${things(more.won)} gewinnen${more.lost.length ? ` und dafür nur ${things(more.lost)} geben` : ''}: ${inline(best)} war der Anfang.`)
+    } else if (t && !(played.captured && best.to === played.to)) {
       motifs.add(t.motif)
       text.push(`Der Zug lässt eine Chance liegen. ${t.text.replace(/^Du kannst/, 'Du konntest').replace(/^Der Gegner kann/, 'Der Gegner konnte')}`)
     }
   }
   // 5. Rochade verschenkt
+  const solid = text.length > 0
   if (text.length < 2 && played.piece === 'k' && !played.san.startsWith('O') && !played.captured && !board(played.before).isCheck()) {
     const r = (fen: string) => fen.split(' ')[2]!.replace(mover === 'w' ? /[^KQ]/g : /[^kq]/g, '')
     if (r(played.before) && !r(played.after)) text.push(`${mover === me ? 'Du darfst' : 'Der Gegner darf'} jetzt nicht mehr rochieren. Der König bleibt eher in der Mitte stehen, wo er leichter angegriffen wird.`)
   }
-  // 6. Sonst: Was erreicht die andere Seite mit ihrer Antwort? Und was wäre am Ende mehr drin gewesen?
-  if (!text.length && reply && x.bestPv.length) {
-    const g = explainGood(played.after, x.replyPv, null, me, true)[0]
-    if (g) text.push(`${foe === me ? 'Du kannst antworten' : 'Der Gegner antwortet'}: ${moveWords(reply)}. ${g}`)
-    const diff = lineSwing(x.fen, x.bestPv, mover) - lineSwing(x.fen, [x.played, ...x.replyPv], mover, 4)
-    if (diff >= 1) text.push(`Mit dem besseren Zug ${mover === me ? 'hättest du' : 'hätte der Gegner'} einige Züge später ${diff === 1 ? 'einen Bauern' : `Material im Wert von etwa ${pawns(diff)}`} mehr.`)
-  }
-  return { motifs: [...motifs], text }
+  // 6. Sonst: Was wäre am Ende mehr drin gewesen? Dass der Gegner etwas angreift, reicht nicht als Grund, das lässt sich meist abwehren.
+  if (!solid && reply && x.bestPv.length) {
+    const diff = lineSwing(x.fen, x.bestPv, mover) - lineSwing(x.fen, [uciOf(played), ...x.replyPv], mover, 4)
+    if (diff >= 1) text.push(`Mit dem besseren Zug ${mover === me ? 'hättest du' : 'hätte der Gegner'} einige Züge später ${worth(diff)} mehr.`)
+    else clear = false
+  } else if (!solid) clear = false
+  return { motifs: [...motifs], text, clear }
 }
 
 /** Warum ist dieser Zug gut? Nur nachgerechnete Vorteile, wichtigste zuerst, höchstens drei. `strict` lässt allgemeine Regeln weg. */

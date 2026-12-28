@@ -7,6 +7,7 @@ import { engine, type EngineResult } from '../lib/engine'
 import { CLASS_INFO, forColor, negate, winPercent, type Score } from '../lib/eval'
 import { explainGood, explainMistake, givesAway } from '../lib/explain'
 import { threatMoves } from '../lib/facts'
+import { ownLevel } from '../lib/niveau'
 import { addPremove, playPremove, withPremoves, type Premove } from '../lib/premove'
 import { loadNames } from '../lib/opening-names'
 import { saveSettings, useSettings } from '../lib/settings'
@@ -85,6 +86,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   const names = useRef<Record<string, unknown>>({})
   useEffect(() => { if (rival) void loadNames().then((n) => { names.current = n }, () => {}) }, [rival])
   const reported = useRef(false)
+  /** Meine Spielstärke: danach richtet sich, was als Fehler zählt */
+  const ownElo = useRef(500)
+  useEffect(() => { void ownLevel().then((x) => { ownElo.current = x }) }, [])
   const turnStart = useRef(performance.now())
   /** Bewertung (meine Sicht) nach meinem letzten Zug */
   const after = useRef<{ fen: string; score: Score } | null>(null)
@@ -212,7 +216,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       const a: Score | undefined = reply.lines[0] && negate(reply.lines[0])
       if (a) after.current = { fen: m.after, score: a }
       const theory = startFen === START_FEN && moves.length < 40 && posKey(m.after) in names.current
-      if (rival && a && b) said = liveComment(m, before.best, b, a, before.lines[0]!.pv, reply.lines[0]!.pv, theory)
+      if (rival && a && b) said = liveComment(m, before.best, b, a, before.lines[0]!.pv, reply.lines[0]!.pv, theory, ownElo.current)
       // Nur echte Patzer melden, nicht jede Ungenauigkeit.
       if (coach && a && b && uciOf(m) !== before.best && (winPercent(b) - winPercent(a) >= 15 || givesAway(m, b, a, reply.lines[0]!.pv))) {
         const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply.lines[0]!.pv, before: b, after: a })
