@@ -2,6 +2,11 @@
 
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
+## 29. Dezember 2026
+- **Geändert:** Beim Durchgehen einer Partie geht „Weiter“ jetzt Zug für Zug, vom ersten bis zum letzten. Der Knopf steht immer unten an derselben Stelle, daneben geht es einen Zug zurück. (#22)
+- **Neu:** Mit „Wichtiger Moment“ springst du zur nächsten spannenden Stelle. Davon gibt es mehr, auch Fehler des Gegners zählen. Die Punkte oben zeigen, wo sie liegen. (#22)
+- **Behoben:** Die Seite ließ sich am Handy kurz seitlich verschieben, wenn eine Figur vom Rand loslief. (#22)
+
 ## 28. Dezember 2026
 - **Neu:** Die Auswertung einer Partie beginnt mit einer Übersicht: wie viele Züge welcher Art du und dein Gegner gespielt habt, eure Genauigkeit und auf welcher Elo ihr etwa gespielt habt. (#21)
 - **Geändert:** Was als Fehler zählt, richtet sich nach deiner Spielstärke. Kleinigkeiten gelten am Anfang nur noch als ungenau. (#21)

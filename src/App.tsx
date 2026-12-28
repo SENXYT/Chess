@@ -139,7 +139,7 @@ export default function App() {
   if (!s) return <Loading />
   const focus = FOCUS.test(loc.pathname)
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="min-h-dvh overflow-x-clip bg-bg">
       {!focus && <Nav path={loc.pathname} />}
       <main className={focus ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'}>
         <ErrorBoundary resetKey={loc.pathname}>

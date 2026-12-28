@@ -54,7 +54,7 @@ export function MoveList({ moves, ply, onSelect, classes }: { moves: Move[]; ply
 }
 
 /** Zugfolge in einer Zeile zum Wischen, daneben Pfeile für einzelne Züge */
-export function MoveStrip({ moves, ply, onSelect, classes }: { moves: Move[]; ply: number; onSelect: (ply: number) => void; classes?: MoveClass[] }) {
+export function MoveStrip({ moves, ply, onSelect, classes, arrows = true }: { moves: Move[]; ply: number; onSelect: (ply: number) => void; classes?: MoveClass[]; /** aus, wenn die Seite eigene große Knöpfe dafür hat */ arrows?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const b = box.current, el = b?.querySelector<HTMLElement>('[aria-current="true"]')
@@ -63,7 +63,7 @@ export function MoveStrip({ moves, ply, onSelect, classes }: { moves: Move[]; pl
   const arrow = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sunken text-lg text-ink hover:bg-line disabled:opacity-40'
   return (
     <div className="flex items-center gap-1">
-      <button type="button" aria-label="Zug zurück" disabled={ply === 0} onClick={() => onSelect(ply - 1)} className={arrow}>◀</button>
+      {arrows && <button type="button" aria-label="Zug zurück" disabled={ply === 0} onClick={() => onSelect(ply - 1)} className={arrow}>◀</button>}
       <div ref={box} role="group" aria-label="Zugliste" className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-lg bg-sunken p-1 [scrollbar-width:none]">
         {moves.map((m, i) => {
           const c = classes?.[i]
@@ -77,7 +77,7 @@ export function MoveStrip({ moves, ply, onSelect, classes }: { moves: Move[]; pl
           )
         })}
       </div>
-      <button type="button" aria-label="Zug vor" disabled={ply === moves.length} onClick={() => onSelect(ply + 1)} className={arrow}>▶</button>
+      {arrows && <button type="button" aria-label="Zug vor" disabled={ply === moves.length} onClick={() => onSelect(ply + 1)} className={arrow}>▶</button>}
     </div>
   )
 }
