@@ -3,6 +3,11 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 28. Dezember 2026
+- **Neu:** Die Auswertung einer Partie beginnt mit einer Übersicht: wie viele Züge welcher Art du und dein Gegner gespielt habt, eure Genauigkeit und auf welcher Elo ihr etwa gespielt habt. (#21)
+- **Geändert:** Was als Fehler zählt, richtet sich nach deiner Spielstärke. Kleinigkeiten gelten am Anfang nur noch als ungenau. (#21)
+- **Geändert:** Bei Fehlern steht jetzt, was du wirklich verlierst, zum Beispiel „Kurz darauf verlierst du die Dame und bekommst dafür nur einen Springer“. „Warum?“ spielt es vor. (#21)
+- **Geändert:** Auch ein Opfer, das nicht der einzige gute Weg war, kann jetzt brillant sein. (#21)
+- **Entfernt:** Die volle Ansicht „Zug für Zug“. Züge siehst du beim Durchgehen der Partie, ein Tippen auf eine Zahl in der Übersicht springt direkt dorthin. (#21)
 - **Neu:** Züge vorziehen wie bei Chess.com: Zieh schon, während der Gegner überlegt, auch mehrere Züge hintereinander. Tippen auf ein leeres Feld nimmt sie zurück. (#19)
 - **Neu:** Beim Spielen kannst du mit den Pfeilen unter dem Brett zurückblättern und schauen, was passiert ist. Die Partie läuft einfach weiter. (#18)
 - **Geändert:** Einen Zug zurücknehmen heißt beim Spielen jetzt „Rückgängig“. (#18)

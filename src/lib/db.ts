@@ -110,6 +110,9 @@ export interface GameReport {
   lichess?: { mine: number | null; opponent: number | null }
   /** Fassung der Auswertung. Ältere werden beim Start aus den gespeicherten Bewertungen neu gebaut. */
   v?: number
+  /** Wertung, nach der die Zugarten bestimmt sind, und geschätzte Elo in dieser Partie (seit Fassung 5) */
+  level?: number
+  elo?: { mine: number | null; opponent: number | null }
   phaseAccuracy: { opening: number | null; middlegame: number | null; endgame: number | null }
   blunders: number
   mistakes: number

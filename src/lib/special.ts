@@ -2,7 +2,7 @@
 import { Chess, PIECE, uciOf, type Move } from './chess'
 import type { PlyEval } from './db'
 import { forColor, scoreOf, winPercent } from './eval'
-import { captureGain, winningCaptures } from './facts'
+import { captureGain, hangingSquares, winningCaptures } from './facts'
 
 export interface Special {
   move: Move
@@ -13,13 +13,17 @@ export interface Special {
   loss: number
   /** verlorene Gewinnchance des Zugs davor */
   prevLoss: number
+  /** dasselbe nach der Spielstärke (`niveau.ts`), sonst gelten `loss` und `prevLoss` */
+  own?: { loss: number; prevLoss: number }
 }
 
-/** Bietet der Zug eine Figur (keinen Bauern) an, die der Gegner wirklich nehmen kann? */
-function sacrifices(m: Move): boolean {
+/** Bietet der Zug eine Figur (keinen Bauern) an, die der Gegner wirklich nehmen kann? `neu` = sie stand vorher noch nicht in Gefahr. */
+function sacrifices(m: Move): 'neu' | 'alt' | null {
   const got = m.captured ? PIECE[m.captured].value : 0
-  const caps = winningCaptures(m.after).filter((w) => w.move.captured !== 'p')
-  return caps.some((w) => w.gain - got >= 2)
+  const caps = winningCaptures(m.after).filter((w) => w.move.captured !== 'p' && w.gain - got >= 2)
+  if (!caps.length) return null
+  const old = hangingSquares(m.before, m.color) ?? []
+  return caps.some((w) => !old.includes(w.move.to === m.to ? m.from : w.move.to)) ? 'neu' : 'alt'
 }
 
 export function specialClass(x: Special): 'brilliant' | 'great' | 'miss' | null {
@@ -38,13 +42,18 @@ export function specialClass(x: Special): 'brilliant' | 'great' | 'miss' | null 
   const sure = new Set([x.before.best, ...moves]).size === moves.length + 1
   const second = alts.length && sure ? Math.max(...alts) : null
 
-  // Kein Kunststück, wenn man auch ohne Opfer schon klar gewinnt oder ein einfacher Zug fast genauso gut ist.
-  if (choices > 1 && isBest && second !== null && second < 90 && before - second >= 5 && after >= 50 && !x.move.san.endsWith('#') && sacrifices(x.move)) return 'brilliant'
+  // Ein richtiges Opfer muss nicht der einzige Weg sein. Kein Kunststück ist es, wenn man auch ohne Opfer schon klar gewinnt,
+  // oder wenn die Figur ohnehin verloren war und ein anderer Zug fast genauso gut ist.
+  if (choices > 1 && x.loss < 2 && second !== null && second < 90 && after >= 50 && !x.move.san.endsWith('#')) {
+    const offer = sacrifices(x.move)
+    if (offer === 'neu' || (offer && isBest && before - second >= 5)) return 'brilliant'
+  }
   if (choices > 1 && isBest && second !== null && after >= 40 && before - second >= 10) {
     const recapture = !!x.prev?.captured && !!x.move.captured && x.prev.to === x.move.to
     const easyWin = !!x.move.captured && captureGain(x.move) >= 1
     if (!recapture && !easyWin && !x.move.san.endsWith('#')) return 'great'
   }
-  if (x.loss >= 10 && x.prevLoss >= 10 && after >= 45) return 'miss'
+  const own = x.own ?? x
+  if (own.loss >= 10 && own.prevLoss >= 10 && after >= 45) return 'miss'
   return null
 }

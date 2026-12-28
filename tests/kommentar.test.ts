@@ -68,7 +68,7 @@ describe('Gegen den Coach spielen', () => {
   it('nennt eine verschenkte Dame auch in verlorener Stellung einen Fehler und keinen Tausch', () => {
     const q = tryMove('r3k3/1p6/2n5/8/8/1Q6/8/4K3 w - - 0 1', 'Qxb7')!
     const c = liveComment(q, 'b3e6', { cp: -700, mate: null }, { cp: -1500, mate: null }, [], ['c6a5', 'b7a8'], false)
-    expect(c.cls).toBe('good') // die Dame bleibt stehen, also nichts verschenkt
+    expect(c.cls).toBe('inaccuracy') // die Dame bleibt stehen, also nichts verschenkt
     const r = tryMove('1r2k3/1p6/8/8/8/1Q6/8/4K3 w - - 0 1', 'Qxb7')!
     const x = liveComment(r, 'b3e6', { cp: -700, mate: null }, { cp: -1500, mate: null }, [], ['b8b7'], false)
     expect(x).toMatchObject({ cls: 'mistake', verdict: 'Das war ein Fehler.' })
@@ -84,7 +84,7 @@ describe('Gegen den Coach spielen', () => {
     const ich = asRival(['Der Gegner kann deine Dame auf h7 mit dem Turm schlagen.', 'Danach kann der Gegner in 2 Zügen mattsetzen.'])
     expect(ich).toEqual(['Danach kann ich deine Dame auf h7 mit dem Turm schlagen.', 'Danach kann ich dich in 2 Zügen mattsetzen.'])
     expect(ich.map(spokenForm)).toEqual(['Danach kann ich deine Dame schlagen.', 'Danach kann ich dich in zwei Zügen mattsetzen.'])
-    expect(liveComment(tryMove(START_FEN, 'a4')!, 'e2e4', { cp: 60, mate: null }, { cp: -90, mate: null }, [], [], false).why[0]).toMatch(/Gewinnchance fällt/)
+    expect(liveComment(tryMove(START_FEN, 'a4')!, 'e2e4', { cp: 60, mate: null }, { cp: -90, mate: null }, [], [], false).why[0]).toBe('Vorher stand es gleich, jetzt stehst du etwas schlechter.')
     for (const t of ['deine Dame', 'deinen Turm', 'deinen Läufer', 'deinen Springer', 'deinen Bauern']) expect(spokenForm(`Pass auf: Ich drohe, ${t} zu schlagen.`)).toBeTruthy()
   })
 })

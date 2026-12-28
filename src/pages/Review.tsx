@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Board, type Arrow } from '../components/Board'
 import { CoachNote, CoachSays, useCoach } from '../components/Coach'
@@ -37,6 +37,8 @@ type Retry = { hint: boolean; fb: null | { kind: 'prüfen' } | { kind: 'falsch';
 export default function Review() {
   const { id = '' } = useParams()
   const nav = useNavigate()
+  /** Von der Übersicht direkt zu einem Zug: `?zug=` = Zahl der Halbzüge auf dem Brett */
+  const wanted = useSearchParams()[0].get('zug')
   const coach = useCoach()
   const s = useSettings()
   const g = useLiveQuery(async () => (await db.games.get(id)) ?? null, [id])
@@ -82,7 +84,7 @@ export default function Review() {
     if (upcoming) { if (ply === null) setPly(0); setTarget(upcoming.ply + 1) } else { setPly(moves.length); setTarget(null); setEnded(true) }
   }
   // Nach „Partie durchgehen“ gleich zum ersten wichtigen Moment
-  useEffect(() => { if (report && ply === null) next() }, [report, ply])
+  useEffect(() => { if (report && ply === null) { if (wanted === null) next(); else go(Number(wanted) || 0) } }, [report, ply])
   const exit = () => nav(`/partien/${encodeURIComponent(id)}`)
   const free = !!report && !ended && !walking && !player.active
   const solved = retry?.fb?.kind === 'richtig'
@@ -266,7 +268,8 @@ export default function Review() {
             <div className="flex min-h-12! basis-full flex-wrap gap-2 empty:hidden">
               {c.better && <Button className={small} onClick={() => { hush(); setShowBest(true) }}>★ Bester Zug</Button>}
               {c.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
-              {c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>▶ Zeigen</Button>}
+              {c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: c.isError ? 'Darum war der Zug schlecht' : 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>{c.isError ? '▶ Warum?' : '▶ Wie geht es weiter?'}</Button>}
+              {!c.better && <LinkButton className={small} to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${me}`}>Selbst ausprobieren</LinkButton>}
               {stop?.kind === 'eroeffnung' && report.openingId && openingById(report.openingId) && <LinkButton to={`/eroeffnungen/${report.openingId}`}>{openingById(report.openingId)!.name} ansehen</LinkButton>}
             </div>
           ),

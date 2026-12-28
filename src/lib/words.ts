@@ -8,9 +8,10 @@ export function moveWords(m: Move): string {
   if (m.san.startsWith('O-O-O')) return `Lange Rochade (König nach ${m.to})${end}`
   if (m.san.startsWith('O-O')) return `Kurze Rochade (König nach ${m.to})${end}`
   const promo = m.promotion ? ` und wird ${m.promotion === 'q' ? 'zur Dame' : `zum ${PIECE[m.promotion].name}`}` : ''
-  const from = m.piece === 'p' ? ` von ${m.from}` : ''
+  // Woher, wenn sonst zwei gleiche Figuren gemeint sein könnten
+  const from = (m.piece === 'p' && m.captured) || /^[NBRQ][a-h1-8]{1,2}x?[a-h][1-8]/.test(m.san) ? ` von ${m.from}` : ''
   if (m.captured) return `${own(m)}${from} schlägt ${m.captured === 'p' ? 'Bauer' : PIECE[m.captured].name} auf ${m.to}${promo}${end}`
-  return `${own(m)} nach ${m.to}${promo}${end}`
+  return `${own(m)}${from} nach ${m.to}${promo}${end}`
 }
 
 /** Für mitten im Satz: „Dame schlägt Bauer auf f7 mit Schach“ */

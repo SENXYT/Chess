@@ -3,11 +3,12 @@ import type { MoveClass, PlyEval } from './db'
 
 export interface Score { cp: number | null; mate: number | null }
 
+export const STANDARD_SLOPE = 0.00368208
 /** Gewinnwahrscheinlichkeit 0–100 aus Sicht der bewerteten Seite (Formel von Lichess). */
 export function winPercent(s: Score): number {
   if (s.mate !== null) return s.mate > 0 ? 100 : 0
   const cp = Math.max(-1000, Math.min(1000, s.cp ?? 0))
-  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1)
+  return 50 + 50 * (2 / (1 + Math.exp(-STANDARD_SLOPE * cp)) - 1)
 }
 
 export const negate = (s: Score): Score => ({
@@ -16,10 +17,10 @@ export const negate = (s: Score): Score => ({
 })
 export const forColor = (whiteView: Score, c: Color): Score => (c === 'w' ? whiteView : negate(whiteView))
 
-/** Einstufung nach verlorener Gewinnchance in Prozentpunkten (Grenzen wie bei Chess.com). Brillant, Stark und Verpasst: `special.ts`. */
+/** Einstufung nach verlorener Gewinnchance in Prozentpunkten (Grenzen wie bei Chess.com). `givesAway` = eine Figur ist weg. Brillant, Stark und Verpasst: `special.ts`. */
 export function classify(loss: number, isBest: boolean, givesAway = false): 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' {
   if (isBest) return 'best'
-  if (givesAway && loss < 20) return 'mistake'
+  if (givesAway) return loss < 10 ? 'mistake' : 'blunder'
   if (loss < 0.5) return 'best'
   if (loss < 2) return 'excellent'
   if (loss < 5) return 'good'
@@ -30,11 +31,11 @@ export function classify(loss: number, isBest: boolean, givesAway = false): 'bes
 
 /** Reihenfolge = Anzeige von oben nach unten */
 export const CLASS_INFO: Record<MoveClass, { name: string; mark: string; tone: 'top' | 'good' | 'warn' | 'bad' | 'muted'; what: string }> = {
-  brilliant: { name: 'Brillant', mark: '!!', tone: 'top', what: 'Opfert Material, und das ist trotzdem der richtige Zug.' },
-  great: { name: 'Stark', mark: '!', tone: 'top', what: 'Der einzige gute Zug. Jeder andere wäre deutlich schlechter gewesen.' },
+  brilliant: { name: 'Brillant', mark: '!!', tone: 'top', what: 'Opfert eine Figur, und das ist trotzdem richtig.' },
+  great: { name: 'Stark', mark: '!', tone: 'top', what: 'Der einzige gute Zug.' },
   best: { name: 'Bester Zug', mark: '★', tone: 'good', what: 'Genau der Zug, den Stockfish spielen würde.' },
   excellent: { name: 'Sehr gut', mark: '✓✓', tone: 'good', what: 'Fast so gut wie der beste Zug.' },
-  good: { name: 'Gut', mark: '✓', tone: 'good', what: 'Ein ordentlicher Zug, es gab nur etwas Besseres.' },
+  good: { name: 'Gut', mark: '✓', tone: 'good', what: 'Ordentlich, es gab nur etwas Besseres.' },
   book: { name: 'Theorie', mark: '▤', tone: 'muted', what: 'Ein bekannter Eröffnungszug.' },
   inaccuracy: { name: 'Ungenau', mark: '?!', tone: 'warn', what: 'Kostet ein wenig.' },
   mistake: { name: 'Fehler', mark: '?', tone: 'bad', what: 'Verschlechtert deine Lage spürbar.' },
