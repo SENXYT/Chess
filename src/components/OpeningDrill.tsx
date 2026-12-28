@@ -12,7 +12,6 @@ import { CoachNote } from './Coach'
 import { moveSide, Task } from './Task'
 import { Actions, BoardLayout, Button, Note, RunTop } from './ui'
 import type { RunSummary } from './PuzzleRun'
-import { useKeys } from './useKeys'
 import { useLinePlayer } from './LinePlayer'
 
 type Feedback = { kind: 'right' } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
@@ -68,6 +67,9 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
     />
   )
 }
+
+/** So lange ist „Richtig“ zu sehen, dann geht es von allein weiter (Millisekunden). */
+const RIGHT_FOR = 900
 
 /** Eine Stellung. Jede bekommt ihre eigene Karte (`key`): So kann nie die Auflösung der vorigen auf dem neuen Brett aufblitzen. */
 function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem; again: boolean; others: Others; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
@@ -125,19 +127,24 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
     grade(false)
     setFb({ kind: 'wrong', move: null })
   }
-  useKeys({ Enter: fb?.kind === 'right' ? onNext : undefined, Space: fb?.kind === 'right' ? onNext : undefined })
 
   const target = tryMove(it.fen, it.san)!
   const right = fb?.kind === 'right'
+  // Nach dem richtigen Zug ohne Knopf weiter
+  useEffect(() => {
+    if (!right) return
+    const t = setTimeout(onNext, RIGHT_FOR)
+    return () => clearTimeout(t)
+  }, [right])
   const words = moveWords(target)
   return (
     <BoardLayout
       top={top}
-      task={!right && (
-        <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)}>
+      task={
+        <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)} flash={right ? { tone: 'good', text: `Richtig: ${words}` } : undefined}>
           <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
         </Task>
-      )}
+      }
       board={
         <Board
           fen={right ? target.after : ready || !prev ? it.fen : prev.before}
@@ -161,13 +168,12 @@ function DrillCard({ it, again, others, top, onGrade, onNext }: { it: DrillItem;
       )}
       {player.panel}
       {!player.active && fb?.kind !== 'checking' && (
-        <div className="flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${right ? 'invisible' : ''}`}>
           {fb?.kind === 'wrong' && fb.move && (fb.verdict?.reply.length ?? 0) > 0 && <Button onClick={() => player.start({ title: 'Was nach deinem Zug passiert', fen: it.fen, moves: [fb.move!.san, ...fb.verdict!.reply] })}>▶ Warum nicht?</Button>}
           {ready && it.before.length > 0 && <Button onClick={() => player.start({ title: 'So kam es zu dieser Stellung', fen: START_FEN, moves: it.before, max: 99 })}>▶ Wie kam es dazu?</Button>}
         </div>
       )}
-      {right && <CoachNote tone="good" line="richtig" seed={it.fen} title={`Richtig: ${words}`}><p>{it.why}</p></CoachNote>}
-      {right ? <Actions><Button variant="primary" onClick={onNext}>Weiter</Button></Actions> : fb?.kind !== 'wrong' && <Actions><Button onClick={reveal}>Weiß ich nicht</Button></Actions>}
+      {fb?.kind !== 'wrong' && <Actions><Button className={right ? 'invisible' : ''} onClick={reveal}>Weiß ich nicht</Button></Actions>}
     </BoardLayout>
   )
 }
