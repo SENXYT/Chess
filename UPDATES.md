@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Behoben:** Der Hinweis „Eine neue Version ist da.“ kommt jetzt, sobald du zur App zurückkehrst, spätestens nach etwa fünf Minuten. Bisher kam er erst, wenn du die App ganz neu gestartet hast. (#30)
 - **Neu:** Für eine Partie von Chess.com reicht der geteilte Link. Tippe dort auf „Teilen“ und „Kopieren“, dann bei uns auf „Link oder Partie einfügen“, und die Analyse startet. Die Analyse bei Chess.com brauchst du dafür nicht. (#28)
 - **Behoben:** Bleibt die App über Nacht offen, steht am nächsten Morgen der neue Tag da und nicht mehr der alte. (#27)
 - **Behoben:** Die Partie und das geschaffte Endspiel im Tagestraining zählen sofort. Bisher musstest du dafür noch „Weiter“ antippen, sonst kam beides noch einmal dran. (#27)
