@@ -11,10 +11,10 @@ const MAX_ERRORS = 8
 const WANTED = 6
 
 /**
- * Welche Stellen lohnen sich? Eigene Fehler, eigene Glanzzüge, Fehler des Gegners und das Ende der gelernten Eröffnung.
+ * Welche Stellen lohnen sich? Eigene Fehler, eigene Glanzzüge, Fehler des Gegners und die Stelle, an der man die Theorie verlässt.
  * Sind das wenige, kommen die Züge dazu, die am meisten gekostet haben, auch wenn sie nur ungenau waren.
  */
-export function reviewStops(g: Pick<GameRow, 'myColor' | 'evals'> & { report: GameReport }, moves: Move[]): Stop[] {
+export function reviewStops(g: Pick<GameRow, 'myColor' | 'evals'> & { report: GameReport }, moves: Move[], leftTheoryAt = g.report.leftBookAt): Stop[] {
   const r = g.report
   const stops = new Map<number, Stop>()
   const add = (kind: Stop['kind'], plies: number[]) => plies.forEach((ply) => { if (!stops.has(ply)) stops.set(ply, { kind, ply }) })
@@ -24,7 +24,7 @@ export function reviewStops(g: Pick<GameRow, 'myColor' | 'evals'> & { report: Ga
   add('fehler', costly(r.moments.map((m) => m.ply).filter((p) => g.evals[p]?.best)).slice(0, MAX_ERRORS))
   add('glanz', mine.filter((i) => r.classes[i] === 'brilliant' || r.classes[i] === 'great'))
   add('gegner', costly(theirs.filter((i) => isErrorClass(r.classes[i]))).slice(0, MAX_ERRORS))
-  if (r.leftBookAt !== null) add('eroeffnung', [r.leftBookAt])
+  if (leftTheoryAt !== null) add('eroeffnung', [leftTheoryAt])
   const rest = costly(all.filter((i) => !stops.has(i) && r.classes[i] !== 'book' && r.losses[i]! >= 3))
   add('knapp', rest.slice(0, Math.max(0, WANTED - stops.size)))
   return [...stops.values()].sort((a, b) => a.ply - b.ply)

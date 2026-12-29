@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { Chess } from '../src/lib/chess'
+import { moveWords } from '../src/lib/words'
 import { drag, expectFen, fenOf, move, swReady, tap } from './helpers'
 
 const PGN = `[Event "Testpartie"]
@@ -460,4 +462,48 @@ test('Gerade bei Chess.com gespielt: App nachschauen lassen, oder die kopierte P
   await page.getByRole('button', { name: 'Jetzt suchen' }).click()
   await expect(page.getByRole('button', { name: 'Jetzt suchen' })).toBeEnabled()
   await expect(page.getByRole('link', { name: /gegen Dora/ })).toHaveCount(1)
+})
+
+test('Theorie verlassen: in der Partie sehen, den üblichen Zug zeigen lassen und gleich üben', async ({ page }) => {
+  test.setTimeout(120_000)
+  await ready(page)
+  await page.goto('./#/partien')
+  await page.getByRole('radio', { name: 'PGN' }).click()
+  await page.getByLabel('Dein Name in der Partie').fill('Bert')
+  await page.getByLabel('PGN-Text').fill('[White "Anna"]\n[Black "Bert"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 f6 3. Nxe5 fxe5 4. Qh5+ Ke7 5. Qxe5+ Kf7 6. Bc4+ 1-0')
+  await page.getByRole('button', { name: 'Laden', exact: true }).click()
+  await page.getByRole('link', { name: /gegen Anna/ }).click()
+  const box = page.getByRole('region', { name: 'Eröffnung' })
+  await expect(box.getByText('In Zug 2 hast du die Theorie verlassen. Üblich ist: Springer nach c6.')).toBeVisible({ timeout: 60_000 })
+  await box.getByRole('link', { name: 'Ansehen' }).click()
+  await expect(page.getByText('Du: Bauer nach f6')).toBeVisible()
+  await expect(page.getByText('Die Theorie spielt hier: Springer nach c6.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: '★ Theorie zeigen' }).click()
+  await expect(page.getByRole('region', { name: 'So geht die Theorie weiter' }).getByText('Du: Springer nach c6')).toBeVisible()
+  // Unter „Eröffnungen“ steht dieselbe Stelle zum Üben
+  await page.goto('./#/eroeffnungen')
+  await expect(page.getByText('Statt Bauer nach f6 besser Springer nach c6')).toBeVisible()
+  await page.getByRole('link', { name: /^Üben .*Zug 2$/ }).click()
+  // Ansehen: fängt gleich an der Stelle an. Danach alles aus dem Kopf, vom ersten Zug an.
+  await expect(page.getByText('Spiele: Springer nach c6')).toBeVisible({ timeout: 10_000 })
+  const recall = page.getByRole('button', { name: 'Aus dem Kopf spielen' })
+  const mine = new Map<string, string>([['rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b', 'e7e5']])
+  const task = page.getByText(/^Spiele: /)
+  while (await task.or(recall).first().waitFor({ timeout: 10_000 }).then(() => task.isVisible())) {
+    const fen = (await fenOf(page))!, words = (await task.innerText()).replace('Spiele: ', '')
+    const m = new Chess(fen).moves({ verbose: true }).find((x) => moveWords(x) === words)!
+    mine.set(fen.split(' ').slice(0, 2).join(' '), m.from + m.to)
+    await move(page, m.from + m.to)
+    await expect.poll(() => fenOf(page)).not.toBe(fen)
+  }
+  await recall.click()
+  const done = page.getByText('Theorie geübt'), ask = page.getByText('Welcher Zug kommt jetzt?')
+  while (await ask.or(done).first().waitFor({ timeout: 10_000 }).then(() => ask.isVisible())) {
+    const fen = (await fenOf(page))!
+    await move(page, mine.get(fen.split(' ').slice(0, 2).join(' '))!)
+    await expect.poll(() => fenOf(page)).not.toBe(fen)
+  }
+  await expect(page.getByText('Alles richtig.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Eröffnungen', exact: true })).toBeVisible()
 })

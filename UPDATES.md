@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Neu:** Hast du in einer Partie die Theorie verlassen, steht jetzt in der Auswertung, in welchem Zug das war und welcher Zug dort üblich ist. Du kannst dir zeigen lassen, wie es weitergeht, und es gleich kurz üben. (#25)
+- **Neu:** Unter „Eröffnungen“ stehen die Stellen aus deinen letzten Partien, an denen dein Zug schlechter war als die Theorie, zum Üben. (#25)
 - **Geändert:** Neue Partien von Lichess und Chess.com sind viel schneller da. Die App sucht sofort, wenn du zurückkommst, und danach alle halbe Minute weiter. (#23)
 - **Neu:** Auf der Seite „Partien“ kannst du eine kopierte Partie mit einem Tippen einfügen und gleich auswerten, ohne auf Chess.com zu warten. (#23)
 - **Geändert:** Beim Durchgehen einer Partie geht „Weiter“ jetzt Zug für Zug, vom ersten bis zum letzten. Der Knopf steht immer unten an derselben Stelle, daneben geht es einen Zug zurück. (#22)

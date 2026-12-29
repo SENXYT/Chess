@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { OPENINGS, type OpeningDef } from '../data/openings'
+import type { Color } from './chess'
 import { db, type LineState, type OpeningMode, type OpeningState, type SrsCard, type UserLine } from './db'
-import { cardId, drillItems, isKnown, openingLines, openingMode, progress, type DrillItem, type Line, type LineProgress } from './repertoire'
+import { cardId, drillItems, isKnown, openingLines, openingMode, progress, type DrillItem, type Line, type LineProgress, type Step } from './repertoire'
 import type { Settings } from './settings'
 import { dueCards, ensureCard, isSolid, type Answer } from './srs'
 
@@ -51,6 +52,16 @@ export async function finishLine(line: Line, missed: Set<string>, now = Date.now
   }
   const old = await db.lineStates.get(line.id)
   await db.lineStates.put({ id: line.id, unlocked: true, learnedAt: old?.learnedAt ?? now })
+}
+
+/** Theoriezug aus einer Partie geübt: Gehört er zu einer Eröffnung, die man lernt oder kann, fragt ihn die App später wieder ab. */
+export async function rememberTheory(color: Color, step: Pick<Step, 'key' | 'san'>, missed: boolean, now = Date.now()): Promise<boolean> {
+  const rep = await loadRepertoire()
+  const id = cardId(color, step.key, step.san)
+  const it = drillItems(rep.openings.filter((o) => o.mode !== 'aus').flatMap((o) => o.lines.map((l) => l.line)), nameOf).get(id)
+  if (!it) return false
+  await ensureCard(id, 'opening', { opening: { color, openingId: it.openingId, key: step.key, san: step.san } }, missed ? 'again' : 'good', now)
+  return true
 }
 
 export async function setOpeningMode(id: string, mode: OpeningMode, now = Date.now()): Promise<void> {

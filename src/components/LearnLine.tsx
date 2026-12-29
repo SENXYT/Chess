@@ -12,9 +12,19 @@ import { Actions, Bar, BoardLayout, Button, CloseButton, Note } from './ui'
 import { useKeys } from './useKeys'
 
 /** Runde 1: Züge mit Pfeil und Erklärung nachspielen. Runde 2: dieselbe Variante aus dem Kopf. */
-export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => void; onExit: () => void }) {
+interface Props {
+  line: Line
+  /** Beim Ansehen erst hier anfangen, davor ist alles bekannt */
+  from?: number
+  /** Statt „Variante gelernt“ zu merken. Ergebnis: Wird der Zug später wieder abgefragt? */
+  save?: (missed: Set<string>) => Promise<boolean>
+  onDone: () => void
+  onExit: () => void
+}
+export function LearnLine({ line, from = 0, save, onDone, onExit }: Props) {
   const [round, setRound] = useState<1 | 2 | 3>(1)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(from)
+  const [again, setAgain] = useState(false)
   const [wrong, setWrong] = useState<string | null>(null)
   const missed = useRef(new Set<string>())
   const t0 = useRef(performance.now())
@@ -38,7 +48,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
     if (step || round === 3) return
     if (round === 2) {
       // Erst speichern, dann „gelernt“ melden
-      void finishLine(line, missed.current).then(() => {
+      void (save ? save(missed.current).then(setAgain) : finishLine(line, missed.current)).then(() => {
         void logTime(performance.now() - t0.current)
         play('good')
         setRound(3)
@@ -73,7 +83,7 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
           <CloseButton onClick={onExit} />
           <div className="flex-1">
             <p className="mb-1.5 text-sm font-semibold">{line.name}<span className="float-right font-normal text-muted">{round === 1 ? 'Ansehen' : 'Aus dem Kopf'}</span></p>
-            <Bar label="Fortschritt" value={(i + (round > 1 ? steps.length : 0)) / (steps.length * 2)} />
+            <Bar label="Fortschritt" value={(i + (round > 1 ? steps.length : 0) - from) / (steps.length * 2 - from)} />
           </div>
         </>
       }
@@ -95,10 +105,10 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
         />
       }
     >
-      {round === 1 && i === 0 && <p className="text-muted">{line.when}</p>}
+      {round === 1 && i === 0 && line.when && <p className="text-muted">{line.when}</p>}
       {step?.mine && round === 1 && <p className="text-lg">{step.why}</p>}
       {step && !step.mine && (step.why ? <p>{step.why}</p> : lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>)}
-      {round === 1 && i <= 2 && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
+      {round === 1 && i <= 2 && !save && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (
         <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>
           <p>Hier kommt: {words}. {step.why}</p>
@@ -112,9 +122,13 @@ export function LearnLine({ line, onDone, onExit }: { line: Line; onDone: () => 
       )}
       {round === 3 && (
         <>
-          <CoachNote tone="good" title="Variante gelernt" line="richtig" seed={missed.current.size}>
+          {save ? (
+            <CoachNote tone="good" title="Theorie geübt" line="richtig" seed={missed.current.size}>
+              <p>{missed.current.size === 0 ? 'Alles richtig.' : 'Schau sie dir bei Gelegenheit noch einmal an.'}{again && ' Die App fragt dich später noch einmal danach.'}</p>
+            </CoachNote>
+          ) : <CoachNote tone="good" title="Variante gelernt" line="richtig" seed={missed.current.size}>
             <p>{missed.current.size === 0 ? 'Alles richtig.' : `${missed.current.size} ${missed.current.size === 1 ? 'Stellung war' : 'Stellungen waren'} noch unsicher und ${missed.current.size === 1 ? 'kommt' : 'kommen'} morgen wieder.`} Die übrigen Stellungen fragt dich die App in den nächsten Tagen ab.</p>
-          </CoachNote>
+          </CoachNote>}
           <Actions><Button variant="primary" onClick={onDone}>Weiter</Button></Actions>
         </>
       )}

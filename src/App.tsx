@@ -23,6 +23,7 @@ const OpeningChoice = lazy(() => import('./pages/OpeningChoice'))
 const OpeningDetail = lazy(() => import('./pages/OpeningDetail'))
 const LineEditor = lazy(() => import('./pages/LineEditor'))
 const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
+const TheoryPage = lazy(() => import('./components/Theorie').then((m) => ({ default: m.TheoryPage })))
 const DrillPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.DrillPage })))
 const RealPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.RealPage })))
 const Practice = lazy(() => import('./pages/Practice'))
@@ -42,7 +43,7 @@ const Account = lazy(() => import('./pages/Account'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
 /** Auf Übungsseiten stört das Hauptmenü nur. */
-const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/durchgehen)|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
+const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/(durchgehen|theorie))|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
 
 const NAV: { to: string; label: string; icon: ReactNode; /** diese Seiten gehören auch dazu */ under: RegExp }[] = [
   { to: '/', label: 'Heute', under: /^\/$/, icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
@@ -153,6 +154,7 @@ export default function App() {
               <Route path="/ueben/fehler" element={<Mistakes />} />
               <Route path="/partien/fehler" element={<MistakeTraining />} />
               <Route path="/partien/:id/durchgehen" element={<Review />} />
+              <Route path="/partien/:id/theorie" element={<TheoryPage />} />
               <Route path="/partien/:id" element={<GameDetail />} />
               <Route path="/endspiele" element={<Endgames />} />
               <Route path="/endspiele/:id/:n" element={<EndgamePage />} />

@@ -5,6 +5,7 @@ import { AnalysisStatus } from '../components/AnalysisStatus'
 import { EvalChart } from '../components/Charts'
 import { CoachSays, useCoach } from '../components/Coach'
 import { ClassBadge } from '../components/Moves'
+import { TheoryNote } from '../components/Theorie'
 import { BackLink, Button, Fold, LinkButton, Loading, Panel } from '../components/ui'
 import { gameMoves, queueGames } from '../lib/analysis'
 import { colorName } from '../lib/chess'
@@ -95,7 +96,8 @@ export default function GameDetail() {
                 {story.facts.slice(-1).map((t) => <p key={t}>{t}</p>)}
               </CoachSays>
             </div>
-            <div className="lg:order-3">
+            <div className="lg:order-3"><TheoryNote g={g} moves={moves} walk={walk} /></div>
+            <div className="lg:order-4">
               <Panel title="Wer stand wann besser?">
                 <EvalChart wins={g.evals.map((e) => winPercent(scoreOf(e)))} ply={(story.key ?? -1) + 1} onSelect={(n) => nav(`${walk}?zug=${n}`)} moments={r.moments.map((m) => ({ ply: m.ply, bad: m.cls === 'blunder', label: CLASS_INFO[m.cls].mark }))} />
               </Panel>
