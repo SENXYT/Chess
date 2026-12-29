@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { queueGames } from '../lib/analysis'
 import { checkGames } from '../lib/autoload'
-import { importPgnText } from '../lib/import'
 import { useSettings } from '../lib/settings'
+import { importCopied } from '../lib/teilen'
 import { CheckedLine } from './AutoLoad'
 import { Button, Fold, LinkButton, Note } from './ui'
 
@@ -31,8 +31,8 @@ export function JustPlayed() {
       } catch {
         throw new Error('Der Browser hat das Einfügen nicht erlaubt. Tippe noch einmal und dann auf „Einsetzen“.')
       }
-      if (!/\b1\.\s*\S/.test(text)) throw new Error(/^https?:\/\/\S+$/.test(text) ? 'Kopiert ist nur der Link. Gebraucht wird die Partie selbst, dort heißt sie „PGN“.' : 'Es ist noch keine Partie kopiert. Wie das geht, steht unten.')
-      const { ids } = await importPgnText(text, [s.chesscomUser, s.lichessUser].find((n) => n && text.toLowerCase().includes(`"${n.toLowerCase()}"`)) ?? '', true)
+      const mine = [s.chesscomUser, s.lichessUser].find((n) => n && text.toLowerCase().includes(`"${n.toLowerCase()}"`))
+      const { ids } = await importCopied(text, mine ?? (/chess\.com/i.test(text) && !text.includes('[White') ? s.chesscomUser : ''), true)
       if (!ids[0]) throw new Error('Diese Partie hattest du gelöscht, oder sie ist zu kurz.')
       await queueGames(ids)
       nav(`/partien/${encodeURIComponent(ids[0])}`)
@@ -45,20 +45,19 @@ export function JustPlayed() {
     <section aria-label="Gerade gespielt?" className="border-t border-line pt-4">
       <h2 className="text-lg font-semibold">Gerade gespielt?</h2>
       {names
-        ? <p className="mt-0.5 text-muted">Die App sucht von allein.{s.chesscomUser && ' Bei Chess.com kann es ein paar Minuten dauern. Sofort geht es mit Kopieren und Einfügen.'}</p>
+        ? <p className="mt-0.5 text-muted">Die App sucht von allein.{s.chesscomUser && ' Bei Chess.com kann es ein paar Minuten dauern. Schneller geht es mit dem Link zur Partie.'}</p>
         : <p className="mt-0.5 text-muted">Trag deinen Namen ein, dann kommen neue Partien von allein.</p>}
       {s.chesscomUser && <CheckedLine site="chesscom" user={s.chesscomUser} />}
       {s.lichessUser && <CheckedLine site="lichess" user={s.lichessUser} />}
       <div className="mb-4 mt-3 flex flex-wrap gap-2 *:px-3!">
         {names ? <Button disabled={busy !== null} onClick={() => void look()}>{busy === 'suchen' ? 'Sucht …' : 'Jetzt suchen'}</Button> : <LinkButton to="/einstellungen">Namen eintragen</LinkButton>}
-        <Button disabled={busy !== null} onClick={() => void paste()}>Kopierte Partie einfügen</Button>
+        <Button disabled={busy !== null} onClick={() => void paste()}>{busy === 'einfügen' ? 'Holt die Partie …' : 'Link oder Partie einfügen'}</Button>
       </div>
       {error && <div className="mb-4"><Note tone="warn" title="Das hat nicht geklappt">{error}</Note></div>}
-      <Fold title="So kopierst du eine Partie">
+      <Fold title="So kopierst du den Link">
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Öffne die Partie bei Chess.com in der Analyse.</li>
-          <li>Tippe auf „Optionen“, „Teilen“ und dann auf „Kopieren“.</li>
-          <li>Tippe hier auf „Kopierte Partie einfügen“.</li>
+          <li>Tippe bei Chess.com nach der Partie auf „Teilen“ und dann auf „Kopieren“.</li>
+          <li>Tippe hier auf „Link oder Partie einfügen“.</li>
         </ol>
       </Fold>
     </section>

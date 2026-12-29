@@ -93,7 +93,7 @@ const VIA_PGN = 'Du kannst die Partien dort auch als PGN-Datei herunterladen und
 const WAIT = 30_000
 
 /** Netzfehler werden in verständliche Meldungen übersetzt. */
-async function get(url: string, accept: string, who: string, headers: Record<string, string> = {}): Promise<Response> {
+export async function get(url: string, accept: string, who: string, headers: Record<string, string> = {}): Promise<Response> {
   let res: Response
   try {
     res = await fetch(url, { cache: 'no-cache', headers: { Accept: accept, ...headers }, signal: AbortSignal.timeout(WAIT) })
@@ -106,7 +106,7 @@ async function get(url: string, accept: string, who: string, headers: Record<str
   if (!res.ok) throw new Error(`${who} meldet einen Fehler (${res.status}). ${VIA_PGN}`)
   return res
 }
-class NotFound extends Error {}
+export class NotFound extends Error {}
 
 /** `since`: nur Partien ab diesem Zeitpunkt */
 export async function importLichess(user: string, max: number, analyse: boolean, since?: number): Promise<ImportResult> {

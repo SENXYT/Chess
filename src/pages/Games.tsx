@@ -11,6 +11,7 @@ import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
 import { saveSettings, useSettings } from '../lib/settings'
 import { deleteGames, forgetDeleted } from '../lib/sync'
+import { importCopied, sharedLink } from '../lib/teilen'
 import { formatDate } from '../lib/time'
 
 export const outcomeOf = (g: Pick<GameRow, 'result' | 'myColor'>) => (g.result === '*' ? 'offen' : g.result === '1/2-1/2' ? 'Remis' : (g.result === '1-0') === (g.myColor === 'w') ? 'Sieg' : 'Niederlage')
@@ -50,7 +51,7 @@ function ImportPanel({ main }: { main: boolean }) {
     setBusy(false)
   }
   const load = () => {
-    if (src === 'pgn') return run(() => importPgnText(pgn, name, s.autoAnalyse))
+    if (src === 'pgn') return run(() => (sharedLink(pgn) ? importCopied : importPgnText)(pgn, name, s.autoAnalyse))
     // Der erste Name, der klappt, gilt ab dann auch für das automatische Laden. Ändern geht in den Einstellungen.
     return run(() => (src === 'lichess' ? importLichess : importChesscom)(name, count, s.autoAnalyse), () => { if (!saved) void saveSettings({ [SITES[src].field]: name }) })
   }
