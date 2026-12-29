@@ -424,3 +424,40 @@ test('Name in den Einstellungen: Neue Partien kommen danach immer von allein', a
   await expect(page.getByRole('link', { name: /gegen Anna/ })).toHaveCount(1)
   await expect(page.getByText('Neue Partien von Bert kommen von allein.', { exact: false })).toBeVisible()
 })
+
+test('Gerade bei Chess.com gespielt: App nachschauen lassen, oder die kopierte Partie sofort einfügen', async ({ page, context }) => {
+  test.setTimeout(90_000)
+  const game = (n: number, white: string, last = 'Qxf7#') => `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "${white}"]\n[Black "Bert"]\n[Result "1-0"]\n[UTCDate "2026.03.0${n}"]\n[UTCTime "10:00:00"]\n[Link "https://www.chess.com/game/live/${n}"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. ${last} 1-0`
+  let games: { pgn: string; rules: string; end_time: number }[] = []
+  const fertig = (n: number, white: string, last?: string) => { games = [...games, { pgn: game(n, white, last), rules: 'chess', end_time: Date.parse(`2026-03-0${n}T10:20:00Z`) / 1000 }] }
+  const month = new Date().toISOString().slice(0, 7).replace('-', '/')
+  await page.route('https://api.chess.com/**', (r) => r.fulfill({ json: r.request().url().endsWith('archives') ? { archives: [] } : { games: r.request().url().endsWith(month) ? games : [] }, headers: { 'access-control-allow-origin': '*' } }))
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await ready(page)
+  await page.goto('./#/einstellungen')
+  await page.getByLabel('Name bei Chess.com').fill('bert')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByText(/keine neuen Partien/)).toBeVisible()
+  await page.goto('./#/partien')
+  // Die Partie kommt bei Chess.com an, während die App offen ist: ohne Tippen da
+  fertig(4, 'Anna')
+  await expect(page.getByRole('link', { name: /gegen Anna/ })).toBeVisible({ timeout: 45_000 })
+  fertig(5, 'Clara', 'Qxe5+')
+  await page.getByRole('button', { name: 'Jetzt suchen' }).click()
+  await expect(page.getByRole('link', { name: /gegen Clara/ })).toBeVisible()
+  // Nur den Link kopiert: sagen, was fehlt
+  const copy = (t: string) => page.evaluate((x) => navigator.clipboard.writeText(x), t)
+  await copy('https://www.chess.com/game/live/6')
+  await page.getByRole('button', { name: 'Kopierte Partie einfügen' }).click()
+  await expect(page.getByText('Kopiert ist nur der Link.', { exact: false })).toBeVisible()
+  await copy(game(6, 'Dora'))
+  await page.getByRole('button', { name: 'Kopierte Partie einfügen' }).click()
+  await expect(page.getByText('Dora – Bert')).toBeVisible()
+  await expect(page.getByRole('row', { name: /^Genauigkeit/ })).toBeVisible({ timeout: 60_000 })
+  // Später kommt dieselbe Partie auch von Chess.com: nicht doppelt
+  fertig(6, 'Dora')
+  await page.goto('./#/partien')
+  await page.getByRole('button', { name: 'Jetzt suchen' }).click()
+  await expect(page.getByRole('button', { name: 'Jetzt suchen' })).toBeEnabled()
+  await expect(page.getByRole('link', { name: /gegen Dora/ })).toHaveCount(1)
+})

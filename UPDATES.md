@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Geändert:** Neue Partien von Lichess und Chess.com sind viel schneller da. Die App sucht sofort, wenn du zurückkommst, und danach alle halbe Minute weiter. (#23)
+- **Neu:** Auf der Seite „Partien“ kannst du eine kopierte Partie mit einem Tippen einfügen und gleich auswerten, ohne auf Chess.com zu warten. (#23)
 - **Geändert:** Beim Durchgehen einer Partie geht „Weiter“ jetzt Zug für Zug, vom ersten bis zum letzten. Der Knopf steht immer unten an derselben Stelle, daneben geht es einen Zug zurück. (#22)
 - **Neu:** Mit „Wichtiger Moment“ springst du zur nächsten spannenden Stelle. Davon gibt es mehr, auch Fehler des Gegners zählen. Die Punkte oben zeigen, wo sie liegen. (#22)
 - **Behoben:** Die Seite ließ sich am Handy kurz seitlich verschieben, wenn eine Figur vom Rand loslief. (#22)

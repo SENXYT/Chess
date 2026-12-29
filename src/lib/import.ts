@@ -5,7 +5,7 @@ import { splitPgn } from './repertoire'
 import { getSettings } from './settings'
 import { deletedGames } from './sync'
 
-export interface ImportResult { added: number; known: number; skipped: number; /** früher gelöscht, deshalb ausgelassen */ deleted: string[] }
+export interface ImportResult { added: number; known: number; skipped: number; /** früher gelöscht, deshalb ausgelassen */ deleted: string[]; /** neu oder schon da, in der Reihenfolge der Quelle */ ids: string[] }
 
 export function parseGame(pgn: string, user: string, source: GameRow['source'], now: number): GameRow | null {
   const c = new Chess()
@@ -25,7 +25,7 @@ export function parseGame(pgn: string, user: string, source: GameRow['source'], 
   const startFen = h.FEN && h.FEN !== START_FEN ? h.FEN : undefined
   const date = (h.UTCDate ?? h.Date ?? '').replace(/\./g, '-')
   const at = /^\d{4}-\d\d-\d\d$/.test(date) ? Date.parse(`${date}T${/^\d\d:\d\d:\d\d$/.test(h.UTCTime ?? '') ? h.UTCTime : '12:00:00'}Z`) : now
-  const url = [h.GameId && `https://lichess.org/${h.GameId}`, h.Link, h.Site].find((x): x is string => !!x && /^https:\/\/(www\.)?(lichess\.org|chess\.com)\//.test(x))
+  const url = [h.GameId && `https://lichess.org/${h.GameId}`, h.Link, h.Site].find((x): x is string => !!x && /^https:\/\/(www\.)?(lichess\.org|chess\.com)\//.test(x))?.replace(/[?#].*$/, '')
   const elo = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : undefined)
   const id = url ? `${source === 'pgn' ? 'pgn' : source}:${url.split('/').pop()}` : `pgn:${hash(`${h.White}|${h.Black}|${date}|${moves.join(' ')}`)}`
   const result = (['1-0', '0-1', '1/2-1/2'].includes(h.Result ?? '') ? h.Result : '*') as GameRow['result']
@@ -49,15 +49,24 @@ export function timeClass(tc: string): string {
   return t < 180 ? 'Bullet' : t < 600 ? 'Blitz' : t < 1800 ? 'Schnell' : 'Klassisch'
 }
 
+/** Kopierte Partien haben manchmal keinen Link. Dann zählen Spieler, Züge und der Tag. */
+async function sameGame(g: GameRow): Promise<GameRow | undefined> {
+  const key = (x: GameRow) => `${x.white}|${x.black}|${x.moves.join(' ')}`.toLowerCase()
+  return db.games.where('at').between(g.at - DAY, g.at + DAY).filter((x) => x.source !== 'computer' && !(x.url && g.url) && key(x) === key(g)).first()
+}
+const DAY = 86_400_000
+
 export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Promise<ImportResult> {
   const good = rows.filter((r): r is GameRow => r !== null)
-  const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length, deleted: [] }
+  const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length, deleted: [], ids: [] }
   const gone = await deletedGames(db)
   for (const g of good) {
-    // Dieselbe Partie kann schon aus einer PGN-Datei stammen.
-    const ids = [g.id, ...(g.url ? [`pgn:${g.url.split('/').pop()}`] : [])]
-    if ((await db.games.bulkGet(ids)).some(Boolean)) {
+    // Dieselbe Partie kann schon aus einer anderen Quelle stammen: eingefügt oder automatisch geladen.
+    const ids = [g.id, ...(g.url ? ['pgn', g.url.includes('lichess.org') ? 'lichess' : 'chesscom'].map((k) => `${k}:${g.url!.split('/').pop()}`) : [])]
+    const twin = (await db.games.bulkGet(ids)).find((x) => !!x) ?? (await sameGame(g))
+    if (twin) {
       res.known++
+      res.ids.push(twin.id)
       continue
     }
     if (ids.some((id) => gone.has(id))) {
@@ -71,6 +80,7 @@ export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Pro
       await db.games.add({ ...g, ...(o ? { eco: o.eco, openingName: o.name } : {}), state: analyse ? 'running' : 'pending' })
       return true
     })
+    res.ids.push(g.id)
     if (added) res.added++
     else res.known++
   }
@@ -79,11 +89,14 @@ export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Pro
 
 const VIA_PGN = 'Du kannst die Partien dort auch als PGN-Datei herunterladen und unter „Spielen“, „Deine Partien“ als PGN laden.'
 
+/** Wird die App mitten im Abruf verlassen, kommt manchmal nie eine Antwort. Dann nicht ewig warten. */
+const WAIT = 30_000
+
 /** Netzfehler werden in verständliche Meldungen übersetzt. */
 async function get(url: string, accept: string, who: string, headers: Record<string, string> = {}): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(url, { cache: 'no-cache', headers: { Accept: accept, ...headers } })
+    res = await fetch(url, { cache: 'no-cache', headers: { Accept: accept, ...headers }, signal: AbortSignal.timeout(WAIT) })
   } catch {
     // Browser melden „offline“ und „Seite verweigert den Abruf“ gleich
     throw new Error(navigator.onLine === false ? 'Du bist gerade offline.' : `${who} lässt den Abruf gerade nicht zu. Versuche es später noch einmal. ${VIA_PGN}`)
@@ -114,10 +127,20 @@ export async function importLichess(user: string, max: number, analyse: boolean,
   return saveGames(splitPgn(await res.text()).map((p) => parseGame(p, user, 'lichess', now)), analyse)
 }
 
+/** Monate von jetzt zurück bis `from`, wie Chess.com sie schreibt: „2026/12“ */
+export function monthsBack(from: number, now: number): string[] {
+  const list: string[] = []
+  const d = new Date(now), end = new Date(from)
+  for (let m = d.getUTCFullYear() * 12 + d.getUTCMonth(); m >= end.getUTCFullYear() * 12 + end.getUTCMonth(); m--) list.push(`${Math.floor(m / 12)}/${String((m % 12) + 1).padStart(2, '0')}`)
+  return list
+}
+
 export async function importChesscom(user: string, max: number, analyse: boolean, since = 0): Promise<ImportResult> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}`
-  const { archives } = (await (await get(`${base}/games/archives`, 'application/json', 'Chess.com')).json()) as { archives: string[] }
   const now = Date.now()
+  // Der laufende Monat ist immer dabei, auch wenn die zwischengespeicherte Übersicht ihn noch nicht kennt. Für Neues reichen die letzten Monate, das spart einen Abruf.
+  const recent = monthsBack(since || now, now).map((m) => `${base}/games/${m}`)
+  const archives = since ? recent.reverse() : [...new Set([...((await (await get(`${base}/games/archives`, 'application/json', 'Chess.com')).json()) as { archives: string[] }).archives, ...recent])]
   const rows: (GameRow | null)[] = []
   let done = false
   for (const url of [...archives].reverse()) {
