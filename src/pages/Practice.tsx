@@ -23,7 +23,6 @@ export default function Practice() {
     const best = (await db.kv.where('key').startsWith('felder:').toArray()).map((r) => (r.value as { hits: number }).hits)
     return {
       rating: Math.round((await currentRating((await getSettings()).startRating)).rating),
-      due: (await dueCards(['puzzle'])).length,
       known: lines.filter(isKnown).length,
       lines: lines.length,
       endgames: ENDGAMES.filter((e) => isDone(e, solved)).length,
@@ -48,7 +47,7 @@ export default function Practice() {
           <Crop picture={GABEL} view={[0, 0]} cols={5} rows={3} className="rounded-xl transition group-hover:brightness-105 lg:hidden!" />
           <Crop picture={GABEL} view={[0, 0]} cols={5} rows={4} className="hidden! rounded-xl transition group-hover:brightness-105 lg:block!" />
           <span className="mt-2.5 block text-xl font-semibold leading-snug">Taktik</span>
-          <span className="block text-muted">{d.due > 0 ? `${d.due} ${d.due === 1 ? 'Aufgabe wartet' : 'Aufgaben warten'} auf dich` : `Deine Wertung: ${d.rating}`}</span>
+          <span className="block text-muted">Deine Wertung: {d.rating}</span>
         </Link>
         {small('/eroeffnungen', 'Eröffnungen', d.lines ? `${d.known} von ${d.lines} gelernt` : 'Such dir eine aus', EROEFFNUNG, [2, 2])}
         {small('/endspiele', 'Endspiele', `${d.endgames} von ${ENDGAMES.length} geschafft`, ENDSPIEL, [4, 0])}

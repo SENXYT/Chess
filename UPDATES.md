@@ -3,6 +3,9 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Geändert:** Taktikaufgaben wiederholen sich viel seltener. Neue Aufgaben mit demselben Trick kommen nicht mehr kurz hintereinander. (#26)
+- **Geändert:** Nicht gelöste Aufgaben kommen nicht mehr am Ende der Runde und am nächsten Tag, sondern erst nach drei Tagen, und im Tagestraining nur noch wenige davon. (#26)
+- **Behoben:** Nach einem falschen Zug stand die Antwort des Gegners manchmal zweimal da. (#26)
 - **Neu:** Hast du in einer Partie die Theorie verlassen, steht jetzt in der Auswertung, in welchem Zug das war und welcher Zug dort üblich ist. Du kannst dir zeigen lassen, wie es weitergeht, und es gleich kurz üben. (#25)
 - **Neu:** Unter „Eröffnungen“ stehen die Stellen aus deinen letzten Partien, an denen dein Zug schlechter war als die Theorie, zum Üben. (#25)
 - **Geändert:** Neue Partien von Lichess und Chess.com sind viel schneller da. Die App sucht sofort, wenn du zurückkommst, und danach alle halbe Minute weiter. (#23)

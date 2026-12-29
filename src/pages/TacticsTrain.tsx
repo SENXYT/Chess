@@ -33,7 +33,7 @@ export default function TacticsTrain() {
   const mode: AttemptMode = modus === 'wiederholen' ? 'review' : modus === 'schwaechen' ? 'weakness' : opening ? 'opening' : motif ? 'theme' : 'mixed'
   const title = modus === 'wiederholen' ? 'Wiederholung' : modus === 'schwaechen' ? 'Schwächentraining' : motif ? (themeOf(motif)?.name ?? 'Motiv') : opening ? 'Taktik zur Eröffnung' : 'Gemischt'
   const load = async (): Promise<Puzzle[]> => {
-    if (mode === 'review') return (await dueCards(['puzzle'])).slice(0, 30).map((c) => c.puzzle!)
+    if (mode === 'review') return (await dueCards(['puzzle'])).slice(0, COUNT).map((c) => c.puzzle!)
     const { rating } = await currentRating(s.startRating)
     if (mode === 'weakness') return weaknessSet(rating, COUNT)
     if (motif) return findPuzzles({ rating, count: COUNT, themes: [motif], exclude: await recentIds() })

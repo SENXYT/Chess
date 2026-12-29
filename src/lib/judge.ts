@@ -13,9 +13,9 @@ export interface Verdict {
   text: string[]
 }
 
-/** Sagt, was gegen einen Zug spricht, ohne die Lösung zu verraten. */
+/** Sagt, was gegen einen Zug spricht, ohne die Lösung zu verraten. Den Gegenzug nennt die Oberfläche schon selbst, deshalb steht er hier nicht noch einmal. */
 export function verdictText(v: Verdict): string[] {
-  if (v.text.length) return v.text
+  if (v.text.length) return v.text.map((t) => t.replace(/^Der Gegner antwortet: [^.]*\. /, ''))
   if (v.loss < 5) return ['Der Zug schadet nicht, aber gesucht ist ein stärkerer.']
   return ['Es gibt hier einen Zug, der deutlich mehr bringt.']
 }

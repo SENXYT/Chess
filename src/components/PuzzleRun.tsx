@@ -20,20 +20,19 @@ interface Props {
   onSkip?: () => void
 }
 
-/** Spielt eine Liste von Aufgaben durch. Nicht gelöste kommen am Ende noch einmal (ohne Wertung). */
+/** Spielt eine Liste von Aufgaben durch. Nicht gelöste kommen erst Tage später wieder, nicht in derselben Runde: Da kennt man die Lösung noch. */
 export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, onSkip }: Props) {
-  const [queue, setQueue] = useState<{ p: Puzzle; again: boolean }[] | null>(null)
+  const [queue, setQueue] = useState<Puzzle[] | null>(null)
   const [i, setI] = useState(0)
   const [error, setError] = useState('')
   const stats = useRef({ solved: 0, total: 0 })
-  const missed = useRef<Puzzle[]>([])
   useEffect(() => {
     let live = true
     load()
       .then((l) => {
         if (!live) return
         stats.current.total = l.length
-        setQueue(l.map((p) => ({ p, again: false })))
+        setQueue(l)
       })
       .catch((e: Error) => live && setError(e.message))
     return () => {
@@ -59,32 +58,20 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
         <Button variant="primary" onClick={() => onDone(stats.current)}>Weiter</Button>
       </div>
     )
-  const item = queue[i]!
-  const next = () => {
-    if (i + 1 < queue.length) return setI(i + 1)
-    if (missed.current.length) {
-      setQueue([...queue, ...missed.current.map((p) => ({ p, again: true }))])
-      missed.current = []
-      return setI(i + 1)
-    }
-    onDone(stats.current)
-  }
+  const p = queue[i]!
   return (
     <PuzzleSolve
       key={i}
-      puzzle={item.p}
-      reason={item.again ? 'Noch einmal: Diese Aufgabe hat vorhin nicht geklappt.' : reason}
+      puzzle={p}
+      reason={reason}
       top={
         <RunTop title={title} i={i} total={queue.length} onExit={onExit} />
       }
-      onNext={next}
+      onNext={() => (i + 1 < queue.length ? setI(i + 1) : onDone(stats.current))}
       onResult={(r) => {
-        const clean = r.correct && r.hints < 2
-        if (item.again) return
-        if (clean) stats.current.solved++
-        else missed.current.push(item.p)
+        if (r.correct && r.hints < 2) stats.current.solved++
         onItem?.()
-        return recordAttempt(item.p, { ...r, mode })
+        return recordAttempt(p, { ...r, mode })
       }}
     />
   )
@@ -95,7 +82,7 @@ export function RunResult({ s, onAgain, onExit }: { s: RunSummary; onAgain?: () 
     <Finish title={`${s.solved} von ${s.total} gelöst`}>
       {s.total > 0 && <CoachSays line={s.solved * 2 >= s.total ? 'richtig' : 'verlorenRunde'} seed={`${s.solved}/${s.total}`} mood={s.solved * 2 >= s.total ? 'froh' : 'normal'} />}
       <p className="text-muted">
-        {s.solved === s.total ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} morgen zur Wiederholung zurück.`}
+        {s.solved === s.total ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} in ein paar Tagen noch einmal.`}
       </p>
       <div className="flex flex-wrap gap-2">
         {onAgain && <Button variant="primary" className="flex-1" onClick={onAgain}>Weiter üben</Button>}

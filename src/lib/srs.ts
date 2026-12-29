@@ -22,13 +22,20 @@ export function newCard(id: string, kind: CardKind, payload: Payload, now: numbe
   return { id, kind, due: dayStart(now), fsrs: createEmptyCard(new Date(now)), lastDay: '', createdAt: now, ...payload }
 }
 
+/**
+ * Taktikaufgaben gibt es genug, deshalb kommen nicht gelöste seltener zurück als Eröffnungszüge:
+ * nach einem Fehler in drei Tagen, einmal richtig wiederholt frühestens nach einem Monat.
+ */
+const PUZZLE_DAYS: Record<Answer, number> = { again: 3, hard: 10, good: 30, easy: 30 }
+
 /** Wertet eine Antwort. Weitere Antworten am selben Trainingstag ändern die Planung nicht. */
 export function schedule(card: SrsCard, answer: Answer, now: number): SrsCard {
   const today = dayKey(now)
   if (card.lastDay === today) return card
   const next = scheduler.next(card.fsrs, new Date(now), GRADE[answer]).card
-  // Nach einem Fehler immer morgen wieder.
-  const days = answer === 'again' ? 1 : Math.max(1, Math.round(next.scheduled_days))
+  // Nach einem Fehler immer gleich wieder: morgen, Taktikaufgaben in drei Tagen.
+  const least = card.kind === 'puzzle' ? PUZZLE_DAYS[answer] : 1
+  const days = answer === 'again' ? least : Math.max(least, Math.round(next.scheduled_days))
   return { ...card, fsrs: next, due: addDays(dayStart(now), days), lastDay: today }
 }
 

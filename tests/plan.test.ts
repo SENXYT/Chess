@@ -21,7 +21,7 @@ describe('Tagesplan', () => {
   it('beginnt mit Fälligem und nennt die echten Zahlen', () => {
     const p = buildPlan({ ...base, due: { puzzle: 4, opening: 9, mistake: 1, endgame: [] } })
     expect(p.blocks.slice(0, 3).map((b) => b.kind)).toEqual(['puzzle-review', 'opening-review', 'mistake-review'])
-    expect(p.blocks[0]!.why).toContain('4 Aufgaben')
+    expect(p.blocks[0]!.why).toContain('3 Aufgaben')
     expect(p.blocks[2]!.why).toContain('Eine Stellung')
     expect(p.blocks.every((b) => b.why.length > 10)).toBe(true)
   })

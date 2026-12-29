@@ -46,15 +46,41 @@ export interface Query {
   count: number
   themes?: string[]
   openings?: string[]
+  /** Schon Gezeigtes, das Neueste zuletzt. Kommt nicht wieder; dem Trick der letzten geht die Auswahl aus dem Weg. */
   exclude?: Set<string>
 }
 
-/** Wählt zufällig aus passenden Aufgaben; je näher an der Zielwertung, desto wahrscheinlicher. */
-export function pick(pool: Puzzle[], q: Query, random = Math.random): Puzzle[] {
+/** So viele Aufgaben lang soll derselbe Trick nicht noch einmal kommen */
+const APART = 30
+/** Aufgaben mit gleichem Motiv, gleicher Figur und gleichem Zielfeld fühlen sich wie dieselbe an, etwa Dame nach h7 matt. Schwarz zählt gespiegelt. */
+export function trickOf(p: Puzzle): string {
+  const [board, turn] = p.fen.split(' ')
+  const m = p.moves[1]!
+  const row = board!.split('/')[8 - Number(m[1])]!.replace(/\d/g, (n) => ' '.repeat(Number(n)))
+  const piece = row[m.charCodeAt(0) - 97]!.toLowerCase()
+  // Zuerst zieht der Gegner: Ist er Weiß, löst man mit Schwarz.
+  return `${mainTheme(p.themes)?.key} ${piece}${m[2]}${turn === 'w' ? 9 - Number(m[3]) : m[3]}`
+}
+
+/** Wählt zufällig aus passenden Aufgaben; je näher an der Zielwertung, desto wahrscheinlicher. Jeder Trick aus `shown` und der Auswahl kommt nur dann noch einmal, wenn es sonst nicht reicht. */
+export function pick(pool: Puzzle[], q: Query, random = Math.random, shown: string[] = []): Puzzle[] {
   const scored = pool
     .filter((p) => matches(p, q))
     .map((p) => ({ p, k: random() ** (1 / Math.exp(-(((p.rating - q.rating) / 120) ** 2) / 2 - 1e-9)) }))
-  return scored.sort((a, b) => b.k - a.k).slice(0, q.count).map((x) => x.p)
+  const used = new Set(shown)
+  const out: Puzzle[] = []
+  const same: Puzzle[] = []
+  // Nicht beliebig weit suchen, sonst passt die Schwierigkeit nicht mehr
+  for (const { p } of scored.sort((a, b) => b.k - a.k).slice(0, q.count * 40)) {
+    if (out.length >= q.count) break
+    const t = trickOf(p)
+    if (used.has(t)) same.push(p)
+    else {
+      used.add(t)
+      out.push(p)
+    }
+  }
+  return [...out, ...same].slice(0, q.count)
 }
 export function matches(p: Puzzle, q: Pick<Query, 'themes' | 'openings' | 'exclude'>): boolean {
   if (q.exclude?.has(p.id)) return false
@@ -71,11 +97,15 @@ export async function findPuzzles(q: Query): Promise<Puzzle[]> {
     .filter((b) => !q.openings || q.openings.some((o) => Object.keys(b.openings).some((x) => x === o || x.startsWith(o + '_'))))
     .sort((a, b) => dist(a.min) - dist(b.min))
   const pool: Puzzle[] = []
+  const last = new Set([...(q.exclude ?? [])].slice(-APART))
+  const shown: string[] = []
   let used = 0
   let failed: unknown = null
   for (const b of buckets) {
     try {
-      pool.push(...(await loadBucket(b.file)).filter((p) => matches(p, q)))
+      const all = await loadBucket(b.file)
+      pool.push(...all.filter((p) => matches(p, q)))
+      shown.push(...all.filter((p) => last.has(p.id)).map(trickOf))
       used++
     } catch (e) {
       failed = e // offline und nicht gespeichert: mit den vorhandenen Dateien weitermachen
@@ -84,13 +114,13 @@ export async function findPuzzles(q: Query): Promise<Puzzle[]> {
     if (used >= 2 && pool.length >= q.count * 4) break
   }
   if (!pool.length && failed) throw new Error('Diese Aufgaben sind noch nicht auf dem Gerät gespeichert. Verbinde dich einmal mit dem Internet.')
-  return pick(pool, q)
+  return pick(pool, q, Math.random, shown)
 }
 
-/** Kürzlich gesehene Aufgaben nicht sofort wieder zeigen. */
+/** Kürzlich gesehene Aufgaben nicht sofort wieder zeigen. Die neuesten stehen am Ende. */
 export async function recentIds(d: TrainerDb = db, n = 1500): Promise<Set<string>> {
   const rows = await d.attempts.orderBy('at').reverse().limit(n).toArray()
-  return new Set(rows.map((r) => r.puzzleId))
+  return new Set([...new Set(rows.map((r) => r.puzzleId))].reverse())
 }
 
 export interface ThemeStat { key: string; tries: number; hits: number; rate: number }

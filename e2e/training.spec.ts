@@ -84,7 +84,7 @@ test('Erster Start: Einstufung, dann eine Trainingseinheit mit Unterbrechung', a
   await expect(page.getByText('Für heute geschafft')).toBeVisible()
 })
 
-test('Nicht gelöste Aufgabe kommt morgen wieder, vorher nicht', async ({ page }) => {
+test('Nicht gelöste Aufgabe kommt nach drei Tagen wieder, vorher nicht', async ({ page }) => {
   const now = new Date('2026-03-10T18:00:00')
   await page.clock.install({ time: now })
   await page.goto('./#/taktik/ueben?motiv=mateIn1')
@@ -99,11 +99,14 @@ test('Nicht gelöste Aufgabe kommt morgen wieder, vorher nicht', async ({ page }
   await expect(page.getByText('Gelöst')).toBeVisible()
   await page.goto('./#/taktik')
   await expect(page.getByText('Deine Taktikwertung')).toBeVisible()
-  await expect(page.getByText('zu wiederholen')).toHaveCount(0)
-  await page.clock.setSystemTime(new Date('2026-03-11T08:00:00'))
+  const again = page.getByRole('link', { name: 'Nicht gelöste noch einmal' })
+  await page.clock.setSystemTime(new Date('2026-03-12T08:00:00'))
   await page.reload()
-  await expect(page.getByText('1 Aufgabe zu wiederholen')).toBeVisible()
-  await page.getByRole('link', { name: 'Jetzt wiederholen' }).click()
+  await expect(page.getByText('Deine Taktikwertung')).toBeVisible()
+  await expect(again).toHaveCount(0)
+  await page.clock.setSystemTime(new Date('2026-03-13T08:00:00'))
+  await page.reload()
+  await again.click()
   await page.clock.runFor(1000)
   await expectFen(page, place(fen))
 })

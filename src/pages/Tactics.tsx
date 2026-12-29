@@ -15,7 +15,7 @@ export default function Tactics() {
     const attempts = await db.attempts.toArray()
     const games = await db.games.toArray()
     const r = await currentRating(settings?.startRating)
-    return { attempts, games, rating: r.rating, due: (await dueCards(['puzzle'])).length }
+    return { attempts, games, rating: r.rating, due: (await dueCards(['puzzle'])).length > 0 }
   }, [settings?.startRating])
   if (!data) return <Loading />
   const stats = themeStats(data.attempts)
@@ -26,15 +26,9 @@ export default function Tactics() {
     <Page title="Taktik" back="/ueben" lead={<>Deine Taktikwertung: <b className="text-ink tabular-nums">{Math.round(data.rating)}</b></>}>
       <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-2">
         <div className="space-y-4">
-          {data.due > 0 && (
-            <Panel title={`${data.due} ${data.due === 1 ? 'Aufgabe' : 'Aufgaben'} zu wiederholen`}>
-              <p className="mb-3 text-muted">Diese hast du früher nicht gelöst. Heute sind sie wieder dran.</p>
-              <LinkButton to="/taktik/ueben?modus=wiederholen" variant="primary" className="w-full">Jetzt wiederholen</LinkButton>
-            </Panel>
-          )}
           <Panel title="Aufgaben">
             <div className="grid grid-cols-1 gap-2">
-              <LinkButton to="/taktik/ueben" variant={data.due ? 'secondary' : 'primary'}>Gemischt, passend zu deiner Stärke</LinkButton>
+              <LinkButton to="/taktik/ueben" variant="primary">Gemischt, passend zu deiner Stärke</LinkButton>
               {weak.length > 0 ? (
                 <LinkButton to="/taktik/ueben?modus=schwaechen">Schwächentraining: {weak.slice(0, 2).map((w) => w.title).join(' und ')}</LinkButton>
               ) : (
@@ -44,6 +38,7 @@ export default function Tactics() {
                 <LinkButton to="/taktik/zeit?min=3">3 Minuten</LinkButton>
                 <LinkButton to="/taktik/zeit?min=5">5 Minuten</LinkButton>
               </div>
+              {data.due && <LinkButton to="/taktik/ueben?modus=wiederholen">Nicht gelöste noch einmal</LinkButton>}
             </div>
           </Panel>
           <Panel title="Patzer-Check">
