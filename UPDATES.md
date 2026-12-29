@@ -3,6 +3,15 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Behoben:** Bleibt die App über Nacht offen, steht am nächsten Morgen der neue Tag da und nicht mehr der alte. (#27)
+- **Behoben:** Die Partie und das geschaffte Endspiel im Tagestraining zählen sofort. Bisher musstest du dafür noch „Weiter“ antippen, sonst kam beides noch einmal dran. (#27)
+- **Behoben:** Unterbrichst du das Tagestraining beim Abfragen von Eröffnungen oder bei eigenen Fehlern, fängt die Runde nicht mehr in voller Länge von vorn an. Schon gelernte neue Züge kommen auch nicht noch einmal. (#27)
+- **Behoben:** Nach einem „Ernstfall“ wird die Partie gleich ausgewertet und bleibt nicht auf „pausiert“ stehen. (#27)
+- **Behoben:** Gibst du auf, während der Coach noch prüft, ist die Partie wirklich zu Ende. Bisher tauchte sie wieder als „Angefangene Partie“ auf. (#27)
+- **Behoben:** Das Analysebrett stürzte nach einem Zug ab, wenn ein Lichess-Schlüssel eingetragen war. (#27)
+- **Behoben:** Übst du auf zwei Geräten, zählen für deine Schwächen und die Endspiele jetzt immer die neuesten Ergebnisse. (#27)
+- **Geändert:** „Heute“ und „Eröffnungen“ öffnen spürbar schneller. (#27)
+- **Behoben:** Weggeworfene Stellungen zählen bei eigenen Fehlern nicht mehr als nicht gelöst. (#27)
 - **Geändert:** Taktikaufgaben wiederholen sich viel seltener. Neue Aufgaben mit demselben Trick kommen nicht mehr kurz hintereinander. (#26)
 - **Geändert:** Nicht gelöste Aufgaben kommen nicht mehr am Ende der Runde und am nächsten Tag, sondern erst nach drei Tagen, und im Tagestraining nur noch wenige davon. (#26)
 - **Behoben:** Nach einem falschen Zug stand die Antwort des Gegners manchmal zweimal da. (#26)

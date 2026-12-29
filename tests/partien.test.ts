@@ -137,6 +137,9 @@ describe('Datenbank', () => {
     expect((await startSession(t)).plan.round).toBe(1)
     expect(await loadSession(t + 86_400_000)).toBeNull()
   })
+  it('Endspiel: Es zählt der zeitlich letzte Versuch, nicht der zuletzt gespeicherte', () => {
+    expect([...solvedPositions([{ id: 1, at: 20, endgameId: 'x:0', success: true }, { id: 2, at: 10, endgameId: 'x:0', success: false }])]).toEqual(['x:0'])
+  })
   it('Stufe 2 der Endspiele öffnet sich erst nach allen Grundlagen', async () => {
     const ids = ENDGAMES.filter((e) => e.stage === 1).flatMap((e) => e.positions.map((_, i) => `${e.id}:${i}`))
     for (const id of ids.slice(1)) await recordEndgame(id, true)

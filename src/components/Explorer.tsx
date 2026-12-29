@@ -11,7 +11,7 @@ interface Reply { moves: Move[] }
 export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) => void }) {
   const s = useSettings()
   const key = s?.explorerToken
-  const [st, setSt] = useState<{ moves: Move[] } | { error: string } | null>(null)
+  const [st, setSt] = useState<{ fen: string; moves: Move[] } | { error: string } | null>(null)
   useEffect(() => {
     if (!key) return
     setSt(null)
@@ -23,7 +23,7 @@ export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) =
         const res = await fetch(`https://explorer.lichess.ovh/lichess?${q}`, { headers: { Authorization: `Bearer ${key}` }, signal: ac.signal })
         if (res.status === 401) return setSt({ error: 'Lichess nimmt den Schlüssel nicht an. Prüfe ihn in den Einstellungen.' })
         if (!res.ok) return setSt({ error: `Lichess meldet einen Fehler (${res.status}).` })
-        setSt({ moves: ((await res.json()) as Reply).moves })
+        setSt({ fen, moves: ((await res.json()) as Reply).moves })
       } catch {
         if (!ac.signal.aborted) setSt({ error: 'Gerade nicht erreichbar.' })
       }
@@ -47,7 +47,8 @@ export function Explorer({ fen, onPlay }: { fen: string; onPlay: (san: string) =
   const n = (m: Move) => m.white + m.draws + m.black
   return (
     <Panel title="So spielen andere" aside="Lichess, bis etwa 1200">
-      {!st ? <p className="text-muted">Wird geladen …</p> : 'error' in st ? <p className="text-muted">{st.error}</p> : st.moves.length === 0 ? <p className="text-muted">Zu dieser Stellung gibt es keine Partien.</p> : (
+      {/* Nach einem Zug liegt noch kurz die Antwort zur alten Stellung vor */}
+      {!st || ('fen' in st && st.fen !== fen) ? <p className="text-muted">Wird geladen …</p> : 'error' in st ? <p className="text-muted">{st.error}</p> : st.moves.length === 0 ? <p className="text-muted">Zu dieser Stellung gibt es keine Partien.</p> : (
         <table className="w-full text-left">
           <thead className="text-sm text-muted"><tr><th className="font-normal">Zug</th><th className="text-right font-normal">Partien</th><th className="text-right font-normal">Weiß gewinnt</th><th className="text-right font-normal">Schwarz</th></tr></thead>
           <tbody>

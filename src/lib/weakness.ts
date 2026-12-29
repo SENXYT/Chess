@@ -2,6 +2,7 @@ import { themeOf } from '../data/themes'
 import type { Attempt, GameRow } from './db'
 import { mean } from './eval'
 import { expected } from './rating'
+import { byTime } from './time'
 
 export interface Weakness {
   key: string
@@ -35,7 +36,7 @@ export function analysedGames(games: GameRow[], n = 10): GameRow[] {
 
 /** Alle erkannten Schwächen, größte zuerst. Leer, solange zu wenig Daten da sind. */
 export function findWeaknesses(attempts: Attempt[], games: GameRow[], rating: number): Weakness[] {
-  const recent = attempts.filter((a) => a.mode !== 'timed' && a.mode !== 'review')
+  const recent = byTime(attempts.filter((a) => a.mode !== 'timed' && a.mode !== 'review'))
   const last = analysedGames(games)
   const out: Weakness[] = []
   for (const key of TRAINABLE) {

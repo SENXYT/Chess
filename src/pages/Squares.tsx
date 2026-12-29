@@ -59,10 +59,11 @@ export default function Squares() {
     setHits(h)
     setRight(sq)
     timer.current = setTimeout(() => {
-      setRight(null)
       setWrong(null)
-      if (i + 1 < COUNT) setI(i + 1)
-      else void finish(h)
+      // Beim letzten Feld bleibt gesperrt, bis das Ergebnis da ist: Sonst zählt ein zweites Tippen doppelt.
+      if (i + 1 >= COUNT) return void finish(h).then(() => setRight(null))
+      setRight(null)
+      setI(i + 1)
     }, 250)
   }
   const marks: Record<string, 'good' | 'bad' | 'hint'> = {}

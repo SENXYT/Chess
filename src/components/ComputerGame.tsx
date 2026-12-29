@@ -9,7 +9,7 @@ import { PlayGame } from './PlayGame'
 import { Button } from './ui'
 
 /** Partie gegen den Computer: jeder Zug wird gespeichert, danach geht es mit einem Tipp zur Analyse. */
-export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExit: () => void; after: ReactNode }) {
+export function ComputerGame({ game, onOver, onExit, after }: { game: CurrentGame; onOver?: () => void; onExit: () => void; after: ReactNode }) {
   const nav = useNavigate()
   const coach = useCoach()
   const rival = game.talk ? coach : null
@@ -26,6 +26,7 @@ export function ComputerGame({ game, onExit, after }: { game: CurrentGame; onExi
       onProgress={(moves) => void saveCurrent({ ...game, moves })}
       onOver={(result, moves) => {
         void saveCurrent(null)
+        onOver?.()
         if (moves.length < 6) return
         void storeComputerGame({ ...game, moves, rival: rival ? coachById(rival).name : undefined }, result).then((id) => {
           setGameId(id)

@@ -6,6 +6,7 @@ import { CoachPicker, CoachSays, useCoach } from '../components/Coach'
 import { Crop } from '../components/Crop'
 import { KontoHint } from '../components/KontoStatus'
 import { Button, LinkButton, Loading } from '../components/ui'
+import { useDay } from '../components/useDay'
 import { backupDue, saveBackupFile } from '../lib/backup'
 import { coachById, outcomeText, resultOf } from '../lib/coach'
 import { db } from '../lib/db'
@@ -32,6 +33,7 @@ export default function Today() {
   const nav = useNavigate()
   const konto = useKonto()
   const coach = useCoach()
+  const day = useDay()
   const data = useLiveQuery(async () => {
     const now = Date.now()
     const session = await loadSession(now)
@@ -47,12 +49,13 @@ export default function Today() {
       game: (await db.games.orderBy('at').reverse().limit(5).toArray()).find((g) => g.state !== 'pending' && !g.reviewedAt && now - g.addedAt < 14 * 86_400_000),
       started: (await db.attempts.count()) + (await db.cards.count()) > 0,
     }
-  }, [s?.minutes, s?.style])
+  }, [s?.minutes, s?.style, day])
   if (!s) return <Loading />
   if (!s.onboarded) return <Navigate to="/start" replace />
   if (!data) return <Loading />
   const { session, plan, picture } = data
   const complete = !!session && isComplete(session)
+  const trained = Math.max(1, Math.round(data.seconds / 60))
   const minutes = plan.blocks.filter((b) => !session?.done.includes(b.id)).reduce((n, b) => n + b.minutes, 0)
   const go = () => void startSession().then(() => nav('/training'))
   const line = complete ? 'geschafft' : session?.done.length ? 'weiter' : 'hallo'
@@ -74,7 +77,7 @@ export default function Today() {
             {!complete && <p className="shrink-0 text-muted">{minutes} {minutes === 1 ? 'Minute' : 'Minuten'}</p>}
           </header>
           {complete ? (
-            <p className="mt-2 text-lg text-muted">{Math.max(1, Math.round(data.seconds / 60))} Minuten geübt.{data.streak >= 2 && ` ${data.streak} Trainingstage in Folge.`}</p>
+            <p className="mt-2 text-lg text-muted">{trained} {trained === 1 ? 'Minute' : 'Minuten'} geübt.{data.streak >= 2 && ` ${data.streak} Trainingstage in Folge.`}</p>
           ) : (
             <ol aria-label="Das steht an" className="mt-2 lg:mt-6 lg:text-lg">
               {plan.blocks.map((b, i) => {

@@ -40,9 +40,9 @@ export default function MistakeTraining() {
   if (!cards) return <Loading />
   if (done || !cards.length)
     return (
-      <Finish title={done ? `${done.solved} von ${done.total} verbessert` : 'Keine Fehler zum Üben'}>
+      <Finish title={!done ? 'Keine Fehler zum Üben' : done.total ? `${done.solved} von ${done.total} verbessert` : 'Aufgeräumt'}>
         {done && done.total > 0 && <CoachSays line={done.solved * 2 >= done.total ? 'richtig' : 'verlorenRunde'} seed={`${done.solved}/${done.total}`} mood={done.solved * 2 >= done.total ? 'froh' : 'normal'} />}
-        <p className="text-muted">{done ? 'Diese Stellungen kommen wieder, damit dir der Fehler nicht noch einmal passiert.' : 'Analysiere zuerst eine Partie.'}</p>
+        <p className="text-muted">{done ? !done.total ? 'Diese Stellungen übst du nicht mehr.' : 'Diese Stellungen kommen wieder, damit dir der Fehler nicht noch einmal passiert.' : 'Analysiere zuerst eine Partie.'}</p>
         {left > 0 && <Button variant="primary" onClick={() => { setCards(null); setDone(null); setRound(round + 1) }}>Noch eine Runde</Button>}
         <Button variant={left > 0 ? 'secondary' : 'primary'} onClick={back}>Fertig</Button>
       </Finish>

@@ -4,6 +4,7 @@ import { db, type Attempt, type AttemptMode, type Puzzle, type TrainerDb } from 
 import { currentRating, scoreFor, updateRating } from './rating'
 import { answerCard, ensureCard } from './srs'
 import { logTime } from './days'
+import { byTime } from './time'
 
 /** Dateiformat: [id, fen, züge, wertung, motive, eröffnungen] */
 export type PackedPuzzle = [string, string, string, number, string, string]
@@ -119,7 +120,8 @@ export async function findPuzzles(q: Query): Promise<Puzzle[]> {
 
 /** Kürzlich gesehene Aufgaben nicht sofort wieder zeigen. Die neuesten stehen am Ende. */
 export async function recentIds(d: TrainerDb = db, n = 1500): Promise<Set<string>> {
-  const rows = await d.attempts.orderBy('at').reverse().limit(n).toArray()
+  // Eigene Fehler (`mi:`) sind keine Taktikaufgaben
+  const rows = await d.attempts.orderBy('at').reverse().filter((a) => !a.puzzleId.startsWith('mi:')).limit(n).toArray()
   return new Set([...new Set(rows.map((r) => r.puzzleId))].reverse())
 }
 
@@ -128,8 +130,9 @@ export interface ThemeStat { key: string; tries: number; hits: number; rate: num
 /** Trefferquote pro Motiv aus den letzten Versuchen (ohne Hilfen gelöst = Treffer). */
 export function themeStats(attempts: Attempt[], perTheme = 40): Map<string, ThemeStat> {
   const out = new Map<string, ThemeStat>()
+  const sorted = byTime(attempts)
   for (const t of THEMES) {
-    const rows = attempts.filter((a) => a.themes.includes(t.key) && a.mode !== 'timed' && a.mode !== 'review' && a.mode !== 'hanging').slice(-perTheme)
+    const rows = sorted.filter((a) => a.themes.includes(t.key) && a.mode !== 'timed' && a.mode !== 'review' && a.mode !== 'hanging').slice(-perTheme)
     const hits = rows.filter((r) => r.correct && r.hints === 0).length
     out.set(t.key, { key: t.key, tries: rows.length, hits, rate: rows.length ? hits / rows.length : 0 })
   }

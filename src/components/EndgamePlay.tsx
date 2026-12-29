@@ -6,7 +6,7 @@ import { CoachNote } from './Coach'
 import { Button, Note } from './ui'
 
 /** `id` = Endspiel:Nummer. Erst kurze Erklärung, dann gegen Stockfish ausspielen. */
-export function EndgamePlay({ id, onDone, onExit }: { id: string; onDone: (ok: boolean) => void; onExit: () => void }) {
+export function EndgamePlay({ id, onSolved, onDone, onExit }: { id: string; onSolved?: () => void; onDone: (ok: boolean) => void; onExit: () => void }) {
   const [eid, n] = id.split(':')
   const def = endgameById(eid!)!
   const pos = def.positions[Number(n)]!
@@ -35,6 +35,7 @@ export function EndgamePlay({ id, onDone, onExit }: { id: string; onDone: (ok: b
         const won = result === (pos.me === 'w' ? '1-0' : '0-1')
         const good = pos.goal === 'win' ? won : won || result === '1/2-1/2'
         setOk(good)
+        if (good) onSolved?.()
         void recordEndgame(id, good)
       }}
       onExit={onExit}

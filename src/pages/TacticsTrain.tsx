@@ -44,6 +44,7 @@ export default function TacticsTrain() {
     return (
       <RunResult
         s={done}
+        rated={mode !== 'review'}
         onAgain={mode === 'review' ? undefined : () => { setDone(null); setRound(round + 1) }}
         onExit={() => nav(back)}
       />

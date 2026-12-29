@@ -9,7 +9,7 @@ export function useKeys(map: Record<string, (() => void) | undefined>) {
       const t = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
       // Enter/Leertaste auf einem Knopf bedient den Knopf selbst.
-      if ((e.key === 'Enter' || e.key === ' ') && /^(BUTTON|A)$/.test(t.tagName)) return
+      if ((e.key === 'Enter' || e.key === ' ') && /^(BUTTON|A|SUMMARY)$/.test(t.tagName)) return
       const fn = ref.current[e.key === ' ' ? 'Space' : e.key]
       if (fn) {
         e.preventDefault()

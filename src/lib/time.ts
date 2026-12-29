@@ -24,6 +24,9 @@ export function dayEnd(now: number): number {
   return addDays(dayStart(now), 1)
 }
 
+/** Älteste zuerst. Nach einem Abgleich zwischen zwei Geräten stehen Einträge nicht mehr in zeitlicher Reihenfolge in der Datenbank. */
+export const byTime = <T extends { at: number }>(rows: T[]): T[] => [...rows].sort((a, b) => a.at - b.at)
+
 export function formatDate(ts: number): string {
   return new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })
 }

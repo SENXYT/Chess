@@ -50,6 +50,8 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - Partieauswertung (`buildReport`): Wer Einstufung, Genauigkeit oder Erklärungen ändert, erhöht `REPORT_VERSION`. Alte Partien werden dann beim Start ohne neue Engine-Rechnung neu gebaut.
 - Genauigkeit: `accuracyOf` ist an echte Chess.com-Werte angepasst (`tests/chesscom-genauigkeit.json`), `lichessAccuracy` folgt der veröffentlichten Lichess-Formel.
 - Zeitlogik: `now` immer als Parameter hereinreichen, damit sie testbar bleibt. Ein Trainingstag beginnt um 4 Uhr Ortszeit.
+- Die App bleibt oft tagelang offen: Seiten, die zeigen, was heute dran ist, hängen ihre Abfrage an `useDay()`. Protokolle vor dem Auswerten der letzten Einträge mit `byTime` ordnen.
+- Blöcke im Tagesplan gelten als erledigt, sobald sie geschafft sind (`settle` in `Training.tsx`), nicht erst mit dem letzten „Weiter“.
 - Taktikaufgaben sollen sich nicht wiederholen: Neue kommen über `findPuzzles` mit `exclude: await recentIds()` (das Neueste zuletzt), so fehlt auch derselbe Trick der letzten 30 (`trickOf`). Nicht gelöste kommen nie in derselben Runde, sondern nach drei Tagen (`PUZZLE_DAYS`), im Tagesplan höchstens ein Viertel der Taktikzeit. Ihre Zahl nicht als Rückstand zeigen.
 - Lichess-Aufgaben: FEN ist die Stellung VOR dem gegnerischen Zug; der erste Zug wird automatisch gespielt. Bei Matt in 1 zählt jedes Matt.
 
