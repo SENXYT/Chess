@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Board } from '../components/Board'
 import { MoveIcon } from '../components/Moves'
 import { LineViewer } from '../components/LineViewer'
 import { Button, LinkButton, Loading, Note, Page, Panel, Segmented, type Tone } from '../components/ui'
+import { canPunish, loadReplies, type Replies } from '../lib/antworten'
 import { playMoves, START_FEN } from '../lib/chess'
 import { download } from '../lib/backup'
 import { db } from '../lib/db'
@@ -29,10 +30,13 @@ const SECTIONS = [
 export default function OpeningDetail() {
   const { id } = useParams()
   const rep = useRepertoire()
+  const [replies, setReplies] = useState<Replies | null>(null)
+  useEffect(() => void loadReplies().then(setReplies).catch(() => {}), [])
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ tone: Tone; title: string; text?: string } | null>(null)
+  const o = rep?.openings.find((x) => x.def.id === id)
+  const mistakes = useMemo(() => (!!replies && !!o && canPunish(o.lines.filter(isKnown).map((l) => l.line), replies)), [replies, o])
   if (!rep) return <Loading />
-  const o = rep.openings.find((x) => x.def.id === id)
   if (!o) return <Navigate to="/eroeffnungen" replace />
   const { def, lines, mode } = o
   const learned = lines.filter(isKnown)
@@ -65,6 +69,7 @@ export default function OpeningDetail() {
               {learned.length > 0 ? (
                 <>
                   <LinkButton to={`/eroeffnungen/abfragen?eroeffnung=${def.id}`}>{mode === 'kann' ? 'Prüfen, ob es sitzt' : 'Abfragen: alle gelernten Stellungen'}</LinkButton>
+                  {mistakes && <LinkButton to={`/eroeffnungen/${def.id}/strafen`}>Fehler des Gegners bestrafen</LinkButton>}
                   <LinkButton to={`/eroeffnungen/${def.id}/ernstfall`}>Ernstfall: Partie mit dieser Eröffnung</LinkButton>
                 </>
               ) : (

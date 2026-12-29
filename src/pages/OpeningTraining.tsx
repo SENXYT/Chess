@@ -6,6 +6,7 @@ import { PlayGame, type BookMove } from '../components/PlayGame'
 import type { RunSummary } from '../components/PuzzleRun'
 import { Button, Finish, LinkButton, Loading } from '../components/ui'
 import { runQueue } from '../lib/analysis'
+import { loadReplies, punishItems } from '../lib/antworten'
 import { START_FEN } from '../lib/chess'
 import { db } from '../lib/db'
 import { storeComputerGame } from '../lib/games-store'
@@ -55,6 +56,35 @@ export function DrillPage() {
       </Finish>
     )
   return <OpeningDrill items={data.items} others={otherMoves(data.rep)} title="Abfragen" onDone={setDone} onExit={back} />
+}
+
+const PUNISH_ROUND = 10
+/** Fehler, die Gegner in den gelernten Varianten wirklich oft machen */
+export function PunishPage() {
+  const { id = '' } = useParams()
+  const nav = useNavigate()
+  const [left, setLeft] = useState<DrillItem[] | null | undefined>(undefined)
+  const [round, setRound] = useState(0)
+  const [done, setDone] = useState<RunSummary | null>(null)
+  useEffect(() => {
+    void Promise.all([loadRepertoire(), loadReplies()]).then(([rep, all]) => {
+      const o = rep.openings.find((x) => x.def.id === id)
+      setLeft(o ? punishItems(o.lines.filter(isKnown).map((l) => l.line), all, o.def.name) : null)
+    }).catch(() => setLeft(null))
+  }, [id])
+  const back = () => nav(`/eroeffnungen/${id}`)
+  if (left === undefined) return <Loading />
+  if (!left?.length) return <Navigate to={`/eroeffnungen/${id}`} replace />
+  const items = left.slice(round * PUNISH_ROUND, (round + 1) * PUNISH_ROUND), more = left.length > (round + 1) * PUNISH_ROUND
+  if (done)
+    return (
+      <Finish title={`${done.solved} von ${done.total} bestraft`}>
+        <p className="text-muted">Diese Fehler machen Gegner auf deinem Niveau wirklich.</p>
+        {more && <Button variant="primary" onClick={() => { setRound(round + 1); setDone(null) }}>Noch eine Runde</Button>}
+        <Button variant={more ? 'secondary' : 'primary'} onClick={back}>Fertig</Button>
+      </Finish>
+    )
+  return <OpeningDrill key={round} punish items={items} others={() => []} title="Fehler bestrafen" onDone={setDone} onExit={back} />
 }
 
 export function RealPage() {

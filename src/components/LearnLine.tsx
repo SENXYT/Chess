@@ -7,6 +7,8 @@ import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board } from './Board'
 import { CoachNote } from './Coach'
+import { useLinePlayer } from './LinePlayer'
+import { OtherMoves } from './OtherMoves'
 import { moveSide, Task } from './Task'
 import { Actions, Bar, BoardLayout, Button, CloseButton, Note } from './ui'
 import { useKeys } from './useKeys'
@@ -28,6 +30,8 @@ export function LearnLine({ line, from = 0, save, onDone, onExit }: Props) {
   const [wrong, setWrong] = useState<string | null>(null)
   const missed = useRef(new Set<string>())
   const t0 = useRef(performance.now())
+  /** Vorführung: Was, wenn der Gegner anders spielt? */
+  const player = useLinePlayer(line.color, `${round}:${i}`)
   const steps = line.steps
   const step = steps[i]
   const fen = step ? step.fenBefore : steps.length ? steps[steps.length - 1]!.fenAfter : START_FEN
@@ -87,7 +91,7 @@ export function LearnLine({ line, from = 0, save, onDone, onExit }: Props) {
           </div>
         </>
       }
-      task={step && (
+      task={step && !player.active && (
         <Task
           steady
           title={!step.mine ? `Gegner: ${words}` : round === 1 ? `Spiele: ${words}` : 'Welcher Zug kommt jetzt?'}
@@ -98,15 +102,18 @@ export function LearnLine({ line, from = 0, save, onDone, onExit }: Props) {
         <Board
           fen={fen}
           orientation={line.color}
-          movable={step?.mine ? line.color : null}
+          movable={step?.mine && !player.active ? line.color : null}
           lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : null}
           onMove={onMove}
           arrows={showArrow && step ? [{ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), color: step.mine ? 'green' : 'red' }] : []}
+          {...player.board}
         />
       }
     >
       {round === 1 && i === 0 && line.when && <p className="text-muted">{line.when}</p>}
-      {step?.mine && round === 1 && <p className="text-lg">{step.why}</p>}
+      {step?.mine && round === 1 && !player.active && <p className="text-lg">{step.why}</p>}
+      {step?.mine && round === 1 && last && !last.mine && <OtherMoves key={i} line={line} step={last} me={line.color} player={player} />}
+      {player.panel}
       {step && !step.mine && (step.why ? <p>{step.why}</p> : lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>)}
       {round === 1 && i <= 2 && !save && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (

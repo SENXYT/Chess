@@ -25,6 +25,7 @@ const LineEditor = lazy(() => import('./pages/LineEditor'))
 const LearnPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.LearnPage })))
 const TheoryPage = lazy(() => import('./components/Theorie').then((m) => ({ default: m.TheoryPage })))
 const DrillPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.DrillPage })))
+const PunishPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.PunishPage })))
 const RealPage = lazy(() => import('./pages/OpeningTraining').then((m) => ({ default: m.RealPage })))
 const Practice = lazy(() => import('./pages/Practice'))
 const Mistakes = lazy(() => import('./pages/Mistakes'))
@@ -43,7 +44,7 @@ const Account = lazy(() => import('./pages/Account'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 
 /** Auf Übungsseiten stört das Hauptmenü nur. */
-const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/(durchgehen|theorie))|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|bearbeiten)))/
+const FOCUS = /^\/(start|training|partien\/(computer|fehler|[^/]+\/(durchgehen|theorie))|endspiele\/.+|taktik\/\w+|eroeffnungen\/(abfragen|[^/]+\/(lernen|ernstfall|strafen|bearbeiten)))/
 
 const NAV: { to: string; label: string; icon: ReactNode; /** diese Seiten gehören auch dazu */ under: RegExp }[] = [
   { to: '/', label: 'Heute', under: /^\/$/, icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /> },
@@ -194,6 +195,7 @@ export default function App() {
               <Route path="/eroeffnungen/auswahl" element={<OpeningChoice />} />
               <Route path="/eroeffnungen/:id" element={<OpeningDetail />} />
               <Route path="/eroeffnungen/:id/lernen/:line" element={<LearnPage />} />
+              <Route path="/eroeffnungen/:id/strafen" element={<PunishPage />} />
               <Route path="/eroeffnungen/:id/ernstfall" element={<RealPage />} />
               <Route path="/eroeffnungen/:id/bearbeiten/:line" element={<LineEditor />} />
               <Route path="/analyse" element={<AnalysisBoard />} />

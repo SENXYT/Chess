@@ -13,13 +13,14 @@ import { moveSide, Task } from './Task'
 import { Actions, BoardLayout, Button, Note, RunTop } from './ui'
 import type { RunSummary } from './PuzzleRun'
 import { useLinePlayer } from './LinePlayer'
+import { useKeys } from './useKeys'
 
-type Feedback = { kind: 'right' } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
+type Feedback = { kind: 'right'; move: Move } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
 
 type Others = (key: string, color: string) => { san: string; name: string }[]
 
 /** Fragt einzelne Stellungen ab. Fehler werden in derselben Einheit noch einmal gefragt. */
-export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: { items: DrillItem[]; others: Others; title: string; onItem?: () => void; onDone: (s: RunSummary) => void; onExit: () => void }) {
+export function OpeningDrill({ items, others, title, punish, onItem, onDone, onExit }: { items: DrillItem[]; others: Others; /** Fehler des Gegners bestrafen: freies Üben ohne spätere Abfrage */ punish?: boolean; title: string; onItem?: () => void; onDone: (s: RunSummary) => void; onExit: () => void }) {
   const [queue, setQueue] = useState(() => items.map((it) => ({ it, again: false })))
   const [i, setI] = useState(0)
   const solved = useRef(0)
@@ -30,6 +31,7 @@ export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: {
   const next = () => {
     if (i + 1 < queue.length) setI(i + 1)
     else {
+      if (punish) return onDone({ solved: solved.current, total: items.length })
       const per = new Map<string, { correct: number; total: number }>()
       for (const q of queue) if (!q.again) per.set(q.it.openingId, { correct: 0, total: 0 })
       for (const [q, ok] of results.current) {
@@ -48,6 +50,7 @@ export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: {
     onItem?.()
     if (ok) solved.current++
     else setQueue((q) => [...q, { it, again: true }])
+    if (punish) return void logTime(ms)
     const payload = { opening: { color: it.color, openingId: it.openingId, key: it.key, san: it.san } }
     // Ohne Karte: eine Variante, die man laut eigener Angabe schon kann. Stimmt das, kommt sie erst spät wieder.
     if (!(await answerCard(it.id, ok ? 'good' : 'again'))) await ensureCard(it.id, 'opening', payload, ok ? 'easy' : 'again')
@@ -61,6 +64,7 @@ export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: {
       again={cur.again}
       jump={!i || [...queue[i - 1]!.it.before, queue[i - 1]!.it.san].join() !== it.before.slice(0, -1).join()}
       others={others}
+      punish={punish}
       onGrade={(ok, ms) => void grade(ok, ms)}
       onNext={next}
       top={
@@ -74,7 +78,7 @@ export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: {
 const RIGHT_FOR = 900
 
 /** Eine Stellung. Jede bekommt ihre eigene Karte (`key`): So kann nie die Auflösung der vorigen auf dem neuen Brett aufblitzen. */
-function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: DrillItem; again: boolean; /** schließt nicht an die vorige Stellung an, z. B. bei einer Wiederholung */ jump: boolean; others: Others; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
+function DrillCard({ it, again, jump, others, punish, top, onGrade, onNext }: { it: DrillItem; again: boolean; /** schließt nicht an die vorige Stellung an, z. B. bei einer Wiederholung */ jump: boolean; others: Others; punish?: boolean; top: ReactNode; onGrade: (ok: boolean, ms: number) => void; onNext: () => void }) {
   const [ready, setReady] = useState(false)
   const [fb, setFb] = useState<Feedback>(null)
   const failed = useRef(false)
@@ -101,7 +105,7 @@ function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: Dril
     if (m.san === it.san) {
       if (!failed.current) grade(true)
       play('good')
-      setFb({ kind: 'right' })
+      setFb({ kind: 'right', move: m })
       return
     }
     const known = others(it.key, it.color).find((o) => o.san === m.san)
@@ -117,7 +121,11 @@ function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: Dril
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
     }
-    if (verdict?.good) setFb({ kind: 'other', move: m, text: 'Auch gut, aber nicht in deinem Repertoire.' })
+    if (verdict?.good && punish) {
+      if (!failed.current) grade(true)
+      play('good')
+      setFb({ kind: 'right', move: m })
+    } else if (verdict?.good) setFb({ kind: 'other', move: m, text: 'Auch gut, aber nicht in deinem Repertoire.' })
     else {
       failed.current = true
       grade(false)
@@ -135,25 +143,29 @@ function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: Dril
   const right = fb?.kind === 'right'
   // Nach dem richtigen Zug ohne Knopf weiter
   useEffect(() => {
-    if (!right) return
+    if (!right || punish) return
     const t = setTimeout(onNext, RIGHT_FOR)
     return () => clearTimeout(t)
   }, [right])
   const words = moveWords(target)
+  const played = fb?.kind === 'right' ? fb.move : target
+  /** Beim Bestrafen wird erst gezeigt, was die Strafe bringt */
+  const explain = right && punish
+  useKeys({ Enter: explain ? onNext : undefined })
   return (
     <BoardLayout
       top={top}
       task={
-        <Task title="Welchen Zug spielst du hier?" side={moveSide(it.color)} flash={right ? { tone: 'good', text: `Richtig: ${words}` } : undefined}>
+        !explain && <Task title={punish ? 'Fehler vom Gegner. Wie bestrafst du ihn?' : 'Welchen Zug spielst du hier?'} side={moveSide(it.color)} flash={right ? { tone: 'good', text: `Richtig: ${words}` } : undefined}>
           <p>{it.openingName}{it.before.length === 0 ? ', erster Zug der Partie' : ''}{again && <b className="text-warn">. Noch einmal, weil es vorhin nicht geklappt hat.</b>}</p>
         </Task>
       }
       board={
         <Board
-          fen={right ? target.after : ready || !prev ? it.fen : prev.before}
+          fen={right ? played.after : ready || !prev ? it.fen : prev.before}
           orientation={it.color}
           movable={ready && !right && fb?.kind !== 'checking' ? it.color : null}
-          lastMove={right ? [target.from, target.to] : ready && prev ? [prev.from, prev.to] : null}
+          lastMove={right ? [played.from, played.to] : ready && prev ? [prev.from, prev.to] : null}
           onMove={onMove}
           arrows={fb?.kind === 'wrong' ? [{ from: target.from, to: target.to }] : !fb && jump && ready && prev ? [{ from: prev.from, to: prev.to, color: 'red' }] : []}
           {...player.board}
@@ -169,14 +181,21 @@ function DrillCard({ it, again, jump, others, top, onGrade, onNext }: { it: Dril
           <p>Spiele den grünen Pfeil jetzt auf dem Brett.</p>
         </CoachNote>
       )}
+      {explain && !player.active && (
+        <CoachNote tone="good" title={`Richtig: ${moveWords(played)}`} line="richtig">
+          <p>{it.why}</p>
+        </CoachNote>
+      )}
       {player.panel}
       {!player.active && fb?.kind !== 'checking' && (
-        <div className={`flex flex-wrap gap-2 ${right ? 'invisible' : ''}`}>
+        <div className={`flex flex-wrap gap-2 ${right && !punish ? 'invisible' : ''}`}>
+          {punish && it.line && (right || fb?.kind === 'wrong') && <Button onClick={() => player.start({ title: 'So bestrafst du den Fehler', fen: it.fen, moves: it.line! })}>▶ So geht es weiter</Button>}
           {fb?.kind === 'wrong' && fb.move && (fb.verdict?.reply.length ?? 0) > 0 && <Button onClick={() => player.start({ title: 'Was nach deinem Zug passiert', fen: it.fen, moves: [fb.move!.san, ...fb.verdict!.reply] })}>▶ Warum nicht?</Button>}
-          {ready && it.before.length > 0 && <Button onClick={() => player.start({ title: 'So kam es zu dieser Stellung', fen: START_FEN, moves: it.before, max: 99 })}>▶ Wie kam es dazu?</Button>}
+          {ready && !explain && it.before.length > 0 && <Button onClick={() => player.start({ title: 'So kam es zu dieser Stellung', fen: START_FEN, moves: it.before, max: 99 })}>▶ Wie kam es dazu?</Button>}
         </div>
       )}
-      {fb?.kind !== 'wrong' && <Actions><Button className={right ? 'invisible' : ''} onClick={reveal}>Weiß ich nicht</Button></Actions>}
+      {explain && <Actions><Button variant="primary" onClick={onNext}>Weiter</Button></Actions>}
+      {fb?.kind !== 'wrong' && !explain && <Actions><Button className={right ? 'invisible' : ''} onClick={reveal}>Weiß ich nicht</Button></Actions>}
     </BoardLayout>
   )
 }
