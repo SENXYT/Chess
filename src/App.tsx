@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
@@ -71,8 +71,31 @@ class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string },
   }
 }
 
+/** So lange liegt mindestens zwischen zwei Nachfragen nach einer neuen Version */
+const UPDATE_GAP = 20_000
 function UpdateHint() {
-  const { needRefresh: [need, setNeed], updateServiceWorker } = useRegisterSW()
+  const [worker, setWorker] = useState<ServiceWorkerRegistration>()
+  const { needRefresh: [need, setNeed], updateServiceWorker } = useRegisterSW({ onRegisteredSW: (_, r) => setWorker(r) })
+  // Von allein sucht der Browser nur beim Neustart. Auf dem iPad bleibt die App aber tagelang offen.
+  useEffect(() => {
+    if (!worker) return
+    let last = Date.now()
+    const look = () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - last < UPDATE_GAP) return
+      last = Date.now()
+      void worker.update().catch(() => {})
+    }
+    const every = setInterval(look, 5 * 60_000)
+    window.addEventListener('focus', look)
+    window.addEventListener('online', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(every)
+      window.removeEventListener('focus', look)
+      window.removeEventListener('online', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [worker])
   if (!need) return null
   return (
     <div role="status" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl border border-line bg-surface p-3 pl-5 shadow-lg lg:bottom-6">
