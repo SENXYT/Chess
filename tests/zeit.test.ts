@@ -28,9 +28,16 @@ describe('Wiederholungsplanung', () => {
   const morning = (n: number) => addDays(dayStart(t0), n)
 
   it('bringt einen Fehler am nächsten Trainingstag zurück, schon ab dem Morgen', () => {
-    const c = schedule(newCard('a', 'puzzle', {}, t0), 'again', t0)
+    const c = schedule(newCard('a', 'opening', {}, t0), 'again', t0)
     expect(c.due).toBe(morning(1))
     expect(new Date(c.due).getHours()).toBe(4)
+  })
+  it('Taktikaufgaben kommen nach drei Tagen und danach frühestens in einem Monat', () => {
+    const c = schedule(newCard('a', 'puzzle', {}, t0), 'again', t0)
+    expect(c.due).toBe(morning(3))
+    const done = schedule(c, 'good', c.due + 1000)
+    expect(done.due).toBeGreaterThanOrEqual(morning(33))
+    expect(schedule(done, 'again', done.due + 1000).due).toBe(addDays(done.due, 3))
   })
   it('lässt die Abstände bei richtigen Antworten wachsen', () => {
     let c = newCard('a', 'opening', {}, t0)
@@ -62,13 +69,13 @@ describe('Wiederholungsplanung', () => {
   })
   it('liefert Karten genau am Fälligkeitstag und übersteht erneutes Öffnen der Datenbank', async () => {
     const d = new TrainerDb('t1')
-    await ensureCard('x', 'puzzle', {}, 'again', t0, d)
+    await ensureCard('x', 'opening', {}, 'again', t0, d)
     expect(await dueCards(undefined, t0, d)).toHaveLength(0)
     expect(await dueCards(undefined, morning(1) - 1, d)).toHaveLength(0)
     d.close()
     const e = new TrainerDb('t1')
     expect(await dueCards(undefined, morning(1), e)).toHaveLength(1)
-    expect(await dueCards(['opening'], morning(1), e)).toHaveLength(0)
+    expect(await dueCards(['puzzle'], morning(1), e)).toHaveLength(0)
     await answerCard('x', 'good', morning(1), e)
     expect(await dueCards(undefined, morning(1) + 1000, e)).toHaveLength(0)
   })

@@ -77,7 +77,7 @@ export default function Training() {
         <div className="flex flex-1 flex-col justify-center gap-4">
           <h1 className="text-4xl font-bold leading-tight">Training geschafft</h1>
           <CoachSays line="geschafft" seed={session.day + session.plan.round} mood="froh" />
-          <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}Was noch nicht saß, kommt morgen von allein wieder.</p>
+          <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}Was noch nicht saß, kommt von allein wieder.</p>
           <ul className="space-y-1">{session.plan.blocks.map((b) => <li key={b.id}><span aria-hidden className="mr-2 font-bold text-good">✓</span>{b.title}</li>)}</ul>
           <Button variant="primary" className="min-h-14" onClick={home}>Fertig</Button>
         </div>

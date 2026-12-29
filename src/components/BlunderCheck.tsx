@@ -142,7 +142,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
           {!ok && (
             <Note tone="good" title={`Besser: ${moveWords(sol)}`}>
               {explainGood(fen, puzzle.moves.slice(1)).map((t) => <p key={t}>{t}</p>)}
-              <p>Die Aufgabe kommt morgen wieder.</p>
+              <p>Die Aufgabe kommt in ein paar Tagen noch einmal.</p>
             </Note>
           )}
           {player.panel}

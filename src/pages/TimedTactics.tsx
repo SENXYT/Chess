@@ -59,7 +59,7 @@ export default function TimedTactics() {
     return (
       <Finish title={`${score} ${score === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst`}>
         <p className="text-muted">
-          {wrong >= LIVES ? 'Drei Fehler, damit ist die Runde vorbei.' : 'Die Zeit ist um.'} {wrong > 0 && `${wrong === 1 ? 'Der Fehler kommt' : `Die ${wrong} Fehler kommen`} morgen zur Wiederholung.`} Deine Taktikwertung bleibt im Zeitmodus unverändert.
+          {wrong >= LIVES ? 'Drei Fehler, damit ist die Runde vorbei.' : 'Die Zeit ist um.'} {wrong > 0 && `${wrong === 1 ? 'Der Fehler kommt' : `Die ${wrong} Fehler kommen`} in ein paar Tagen noch einmal.`} Deine Taktikwertung bleibt im Zeitmodus unverändert.
         </p>
         <Button variant="primary" onClick={() => nav('/taktik')}>Fertig</Button>
       </Finish>

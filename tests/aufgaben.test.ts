@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { TrainerDb } from '../src/lib/db'
-import { isSolution, ladderStage, matches, pick, puzzleStart, recordAttempt, themeStats, unpack, type PackedPuzzle } from '../src/lib/puzzles'
+import { isSolution, ladderStage, matches, pick, puzzleStart, recentIds, recordAttempt, themeStats, trickOf, unpack, type PackedPuzzle } from '../src/lib/puzzles'
 import { currentRating, updateRating } from '../src/lib/rating'
 import { dueCards } from '../src/lib/srs'
 import { addDays, dayStart } from '../src/lib/time'
 import { tryMove } from '../src/lib/chess'
+import { verdictText } from '../src/lib/judge'
 import { parseRow } from '../scripts/puzzle-select'
 
 // Beispielzeilen aus der Beschreibung der Lichess-Datenbank (database.lichess.org)
@@ -45,6 +46,18 @@ describe('Aufgabenformat', () => {
     const avg = got.reduce((a, p) => a + p.rating, 0) / got.length
     expect(Math.abs(avg - 700)).toBeLessThan(80)
   })
+  it('zeigt denselben Trick nicht kurz hintereinander, auch nicht mit vertauschten Farben', () => {
+    const mate = (id: string, fen: string, moves: string) => ({ id, fen, moves: moves.split(' '), rating: 600, themes: ['mateIn1'], openings: [] })
+    const white = mate('w', '6k1/5ppp/8/8/8/3B4/2Q5/6K1 b - - 0 1', 'g8f8 c2h7')
+    const black = mate('b', '6k1/2q5/3b4/8/8/8/5PPP/6K1 w - - 0 1', 'g1f1 c7h2')
+    const other = mate('o', '6k1/5ppp/8/8/8/8/8/4R1K1 b - - 0 1', 'h7h6 e1e8')
+    expect(trickOf(white)).toBe('mateIn1 qh7')
+    expect(trickOf(black)).toBe(trickOf(white))
+    expect(pick([white, black, other], { rating: 600, count: 2 }).map((p) => p.id)).toContain('o')
+    expect(pick([white, other], { rating: 600, count: 1 }, Math.random, [trickOf(black)])).toEqual([other])
+    // Reicht es sonst nicht, kommt er doch
+    expect(pick([white, black], { rating: 600, count: 2 })).toHaveLength(2)
+  })
 })
 
 describe('Taktikwertung', () => {
@@ -65,19 +78,30 @@ describe('Taktikwertung', () => {
   })
 })
 
+it('Bewertung eines falschen Zugs nennt den Gegenzug nicht noch einmal', () => {
+  const v = { good: false, loss: 30, reply: [], best: [], text: ['Der Gegner antwortet: Springer nach e5, Schach. Kurz darauf verlierst du die Dame.'] }
+  expect(verdictText(v)).toEqual(['Kurz darauf verlierst du die Dame.'])
+})
+
 describe('Speichern eines Versuchs', () => {
-  it('Fehler kommt morgen wieder, richtige Wiederholung später', async () => {
+  it('Fehler kommt in drei Tagen wieder, richtige Wiederholung später', async () => {
     const d = new TrainerDb('p1')
     const t = new Date('2026-05-05T18:00:00').getTime()
     const p = puzzles[1]!
     await recordAttempt(p, { correct: false, hints: 0, ms: 20_000, mode: 'mixed', at: t }, d)
     expect((await currentRating(500, d)).rating).toBeLessThan(500)
-    const morgen = addDays(dayStart(t), 1)
-    const due = await dueCards(['puzzle'], morgen, d)
+    expect(await dueCards(['puzzle'], addDays(dayStart(t), 1), d)).toEqual([])
+    const spaeter = addDays(dayStart(t), 3)
+    const due = await dueCards(['puzzle'], spaeter, d)
     expect(due[0]!.puzzle).toEqual(p)
-    await recordAttempt(p, { correct: true, hints: 0, ms: 9000, mode: 'review', at: morgen }, d)
-    expect((await d.cards.get(due[0]!.id))!.due).toBeGreaterThan(addDays(dayStart(t), 2))
+    await recordAttempt(p, { correct: true, hints: 0, ms: 9000, mode: 'review', at: spaeter }, d)
+    expect((await d.cards.get(due[0]!.id))!.due).toBeGreaterThan(addDays(dayStart(t), 30))
     expect((await d.days.toArray()).length).toBe(2)
+  })
+  it('Gesehenes steht der Reihe nach da, das Neueste zuletzt', async () => {
+    const d = new TrainerDb('p2')
+    for (const [i, id] of ['a', 'b', 'c', 'a'].entries()) await recordAttempt({ ...puzzles[1]!, id }, { correct: true, hints: 0, ms: 1, mode: 'mixed', at: 1000 + i }, d)
+    expect([...(await recentIds(d))]).toEqual(['b', 'c', 'a'])
   })
   it('Lernreihenfolge geht erst weiter, wenn das Motiv sitzt', () => {
     const a = Array.from({ length: 15 }, (_, i) => ({ at: i, puzzleId: String(i), rating: 500, themes: ['hangingPiece'], correct: i > 1, hints: 0, ms: 1, mode: 'mixed' as const }))

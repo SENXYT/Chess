@@ -51,8 +51,9 @@ export function buildPlan(x: PlanInput): Plan {
   const cap = (due: number, budget: number, per: number) => Math.min(due, Math.max(1, Math.floor(budget / per)))
   const more = (n: number, due: number) => (due > n ? ` Heute ${n}, der Rest folgt in den nächsten Tagen.` : '')
   if (x.due.puzzle) {
-    const n = cap(x.due.puzzle, tactics * 0.6, MIN.puzzle)
-    review.push({ id: 'puzzle-review', kind: 'puzzle-review', title: 'Alte Aufgaben wiederholen', count: n, minutes: n * MIN.puzzle, why: `${plural(x.due.puzzle, 'Eine Aufgabe', 'Aufgaben')}, die du nicht gelöst hattest, ${x.due.puzzle === 1 ? 'ist' : 'sind'} heute wieder dran.${more(n, x.due.puzzle)}` })
+    // Höchstens ein Viertel der Taktikzeit, sonst sieht man fast nur Bekanntes
+    const n = cap(x.due.puzzle, tactics * 0.25, MIN.puzzle)
+    review.push({ id: 'puzzle-review', kind: 'puzzle-review', title: 'Alte Aufgaben wiederholen', count: n, minutes: n * MIN.puzzle, why: `${plural(n, 'Eine Aufgabe', 'Aufgaben')} von früher, die du nicht gelöst hattest. Klappt es diesmal?` })
     tactics -= n * MIN.puzzle
   }
   if (x.due.opening) {
