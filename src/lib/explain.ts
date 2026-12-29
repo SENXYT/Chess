@@ -1,5 +1,5 @@
 import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, uciOf, type Color, type Move, type PieceSymbol, type Square } from './chess'
-import type { Score } from './eval'
+import { missedShortMate, type Score } from './eval'
 import { captureGain, discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, mateInOne, winningCaptures, withTurn } from './facts'
 import { cap, inline, list, moveWords, pieceOf, pron, withPiece } from './words'
 
@@ -141,7 +141,7 @@ export function explainMistake(x: ExplainInput): Explanation {
   const best = x.bestPv[0] ? tryMove(x.fen, x.bestPv[0]) : null
 
   // 1. Eigenes Matt verpasst
-  const missedMate = !!best && x.before.mate !== null && x.before.mate > 0 && !(x.after.mate !== null && x.after.mate > 0) && !played.san.endsWith('#')
+  const missedMate = !!best && x.before.mate !== null && x.before.mate > 0 && (missedShortMate(x.before, x.after) || !(x.after.mate !== null && x.after.mate > 0)) && !played.san.endsWith('#')
   if (missedMate) {
     const n = x.before.mate!
     const line = playMoves(x.fen, x.bestPv.slice(0, n * 2 - 1))

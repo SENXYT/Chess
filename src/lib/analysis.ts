@@ -12,7 +12,7 @@ import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 5
+export const REPORT_VERSION = 6
 
 /** Unter dieser Wertung zählt ein Zug nur als Fehler, wenn sich zeigen lässt, was er kostet. */
 const CLEAR_BELOW = 1400
@@ -86,6 +86,9 @@ export function theoryPlies(moves: Move[], known: (key: string) => boolean): num
   return n
 }
 
+/** Hat Stockfish diesen Zug genauso hoch bewertet wie seinen eigenen? */
+const tied = (e: PlyEval, uci: string) => e.alts.some((a) => a.move === uci && a.cp === e.cp && a.mate === e.mate)
+
 export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: Line[], known: (key: string) => boolean = () => false, learned = lines, level = 800): GameReport {
   const rep = repertoireCheck(g, moves, lines)
   const left = learned === lines ? rep : repertoireCheck(g, moves, learned)
@@ -105,7 +108,7 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
     const felt = isBest ? 0 : Math.max(0, levelWin(before, level) - levelWin(after, level))
     let cls: MoveClass = i < book && loss < 10
       ? 'book'
-      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0, own: { loss: felt, prevLoss: own[i - 1] ?? 0 } }) ?? classify(felt, isBest, givesAway(m, before, after, evals[i + 1]!.pv)))
+      : (specialClass({ move: m, prev: moves[i - 1] ?? null, before: evals[i]!, after: evals[i + 1]!, loss, prevLoss: losses[i - 1] ?? 0, own: { loss: felt, prevLoss: own[i - 1] ?? 0 } }) ?? classify(felt, isBest || tied(evals[i]!, uciOf(m)), givesAway(m, before, after, evals[i + 1]!.pv), before, after))
     const x = isErrorClass(cls) ? explainMistake({ fen: m.before, played: uciOf(m), bestPv: evals[i]!.pv, replyPv: evals[i + 1]!.pv, before, after, me: g.myColor }) : null
     // Ohne handfesten Grund lernt man am Anfang nichts daraus
     if (x && !x.clear && cls !== 'blunder' && level < CLEAR_BELOW) cls = 'inaccuracy'
