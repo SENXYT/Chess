@@ -136,7 +136,7 @@ test('Partien aufräumen: auswählen, löschen, kommen beim Laden nicht zurück'
   await expect(page.getByText('Eine Partie gelöscht')).toBeVisible()
   await expect(page.getByRole('link', { name: /gegen Gegner/ })).toHaveCount(2)
   await page.getByRole('button', { name: 'Laden', exact: true }).click()
-  await expect(page.getByText('1 hattest du gelöscht, die bleiben draußen.')).toBeVisible()
+  await expect(page.getByText('Eine hattest du gelöscht, sie bleibt draußen.')).toBeVisible()
   await expect(page.getByRole('link', { name: /gegen Gegner/ })).toHaveCount(2)
   await page.getByRole('button', { name: 'Gelöschte doch laden' }).click()
   await expect(page.getByRole('link', { name: /gegen Gegner/ })).toHaveCount(3)

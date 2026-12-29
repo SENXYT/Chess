@@ -21,34 +21,43 @@ type Fb = { kind: 'checking' } | { kind: 'wrong'; move: Move; same: boolean } | 
 type Card = Pick<SrsCard, 'id' | 'mistake'>
 
 /** Eigene Fehler: erst selbst suchen, dann auflösen. */
-export function MistakeRun({ cards, title, onDone, onExit }: {
+export function MistakeRun({ cards, title, onItem, onDone, onExit }: {
   cards: Card[]
   title: string
+  /** Nach jeder gewerteten Stellung (für das Fortsetzen im Tagesplan) */
+  onItem?: () => void
   onDone: (s: RunSummary) => void
   onExit: () => void
 }) {
   const [queue, setQueue] = useState(() => cards.map((c) => ({ c, again: false })))
   const [i, setI] = useState(0)
   const solved = useRef(0)
+  /** Weggeworfene zählen am Ende nicht mit */
+  const total = useRef(cards.length)
+  const better = useRef(new Set<string>())
   const cur = queue[i]!
 
   const grade = (ok: boolean, hint: boolean, ms: number) => {
     if (cur.again) return
-    if (ok) solved.current++
-    else setQueue((q) => [...q, { c: cur.c, again: true }])
+    onItem?.()
+    if (ok) {
+      solved.current++
+      better.current.add(cur.c.id)
+    } else setQueue((q) => [...q, { c: cur.c, again: true }])
     void answerCard(cur.c.id, ok ? (hint ? 'hard' : 'good') : 'again')
     void logTime(ms)
     void db.attempts.add({ at: Date.now(), puzzleId: cur.c.id, rating: 0, themes: cur.c.mistake!.motifs, correct: ok, hints: hint ? 1 : 0, ms, mode: 'review' })
   }
-  const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: cards.length }))
+  const next = () => (i + 1 < queue.length ? setI(i + 1) : onDone({ solved: solved.current, total: total.current }))
   /** Übung wegwerfen, auch ihre Wiederholung in dieser Runde */
   const drop = () => {
     const id = cur.c.id
     void db.cards.delete(id)
+    if (!better.current.has(id)) total.current--
     const rest = queue.filter((x, j) => j <= i || x.c.id !== id)
     setQueue(rest)
     if (i + 1 < rest.length) setI(i + 1)
-    else onDone({ solved: solved.current, total: cards.length })
+    else onDone({ solved: solved.current, total: total.current })
   }
   return (
     <MistakeCard

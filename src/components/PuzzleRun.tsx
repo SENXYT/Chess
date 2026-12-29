@@ -77,12 +77,12 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
   )
 }
 
-export function RunResult({ s, onAgain, onExit }: { s: RunSummary; onAgain?: () => void; onExit: () => void }) {
+export function RunResult({ s, rated = true, onAgain, onExit }: { s: RunSummary; /** Ändert die Runde die Wertung? */ rated?: boolean; onAgain?: () => void; onExit: () => void }) {
   return (
     <Finish title={`${s.solved} von ${s.total} gelöst`}>
       {s.total > 0 && <CoachSays line={s.solved * 2 >= s.total ? 'richtig' : 'verlorenRunde'} seed={`${s.solved}/${s.total}`} mood={s.solved * 2 >= s.total ? 'froh' : 'normal'} />}
       <p className="text-muted">
-        {s.solved === s.total ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} in ein paar Tagen noch einmal.`}
+        {s.solved === s.total ? rated ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : 'Alles richtig.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} in ein paar Tagen noch einmal.`}
       </p>
       <div className="flex flex-wrap gap-2">
         {onAgain && <Button variant="primary" className="flex-1" onClick={onAgain}>Weiter üben</Button>}

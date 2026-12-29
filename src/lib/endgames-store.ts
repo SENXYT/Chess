@@ -1,11 +1,12 @@
 import { ENDGAMES, type EndgameDef } from '../data/endgames'
 import { db, type EndgameResult } from './db'
 import { answerCard, ensureCard } from './srs'
+import { byTime } from './time'
 
 /** Eine Aufgabe gilt als geschafft, wenn der letzte Versuch erfolgreich war. */
 export function solvedPositions(results: EndgameResult[]): Set<string> {
   const last = new Map<string, boolean>()
-  for (const r of results) last.set(r.endgameId, r.success)
+  for (const r of byTime(results)) last.set(r.endgameId, r.success)
   return new Set([...last].filter(([, ok]) => ok).map(([id]) => id))
 }
 export const isDone = (e: EndgameDef, solved: Set<string>) => e.positions.every((_, i) => solved.has(`${e.id}:${i}`))

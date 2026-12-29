@@ -5,6 +5,7 @@ import { OpeningDrill } from '../components/OpeningDrill'
 import { PlayGame, type BookMove } from '../components/PlayGame'
 import type { RunSummary } from '../components/PuzzleRun'
 import { Button, Finish, LinkButton, Loading } from '../components/ui'
+import { runQueue } from '../lib/analysis'
 import { START_FEN } from '../lib/chess'
 import { db } from '../lib/db'
 import { storeComputerGame } from '../lib/games-store'
@@ -104,7 +105,7 @@ export function RealPage() {
         const { correct, total, at } = stats.current
         const outcome = result === '1/2-1/2' ? 'draw' : (result === '1-0') === (color === 'w') ? 'win' : 'loss'
         void db.openingResults.add({ at: Date.now(), openingId: o.def.id, correct, total, mode: 'real', outcome })
-        if (moves.length >= 10) void storeComputerGame({ startFen: START_FEN, moves, myColor: color, level: s.botLevel, coach: s.coach, openingId: o.def.id, startedAt: at }, result).then(setGameId)
+        if (moves.length >= 10) void storeComputerGame({ startFen: START_FEN, moves, myColor: color, level: s.botLevel, coach: s.coach, openingId: o.def.id, startedAt: at }, result).then((x) => { setGameId(x); void runQueue() })
       }}
       onExit={() => nav(`/eroeffnungen/${id}`)}
       after={

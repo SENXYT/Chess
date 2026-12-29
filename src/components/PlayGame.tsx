@@ -111,6 +111,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   const end = useMemo(() => (held ? { over: true, result: '1/2-1/2' as const, reason: 'Remis gehalten' } : endState(chess)), [chess, held])
   const over = resigned || end.over
   const myTurn = !over && turnOf(fen) === myColor
+  /** Für alles, was noch rechnet: Gilt die Antwort noch? */
+  const state = useRef({ over, fen })
+  state.current = { over, fen }
   const bookHere = book?.get(posKey(fen))
   const inBook = !!bookHere?.length
 
@@ -211,7 +214,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     try {
       const before = await (pre.current?.fen === fen ? pre.current.p : engine.analyse({ fen, nodes: 200_000 }))
       const reply = await engine.analyse({ fen: m.after, nodes: 200_000 })
-      if (!alive.current) return
+      if (!alive.current || state.current.over) return // inzwischen aufgegeben
       const b: Score | undefined = before.lines[0]
       const a: Score | undefined = reply.lines[0] && negate(reply.lines[0])
       if (a) after.current = { fen: m.after, score: a }
@@ -226,7 +229,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
         return
       }
     } catch {
-      if (!alive.current) return // Coach ist nur eine Hilfe – ohne ihn geht die Partie weiter
+      if (!alive.current || state.current.over) return // Coach ist nur eine Hilfe – ohne ihn geht die Partie weiter
     }
     accept(m, said)
   }
@@ -249,7 +252,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     try {
       const r = await (pre.current?.fen === fen ? pre.current.p : engine.analyse({ fen, nodes: 200_000 }))
       const m = r.best ? tryMove(fen, r.best) : null
-      if (alive.current) setHelp(m ? { kind: 'tipp', step: 1, move: m, pv: r.lines[0]?.pv ?? [] } : null)
+      if (alive.current && state.current.fen === fen) setHelp(m ? { kind: 'tipp', step: 1, move: m, pv: r.lines[0]?.pv ?? [] } : null)
     } catch {
       if (alive.current) setHelp(null)
     }
@@ -383,7 +386,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
             {canUndo && <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Rückgängig</Button>}
             {confirmResign ? (
               <>
-                <Button variant="danger" onClick={() => setResigned(true)}>Wirklich aufgeben</Button>
+                <Button variant="danger" onClick={() => { setPending(null); setResigned(true) }}>Wirklich aufgeben</Button>
                 <Button onClick={() => setConfirmResign(false)}>Weiterspielen</Button>
               </>
             ) : (

@@ -36,13 +36,27 @@ export function parseMoves(text: string): { san: string; why?: string }[] {
   return out
 }
 
+/** Viele Seiten brauchen alle Varianten auf einmal. Jeden Zug nur einmal zu rechnen, spart dort beim Öffnen fast die ganze Wartezeit. */
+const known = new Map<string, { san: string; uci: string; after: string }>()
+function playedOnce(fen: string, san: string): { san: string; uci: string; after: string } | null {
+  const k = `${fen}|${san}`
+  const old = known.get(k)
+  if (old) return old
+  const m = tryMove(fen, san)
+  if (!m) return null
+  if (known.size > 20_000) known.clear()
+  const x = { san: m.san, uci: m.from + m.to + (m.promotion ?? ''), after: m.after }
+  known.set(k, x)
+  return x
+}
+
 export function buildSteps(moves: { san: string; why?: string }[], color: Color): Step[] {
   const steps: Step[] = []
   let fen = START_FEN
   for (const { san, why } of moves) {
-    const m = tryMove(fen, san)
+    const m = playedOnce(fen, san)
     if (!m) throw new Error(`Unerlaubter Zug ${san} nach ${steps.map((s) => s.san).join(' ')}`)
-    steps.push({ san: m.san, uci: m.from + m.to + (m.promotion ?? ''), fenBefore: fen, fenAfter: m.after, key: posKey(fen), mine: m.color === color, why: why ?? '' })
+    steps.push({ san: m.san, uci: m.uci, fenBefore: fen, fenAfter: m.after, key: posKey(fen), mine: turnOf(fen) === color, why: why ?? '' })
     fen = m.after
   }
   return steps

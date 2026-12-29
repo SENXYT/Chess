@@ -40,7 +40,7 @@ function ImportPanel({ main }: { main: boolean }) {
       setMsg({
         tone: r.added ? 'good' : 'info',
         title: r.added ? `${r.added} neue ${r.added === 1 ? 'Partie' : 'Partien'} geladen` : 'Keine neuen Partien',
-        text: [r.known && `${r.known} waren schon da.`, r.skipped && `${r.skipped} wurden übersprungen (zu kurz, andere Regeln oder nicht lesbar).`, r.deleted.length && `${r.deleted.length} hattest du gelöscht, die bleiben draußen.`].filter(Boolean).join(' ') || undefined,
+        text: [r.known && (r.known === 1 ? 'Eine war schon da.' : `${r.known} waren schon da.`), r.skipped && `${r.skipped === 1 ? 'Eine wurde' : `${r.skipped} wurden`} übersprungen (zu kurz, andere Regeln oder nicht lesbar).`, r.deleted.length && (r.deleted.length === 1 ? 'Eine hattest du gelöscht, sie bleibt draußen.' : `${r.deleted.length} hattest du gelöscht, die bleiben draußen.`)].filter(Boolean).join(' ') || undefined,
         ...(r.deleted.length ? { again: () => void forgetDeleted(db, r.deleted).then(() => run(job)) } : {}),
       })
       void runQueue()

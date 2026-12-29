@@ -64,7 +64,7 @@ export default function CheckTraining({ kind }: { kind: 'check' | 'hanging' }) {
   const [round, setRound] = useState(0)
   if (done)
     return kind === 'check' ? (
-      <RunResult s={done} onAgain={() => { setDone(null); setRound(round + 1) }} onExit={() => nav('/ueben')} />
+      <RunResult s={done} rated={false} onAgain={() => { setDone(null); setRound(round + 1) }} onExit={() => nav('/ueben')} />
     ) : (
       <Finish title={`${done.solved} von ${done.total} richtig`}>
         <p className="text-muted">Mach diesen Blick zur Gewohnheit: Vor jedem Zug einmal alle Figuren prüfen, deine und die des Gegners.</p>

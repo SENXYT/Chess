@@ -19,7 +19,7 @@ type Feedback = { kind: 'right' } | { kind: 'wrong'; move: Move | null; verdict?
 type Others = (key: string, color: string) => { san: string; name: string }[]
 
 /** Fragt einzelne Stellungen ab. Fehler werden in derselben Einheit noch einmal gefragt. */
-export function OpeningDrill({ items, others, title, onDone, onExit }: { items: DrillItem[]; others: Others; title: string; onDone: (s: RunSummary) => void; onExit: () => void }) {
+export function OpeningDrill({ items, others, title, onItem, onDone, onExit }: { items: DrillItem[]; others: Others; title: string; onItem?: () => void; onDone: (s: RunSummary) => void; onExit: () => void }) {
   const [queue, setQueue] = useState(() => items.map((it) => ({ it, again: false })))
   const [i, setI] = useState(0)
   const solved = useRef(0)
@@ -45,6 +45,7 @@ export function OpeningDrill({ items, others, title, onDone, onExit }: { items: 
   const grade = async (ok: boolean, ms: number) => {
     if (cur.again || results.current.has(it)) return
     results.current.set(it, ok)
+    onItem?.()
     if (ok) solved.current++
     else setQueue((q) => [...q, { it, again: true }])
     const payload = { opening: { color: it.color, openingId: it.openingId, key: it.key, san: it.san } }

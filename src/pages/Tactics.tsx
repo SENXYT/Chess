@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { Bar, Fold, LinkButton, Loading, Page, Panel } from '../components/ui'
+import { useDay } from '../components/useDay'
 import { LADDER, THEMES } from '../data/themes'
 import { db } from '../lib/db'
 import { ladderStage, themeStats } from '../lib/puzzles'
@@ -11,12 +12,13 @@ import { enoughData, findWeaknesses } from '../lib/weakness'
 
 export default function Tactics() {
   const settings = useSettings()
+  const day = useDay()
   const data = useLiveQuery(async () => {
     const attempts = await db.attempts.toArray()
     const games = await db.games.toArray()
     const r = await currentRating(settings?.startRating)
     return { attempts, games, rating: r.rating, due: (await dueCards(['puzzle'])).length > 0 }
-  }, [settings?.startRating])
+  }, [settings?.startRating, day])
   if (!data) return <Loading />
   const stats = themeStats(data.attempts)
   const stage = ladderStage(stats)

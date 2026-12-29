@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { Crop } from '../components/Crop'
 import { Button, LinkButton, Loading, Note, Page, Segmented } from '../components/ui'
+import { useDay } from '../components/useDay'
 import { FEHLER } from '../data/bilder'
 import { db, type SrsCard } from '../lib/db'
 import { mistakePicture } from '../lib/picture'
@@ -60,7 +61,8 @@ function OwnMistakes({ cards, due }: { cards: SrsCard[]; due: number }) {
 }
 
 export default function Mistakes() {
-  const d = useLiveQuery(async () => ({ due: await dueCards(['mistake']), cards: await db.cards.where('kind').equals('mistake').toArray() }), [])
+  const day = useDay()
+  const d = useLiveQuery(async () => ({ due: await dueCards(['mistake']), cards: await db.cards.where('kind').equals('mistake').toArray() }), [day])
   if (!d) return <Loading />
   return (
     <Page title="Eigene Fehler" back="/ueben">

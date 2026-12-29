@@ -5,6 +5,7 @@ import { currentRating, updateRating } from '../src/lib/rating'
 import { dueCards } from '../src/lib/srs'
 import { addDays, dayStart } from '../src/lib/time'
 import { tryMove } from '../src/lib/chess'
+import { findWeaknesses } from '../src/lib/weakness'
 import { verdictText } from '../src/lib/judge'
 import { parseRow } from '../scripts/puzzle-select'
 
@@ -102,10 +103,20 @@ describe('Speichern eines Versuchs', () => {
     const d = new TrainerDb('p2')
     for (const [i, id] of ['a', 'b', 'c', 'a'].entries()) await recordAttempt({ ...puzzles[1]!, id }, { correct: true, hints: 0, ms: 1, mode: 'mixed', at: 1000 + i }, d)
     expect([...(await recentIds(d))]).toEqual(['b', 'c', 'a'])
+    // Stellungen aus eigenen Fehlern sind keine Taktikaufgaben und nehmen hier keinen Platz weg
+    await d.attempts.add({ at: 2000, puzzleId: 'mi:partie:7', rating: 0, themes: [], correct: true, hints: 0, ms: 1, mode: 'review' })
+    expect([...(await recentIds(d, 1))]).toEqual(['a'])
   })
   it('Lernreihenfolge geht erst weiter, wenn das Motiv sitzt', () => {
     const a = Array.from({ length: 15 }, (_, i) => ({ at: i, puzzleId: String(i), rating: 500, themes: ['hangingPiece'], correct: i > 1, hints: 0, ms: 1, mode: 'mixed' as const }))
     expect(ladderStage(themeStats(a))).toBe(1)
     expect(ladderStage(themeStats(a.slice(0, 10)))).toBe(0)
+  })
+  it('wertet die zeitlich letzten Versuche aus, auch wenn sie nach dem Abgleich zweier Geräte durcheinander gespeichert sind', () => {
+    const row = (at: number, correct: boolean) => ({ at, puzzleId: `p${at}`, rating: 600, themes: ['fork'], correct, hints: 0, ms: 1, mode: 'mixed' as const })
+    const neu = Array.from({ length: 40 }, (_, i) => row(1000 + i, true)), alt = Array.from({ length: 40 }, (_, i) => row(i, false))
+    expect(themeStats([...neu, ...alt]).get('fork')!.rate).toBe(1)
+    expect(findWeaknesses([...neu, ...alt], [], 600)).toEqual([])
+    expect(findWeaknesses([...alt.map((x) => ({ ...x, at: x.at + 5000 })), ...neu], [], 600)[0]?.key).toBe('fork')
   })
 })

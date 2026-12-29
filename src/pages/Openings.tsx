@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Bar, Button, LinkButton, Loading, Page, Panel } from '../components/ui'
 import { Crop } from '../components/Crop'
 import { TheoryFromGames } from '../components/Theorie'
+import { useDay } from '../components/useDay'
 import { SIGNATURE, type OpeningDef } from '../data/openings'
 import { playMoves, START_FEN } from '../lib/chess'
 import type { OpeningMode } from '../lib/db'
@@ -18,7 +19,8 @@ const side = (o: Opening) => <span className="shrink-0 text-sm text-muted">{o.de
 export default function Openings() {
   const rep = useRepertoire()
   const s = useSettings()
-  const due = useLiveQuery(() => dueOpeningItems(), [])
+  const day = useDay()
+  const due = useLiveQuery(() => dueOpeningItems(), [day])
   if (!rep || !due || !s) return <Loading />
   const next = nextNewLine(rep, s.style)
   const by = (m: OpeningMode) => rep.openings.filter((o) => o.mode === m)

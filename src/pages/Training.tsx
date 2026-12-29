@@ -97,9 +97,15 @@ export default function Training() {
 }
 
 function BlockRun({ block, already, day, onDone, onExit }: { block: Block; already: number; day: string; onDone: (r: RunSummary | null) => void; onExit: () => void }) {
-  const left = useRef(Math.max(1, (block.count ?? 0) - already)).current
+  const left = useRef((block.count ?? 0) - already).current
   const bump = () => void bumpProgress(day, block.id)
   const skip = () => onDone(null)
+  /** Steht schon als erledigt fest, auch wenn man die Seite verlässt, ohne auf „Weiter“ zu tippen */
+  const settle = () => void finishBlock(day, block.id)
+  // Alles war schon gelöst, nur das letzte „Weiter“ fehlte
+  const full = !!block.count && left <= 0
+  useEffect(() => { if (full) skip() }, [])
+  if (full) return <Loading />
   const loadPuzzles = async (): Promise<Puzzle[]> => {
     if (block.kind === 'puzzle-review') return (await dueCards(['puzzle'])).slice(0, left).map((c) => c.puzzle!)
     const { rating } = await currentRating((await getSettings()).startRating)
@@ -118,22 +124,22 @@ function BlockRun({ block, already, day, onDone, onExit }: { block: Block; alrea
     case 'hanging':
       return <CheckRun kind={block.kind} count={left} onItem={bump} onDone={onDone} onExit={onExit} onSkip={skip} />
     case 'opening-review':
-      return <OpeningReview count={block.count ?? 20} title={block.title} onDone={onDone} onExit={onExit} />
+      return <OpeningReview count={left} title={block.title} onItem={bump} onDone={onDone} onExit={onExit} />
     case 'mistake-review':
-      return <MistakeReview count={block.count ?? 5} title={block.title} onDone={onDone} onExit={onExit} />
+      return <MistakeReview count={left} title={block.title} onItem={bump} onDone={onDone} onExit={onExit} />
     case 'opening-new':
       return <NewLine block={block} onDone={() => onDone(null)} onExit={onExit} />
     case 'endgame':
     case 'endgame-review':
-      return <EndgamePlay id={block.endgameId!} onDone={() => onDone(null)} onExit={onExit} />
+      return <EndgamePlay id={block.endgameId!} onSolved={settle} onDone={() => onDone(null)} onExit={onExit} />
     case 'game':
-      return <PlanGame onDone={() => onDone(null)} onExit={onExit} />
+      return <PlanGame onOver={settle} onDone={() => onDone(null)} onExit={onExit} />
   }
 }
 
-interface Sub { onDone: (r: RunSummary | null) => void; onExit: () => void }
+interface Sub { onItem: () => void; onDone: (r: RunSummary | null) => void; onExit: () => void }
 
-function OpeningReview({ count, title, onDone, onExit }: Sub & { count: number; title: string }) {
+function OpeningReview({ count, title, onItem, onDone, onExit }: Sub & { count: number; title: string }) {
   const [d, setD] = useState<{ rep: Repertoire; items: DrillItem[] } | null>(null)
   useEffect(() => {
     void (async () => {
@@ -144,28 +150,28 @@ function OpeningReview({ count, title, onDone, onExit }: Sub & { count: number; 
       else onDone(null)
     })()
   }, [])
-  return d ? <OpeningDrill items={d.items} others={otherMoves(d.rep)} title={title} onDone={onDone} onExit={onExit} /> : <Loading />
+  return d ? <OpeningDrill items={d.items} others={otherMoves(d.rep)} title={title} onItem={onItem} onDone={onDone} onExit={onExit} /> : <Loading />
 }
 
-function MistakeReview({ count, title, onDone, onExit }: Sub & { count: number; title: string }) {
+function MistakeReview({ count, title, onItem, onDone, onExit }: Sub & { count: number; title: string }) {
   const [cards, setCards] = useState<SrsCard[] | null>(null)
   useEffect(() => {
     void dueCards(['mistake']).then((c) => (c.length ? setCards(c.slice(0, count)) : onDone(null)))
   }, [])
-  return cards ? <MistakeRun cards={cards} title={title} onDone={onDone} onExit={onExit} /> : <Loading />
+  return cards ? <MistakeRun cards={cards} title={title} onItem={onItem} onDone={onDone} onExit={onExit} /> : <Loading />
 }
 
 function NewLine({ block, onDone, onExit }: { block: Block; onDone: () => void; onExit: () => void }) {
   const [rep, setRep] = useState<Repertoire | null>(null)
   useEffect(() => void loadRepertoire().then(setRep), [])
-  const line = rep?.byId.get(block.openingId!)?.find((l) => l.line.id === block.lineId)?.line
+  const line = rep?.byId.get(block.openingId!)?.find((l) => l.line.id === block.lineId && l.state === 'neu')?.line
   useEffect(() => {
-    if (rep && !line) onDone() // Variante wurde inzwischen gelöscht
+    if (rep && !line) onDone() // inzwischen schon gelernt oder gelöscht
   }, [rep, line])
   return line ? <LearnLine line={line} onDone={onDone} onExit={onExit} /> : <Loading />
 }
 
-function PlanGame({ onDone, onExit }: { onDone: () => void; onExit: () => void }) {
+function PlanGame({ onOver, onDone, onExit }: { onOver: () => void; onDone: () => void; onExit: () => void }) {
   const [game, setGame] = useState<CurrentGame | null>(null)
   useEffect(() => {
     void (async () => {
@@ -178,5 +184,5 @@ function PlanGame({ onDone, onExit }: { onDone: () => void; onExit: () => void }
       setGame(g)
     })()
   }, [])
-  return game ? <ComputerGame game={game} onExit={onExit} after={<Button onClick={onDone}>Weiter im Training</Button>} /> : <Loading />
+  return game ? <ComputerGame game={game} onOver={onOver} onExit={onExit} after={<Button onClick={onDone}>Weiter im Training</Button>} /> : <Loading />
 }

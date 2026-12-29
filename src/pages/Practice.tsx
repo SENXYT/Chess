@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { Crop } from '../components/Crop'
 import { Loading, Page } from '../components/ui'
+import { useDay } from '../components/useDay'
 import { ENDSPIEL, EROEFFNUNG, FEHLER, FELD, GABEL, HAENGT, type Picture } from '../data/bilder'
 import { ENDGAMES } from '../data/endgames'
 import { db } from '../lib/db'
@@ -15,6 +16,7 @@ import { dueCards } from '../lib/srs'
 
 /** Alles zum Üben auf einen Blick. Jeder Bereich zeigt eine Stellung, um die es dort geht, und deinen Stand. */
 export default function Practice() {
+  const day = useDay()
   const d = useLiveQuery(async () => {
     const rep = await loadRepertoire()
     const lines = rep.openings.filter((o) => o.mode !== 'aus').flatMap((o) => o.lines)
@@ -30,7 +32,7 @@ export default function Practice() {
       mistake: mistakePicture(own[0] ?? (await db.cards.where('kind').equals('mistake').first())),
       squares: best.length ? Math.max(...best) : null,
     }
-  }, [])
+  }, [day])
   if (!d) return <Loading />
 
   const small = (to: string, title: string, state: string, picture: Picture, view?: [number, number]) => (
