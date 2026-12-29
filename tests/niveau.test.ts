@@ -42,6 +42,44 @@ describe('Zugarten nach Spielstärke', () => {
   })
 })
 
+describe('Entschiedene Partien: nicht jeder Zug ist der beste', () => {
+  const mate = (n: number) => ({ cp: null, mate: n })
+  const at = (before: ReturnType<typeof cp> | ReturnType<typeof mate>, after: ReturnType<typeof cp> | ReturnType<typeof mate>) =>
+    classify(Math.max(0, levelWin(before, 500) - levelWin(after, 500)), false, false, before, after)
+  it('Weit vorn zählt, wie viel vom Vorsprung bleibt', () => {
+    expect(at(cp(1500), cp(1480))).toBe('excellent')
+    expect(at(cp(2200), cp(1300))).toBe('good')
+    expect(at(cp(-1200), cp(-1900))).toBe('good')
+  })
+  it('Beim Matt zählt, ob es schneller gegangen wäre', () => {
+    expect(at(mate(4), mate(3))).toBe('best')
+    expect(at(mate(4), mate(5))).toBe('excellent')
+    expect(at(mate(2), mate(3))).toBe('excellent')
+    expect(at(mate(2), mate(7))).toBe('inaccuracy')
+    expect(at(mate(4), mate(9))).toBe('good')
+    expect(at(mate(6), cp(1500))).toBe('good')
+    expect(at(mate(1), cp(1500))).toBe('inaccuracy')
+    expect(at(mate(-5), mate(-5))).toBe('best')
+    expect(at(mate(-5), mate(-1))).toBe('good')
+  })
+  it('In der Auswertung: ein übersehenes Matt in 1 wird genannt, ein gleich guter Zug bleibt der beste', () => {
+    const fen = '6k1/5ppp/8/8/8/8/5PPP/R2Q2K1 w - - 0 1'
+    const e = (s: { cp: number | null; mate: number | null }, pv: string[], alts: PlyEval['alts'] = []): PlyEval => ({ ...s, best: pv[0]!, pv, alts })
+    const run = (san: string, first: PlyEval, second: PlyEval) => {
+      const moves = playMoves(fen, [san]), g = { id: 'x', myColor: 'w', startFen: fen, moves: [san], evals: [first, second] } as unknown as GameRow
+      const report = buildReport(g, moves, g.evals, [], undefined, [], 500)
+      return { cls: report.classes[0], why: gameComment({ ...g, report }, moves, 0).why }
+    }
+    const missed = run('h3', e(mate(1), ['d1d8']), e(cp(1400), ['h7h6']))
+    expect(missed.cls).toBe('inaccuracy')
+    expect(missed.why[0]).toBe('Hier gab es Matt in einem Zug: Dame nach d8, Matt.')
+    const later = run('h3', e(mate(1), ['d1d8']), e(mate(6), ['h7h6']))
+    expect(later).toEqual({ cls: 'inaccuracy', why: ['Hier gab es Matt in einem Zug: Dame nach d8, Matt.'] })
+    expect(run('Qd7', e(cp(1500), ['d1d5'], [{ move: 'd1d7', ...cp(1500) }]), e(cp(1500), ['h7h6'])).cls).toBe('best')
+    expect(run('Qd7', e(cp(1500), ['d1d5'], [{ move: 'd1d7', ...cp(1450) }]), e(cp(1450), ['h7h6'])).cls).toBe('excellent')
+  })
+})
+
 describe('Gründe nennen, was wirklich verloren geht', () => {
   it('zählt über mehrere Züge zusammen, statt nur einen Angriff zu melden', () => {
     // Der Turm gibt Schach, danach fällt der Läufer

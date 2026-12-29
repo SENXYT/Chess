@@ -17,13 +17,40 @@ export const negate = (s: Score): Score => ({
 })
 export const forColor = (whiteView: Score, c: Color): Score => (c === 'w' ? whiteView : negate(whiteView))
 
-/** Einstufung nach verlorener Gewinnchance in Prozentpunkten (Grenzen wie bei Chess.com). `givesAway` = eine Figur ist weg. Brillant, Stark und Verpasst: `special.ts`. */
-export function classify(loss: number, isBest: boolean, givesAway = false): 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' {
+type Plain = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+
+/** Ein Matt in einem oder zwei Zügen übersehen: Es ist weg oder dauert jetzt deutlich länger. */
+export const missedShortMate = (before: Score, after: Score): boolean =>
+  before.mate !== null && before.mate > 0 && before.mate <= 2 && !(after.mate !== null && after.mate > 0 && after.mate <= before.mate + 1)
+
+/**
+ * Ist die Partie schon entschieden, ändert kaum ein Zug noch die Gewinnchance. Dann zählt, wie viel schneller oder klarer es gegangen wäre.
+ * Bewertungen aus Sicht des Spielers, der gezogen hat, nicht für den Zug von Stockfish selbst.
+ */
+function decidedClass(before: Score, after: Score): 'best' | 'excellent' | 'good' | 'inaccuracy' {
+  if (missedShortMate(before, after)) return 'inaccuracy'
+  const slower = (moves: number) => (moves <= 0 ? 'best' : moves <= 2 ? 'excellent' : 'good')
+  if (before.mate !== null && before.mate > 0) {
+    if (after.mate !== null && after.mate > 0) return slower(after.mate - (before.mate - 1))
+    return 'good'
+  }
+  if (before.mate !== null) return after.mate !== null && after.mate < 0 ? slower(after.mate - before.mate) : 'excellent'
+  if (after.mate !== null) return after.mate > 0 ? 'excellent' : 'good'
+  const drop = (before.cp ?? 0) - (after.cp ?? 0)
+  return drop >= 300 && drop >= Math.abs(before.cp ?? 0) / 4 ? 'good' : 'excellent'
+}
+
+/**
+ * Einstufung nach verlorener Gewinnchance in Prozentpunkten (Grenzen wie bei Chess.com). `givesAway` = eine Figur ist weg.
+ * `isBest` = kein Zug war besser. Brillant, Stark und Verpasst: `special.ts`.
+ */
+export function classify(loss: number, isBest: boolean, givesAway = false, before?: Score, after?: Score): Plain {
   if (isBest) return 'best'
   if (givesAway) return loss < 10 ? 'mistake' : 'blunder'
-  if (loss < 0.5) return 'best'
-  if (loss < 2) return 'excellent'
-  if (loss < 5) return 'good'
+  if (loss < 5) {
+    const fine = before && after ? decidedClass(before, after) : 'excellent'
+    return fine === 'excellent' && loss >= 2 ? 'good' : fine
+  }
   if (loss < 10) return 'inaccuracy'
   if (loss < 20) return 'mistake'
   return 'blunder'
@@ -33,7 +60,7 @@ export function classify(loss: number, isBest: boolean, givesAway = false): 'bes
 export const CLASS_INFO: Record<MoveClass, { name: string; mark: string; tone: 'top' | 'good' | 'warn' | 'bad' | 'muted'; what: string }> = {
   brilliant: { name: 'Brillant', mark: '!!', tone: 'top', what: 'Opfert eine Figur, und das ist trotzdem richtig.' },
   great: { name: 'Stark', mark: '!', tone: 'top', what: 'Der einzige gute Zug.' },
-  best: { name: 'Bester Zug', mark: '★', tone: 'good', what: 'Genau der Zug, den Stockfish spielen würde.' },
+  best: { name: 'Bester Zug', mark: '★', tone: 'good', what: 'Kein anderer Zug war besser.' },
   excellent: { name: 'Sehr gut', mark: '✓✓', tone: 'good', what: 'Fast so gut wie der beste Zug.' },
   good: { name: 'Gut', mark: '✓', tone: 'good', what: 'Ordentlich, es gab nur etwas Besseres.' },
   book: { name: 'Theorie', mark: '▤', tone: 'muted', what: 'Ein bekannter Eröffnungszug.' },

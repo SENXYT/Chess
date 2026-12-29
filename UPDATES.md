@@ -2,6 +2,9 @@
 
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
+## 30. Dezember 2026
+- **Geändert:** Ist eine Partie schon entschieden, heißt in der Analyse nicht mehr fast jeder Zug „Bester Zug“. Jetzt zählt auch, ob es schneller oder klarer gegangen wäre. Übersiehst du ein Matt in einem oder zwei Zügen, steht dort mindestens „Ungenau“ und welches Matt es war. Deine alten Partien werden von selbst neu eingestuft. (#32)
+
 ## 29. Dezember 2026
 - **Neu:** Beim Lernen einer Eröffnung kannst du fragen: „Und wenn der Gegner anders spielt?“ Du siehst, was Gegner auf deinem Niveau dort noch ziehen, ob es ein Fehler ist und was du dagegen spielst. (#31)
 - **Neu:** „Fehler des Gegners bestrafen“ bei deinen gelernten Eröffnungen: Der Gegner macht einen typischen Fehler, du findest die Antwort. (#31)
