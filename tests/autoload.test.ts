@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTOLOAD_KEY, checkedText, checkGames, cleanName, type Checked } from '../src/lib/autoload'
+import { AUTOLOAD_KEY, checkedText, checkGames, cleanName, nextCheck, type Checked } from '../src/lib/autoload'
 import { db } from '../src/lib/db'
-import { importPgnText } from '../src/lib/import'
+import { importPgnText, monthsBack } from '../src/lib/import'
 import { saveSettings } from '../src/lib/settings'
 import { deleteGames, link, localChanges } from '../src/lib/sync'
 
@@ -85,13 +85,41 @@ describe('Automatisch laden', () => {
     months['2026/12']!.push({ pgn: link(4), rules: 'chess', end_time: at('2026-12-20') })
     await checkGames(true)
     expect((await checked())?.chesscom?.added).toBe(1)
-    expect(calls).toEqual([`${base}/archives`, `${base}/2026/12`, `${base}/2026/11`])
+    // Nur die Monate seit der letzten Partie (5. Dezember, zwei Tage Überlappung), ohne den Umweg über die Übersicht
+    expect(calls.at(-1)).toBe(`${base}/2026/12`)
+    expect(calls).not.toContain(`${base}/archives`)
+    expect(calls).not.toContain(`${base}/2026/11`)
     expect(await db.games.count()).toBe(3)
+  })
+
+  it('Eine kopierte Partie kommt später nicht doppelt an, auch ohne Link', async () => {
+    await saveSettings({ chesscomUser: 'Bert' })
+    const plain = pgn('Chess.com', '2026.12.20'), other = pgn('Chess.com', '2026.12.21').replace('Qxf7#', 'Qxe5+')
+    const withLink = (p: string, n: number) => p.replace('[White', `[Link "https://www.chess.com/game/live/${n}"]\n[White`)
+    const first = await importPgnText(plain, 'Bert', false)
+    const second = await importPgnText(withLink(other, 8), 'Bert', false)
+    expect([first.added, second.added, second.ids]).toEqual([1, 1, ['pgn:8']])
+    const end = (d: string) => Date.parse(`${d}T10:20:00Z`) / 1000
+    answer((url) => Response.json({ games: url.endsWith('/2026/12') ? [{ pgn: withLink(plain, 7), rules: 'chess', end_time: end('2026-12-20') }, { pgn: withLink(other, 8), rules: 'chess', end_time: end('2026-12-21') }] : [], archives: [] }))
+    await checkGames(true)
+    expect((await checked())?.chesscom).toMatchObject({ added: 0 })
+    expect(await db.games.count()).toBe(2)
+    // Und umgekehrt: schon geladen, dann noch einmal eingefügt
+    await db.games.clear()
+    await checkGames(true)
+    expect((await importPgnText(plain, 'Bert', false)).ids).toEqual(['chesscom:7'])
+    expect(await db.games.count()).toBe(2)
+  })
+
+  it('schaut nach der Rückkehr oft nach, später seltener', () => {
+    expect(nextCheck(0)).toBe(30_000)
+    expect(nextCheck(60 * 60_000)).toBe(300_000)
+    expect(monthsBack(Date.parse('2026-12-31T23:00:00Z'), Date.parse('2027-01-01T01:00:00Z'))).toEqual(['2027/01', '2026/12'])
   })
 
   it('Ein falscher Name wird gemeldet und hält die andere Seite nicht auf', async () => {
     await saveSettings({ lichessUser: 'gibtsnicht', chesscomUser: 'bert' })
-    answer((url) => (url.includes('lichess') ? new Response('', { status: 404 }) : Response.json({ archives: [] })))
+    answer((url) => (url.includes('lichess') ? new Response('', { status: 404 }) : Response.json({ archives: [], games: [] })))
     await checkGames()
     const c = await checked()
     expect(c?.lichess?.error).toBe('Diesen Benutzernamen gibt es bei Lichess nicht.')

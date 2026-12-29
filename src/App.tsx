@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Button, Loading, Page } from './components/ui'
 import { autoResume } from './lib/analysis'
-import { checkGames, watchGames } from './lib/autoload'
+import { watchGames } from './lib/autoload'
 import { coachById } from './lib/coach'
 import { startKonto, unsettled, useKonto } from './lib/konto'
 import { prefetchPuzzles } from './lib/puzzles'
@@ -96,9 +96,7 @@ function useApplySettings() {
   const wait = unsettled(useKonto())
   useEffect(() => {
     if (!s?.onboarded || wait || !(s.lichessUser || s.chesscomUser)) return
-    const t = setTimeout(() => void checkGames(), 2000)
-    const stop = watchGames()
-    return () => { clearTimeout(t); stop() }
+    return watchGames()
   }, [s?.onboarded, s?.lichessUser, s?.chesscomUser, wait])
   // Aufgaben passend zur Stärke für den Flugmodus vorhalten, sobald die App in Ruhe läuft
   useEffect(() => {

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { CheckedLine } from '../components/AutoLoad'
+import { JustPlayed } from '../components/JustPlayed'
 import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
 import { queueGames, runQueue } from '../lib/analysis'
 import { cleanName, SITES } from '../lib/autoload'
@@ -112,6 +113,7 @@ export default function Games() {
   if (!data) return <Loading />
   return (
     <Page title="Partien" back="/spielen">
+      <div className="mb-6"><JustPlayed /></div>
       <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-8 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
           {data.games.length === 0 && <p className="text-muted">Noch keine Partien. Lade welche von Lichess oder Chess.com, oder spiele gegen den Computer.</p>}

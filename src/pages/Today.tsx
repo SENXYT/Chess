@@ -44,7 +44,7 @@ export default function Today() {
       picture: next ? await blockPicture(next, now) : null,
       seconds: days.find((d) => d.day === dayKey(now))?.seconds ?? 0,
       streak: streak(days.filter((d) => d.planDone || d.seconds >= MIN_SECONDS).map((d) => d.day), now),
-      game: (await db.games.orderBy('at').reverse().limit(5).toArray()).find((g) => g.state === 'done' && !g.reviewedAt && now - g.addedAt < 14 * 86_400_000),
+      game: (await db.games.orderBy('at').reverse().limit(5).toArray()).find((g) => g.state !== 'pending' && !g.reviewedAt && now - g.addedAt < 14 * 86_400_000),
       started: (await db.attempts.count()) + (await db.cards.count()) > 0,
     }
   }, [s?.minutes, s?.style])

@@ -20,7 +20,8 @@ const FIRST = 20
 const MOST = 50
 /** Etwas überlappen: Manche Partien erscheinen erst später in der Liste. Bekannte werden übersprungen. */
 const OVERLAP = 2 * 86_400_000
-const GAP = 2 * 60_000
+/** So lange liegt mindestens zwischen zwei Abrufen. Lichess liefert sofort, Chess.com mit Verspätung, dort lohnt öfteres Nachsehen. */
+const GAP: Record<Site, number> = { lichess: 60_000, chesscom: 25_000 }
 
 /** Macht aus „@Name“ oder der Adresse der Profilseite den bloßen Namen. */
 export function cleanName(input: string): string {
@@ -38,10 +39,10 @@ const load = async () => ((await db.kv.get(AUTOLOAD_KEY))?.value as Partial<Reco
 async function run(force: boolean): Promise<void> {
   const s = await getSettings()
   if (!s.onboarded || navigator.onLine === false) return
-  for (const site of SITE_KEYS) {
+  await Promise.all(SITE_KEYS.map(async (site) => {
     const user = s[SITES[site].field]
     const last = (await load())[site]
-    if (!user || (!force && last?.user === user && Date.now() - last.at < GAP)) continue
+    if (!user || (!force && last?.user === user && Date.now() - last.at < GAP[site])) return
     const newest = await newestGame(site, user)
     let result: Pick<Checked, 'added' | 'error'>
     try {
@@ -54,25 +55,39 @@ async function run(force: boolean): Promise<void> {
     await db.transaction('rw', db.kv, async () => {
       await db.kv.put({ key: AUTOLOAD_KEY, value: { ...(await load()), [site]: { user, at: Date.now(), ...result } } })
     })
-  }
+  }))
 }
 
 let queue: Promise<void> = Promise.resolve()
-/** Holt neue Partien für alle eingetragenen Namen, nie zweimal zugleich. Ohne `force` höchstens alle zwei Minuten. */
+/** Holt neue Partien für alle eingetragenen Namen, nie zweimal zugleich. Ohne `force` höchstens so oft, wie `GAP` erlaubt. */
 export function checkGames(force = false): Promise<void> {
   return (queue = queue.then(() => run(force)).catch(() => {}))
 }
 
-/** Prüft beim Zurückkehren zur App, wenn wieder Internet da ist, und ab und zu, solange sie offen ist. */
+/** Wer gerade zurückkommt, hat vielleicht eben gespielt: erst oft nachsehen, danach nur noch ab und zu. */
+export const nextCheck = (sinceReturn: number) => (sinceReturn < 15 * 60_000 ? 30_000 : 5 * 60_000)
+
+/** Prüft beim Zurückkehren zur App, wenn wieder Internet da ist, und solange sie offen ist. */
 export function watchGames(): () => void {
-  const check = () => { if (document.visibilityState === 'visible') void checkGames() }
-  const every = setInterval(check, 10 * 60_000)
-  document.addEventListener('visibilitychange', check)
-  window.addEventListener('online', check)
+  let back = Date.now()
+  let timer: ReturnType<typeof setTimeout>
+  const check = () => {
+    clearTimeout(timer)
+    if (document.visibilityState !== 'visible') return
+    void checkGames()
+    timer = setTimeout(check, nextCheck(Date.now() - back))
+  }
+  const returned = () => { back = Date.now(); check() }
+  // `focus` für zwei Apps nebeneinander: Dort bleibt die Seite die ganze Zeit sichtbar
+  document.addEventListener('visibilitychange', returned)
+  window.addEventListener('focus', returned)
+  window.addEventListener('online', returned)
+  check()
   return () => {
-    clearInterval(every)
-    document.removeEventListener('visibilitychange', check)
-    window.removeEventListener('online', check)
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', returned)
+    window.removeEventListener('focus', returned)
+    window.removeEventListener('online', returned)
   }
 }
 
