@@ -9,8 +9,8 @@ import { useLinePlayer } from '../components/LinePlayer'
 import { MoveStrip } from '../components/Moves'
 import { useKeys } from '../components/useKeys'
 import { useRefutation } from '../components/useRefutation'
+import { practiceLink, useTheoryOf } from '../components/Theorie'
 import { Actions, CloseButton, BoardLayout, Button, LinkButton, Loading, Panel, type Tone } from '../components/ui'
-import { openingById } from '../data/openings'
 import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
 import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
 import { gameComment, barValue, improvedAccuracy, withoutSolution } from '../lib/comment'
@@ -55,7 +55,8 @@ export default function Review() {
   const t0 = useRef(performance.now())
   const report = g?.state === 'done' ? g.report : undefined
   const moves = useMemo(() => (g ? gameMoves(g) : []), [g?.id, g?.moves.length])
-  const stops = useMemo(() => (g && report ? reviewStops({ ...g, report }, moves) : []), [g?.id, report, moves])
+  const theory = useTheoryOf(g, moves)
+  const stops = useMemo(() => (g && report ? reviewStops({ ...g, report }, moves, theory?.slip?.ply ?? report.leftBookAt) : []), [g?.id, report, moves, theory])
   const cards = useMemo(() => new Map(g && report ? mistakesOf({ ...g, report }, moves).map((x) => [x.data.ply, x.data]) : []), [g?.id, report, moves])
   const at = ply ?? 0
   const walking = target !== null && at !== target
@@ -138,6 +139,7 @@ export default function Review() {
   const c = cur && !walking && !ended ? gameComment({ ...g, report }, moves, at - 1) : null
   const card = c?.mine ? cards.get(at - 1) : undefined
   const stop = stops.find((x) => x.ply === at - 1)
+  const slip = c && theory?.slip?.ply === at - 1 ? theory.slip : null
   const before = barValue(g.evals[retry || showBest ? at - 1 : at]!)
   // Nach einem falschen Versuch steht eine neue Stellung auf dem Brett: Der Balken zeigt, wie viel der Zug kostet.
   const cost = retry?.fb?.kind === 'falsch' ? ref.state?.verdict?.loss : undefined
@@ -265,15 +267,15 @@ export default function Review() {
     const reply = c?.isError && c.reply
     const arrows: Arrow[] = reply ? [{ from: reply.from, to: reply.to, color: reply.color === me ? 'green' : 'red' }] : []
     const tone: Tone = !c ? 'info' : c.mine ? ({ top: 'good', good: 'good', warn: 'warn', bad: 'bad', muted: 'info' } as const)[CLASS_INFO[c.cls].tone] : 'info'
-    board = <Board fen={fen} orientation={me} lastMove={cur ? [cur.from, cur.to] : null} arrows={arrows} badge={cur && c ? { square: cur.to, cls: c.cls } : undefined} {...player.board} />
+    board = <Board fen={fen} orientation={me} lastMove={cur ? [cur.from, cur.to] : null} arrows={arrows} badge={cur && c && !player.active ? { square: cur.to, cls: c.cls } : undefined} {...player.board} />
     body = (
       <>
         {!cur && !walking && <CoachSays line={null} seed={id}><p className="font-bold">Das ist der Anfang der Partie.</p></CoachSays>}
         {cur && c && !player.active && (
           <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
             <p><b>{c.verdict}</b></p>
-            {stop?.kind !== 'eroeffnung' && main(withoutSolution(c.why))}
-            {stop?.kind === 'eroeffnung' && <p>Gelernt hast du etwas anderes: {report.bookExpected.map((x) => tryMove(cur.before, x)).filter((x) => !!x).map(moveWords).join(' oder ')}.</p>}
+            {!(slip && !c.isError) && main(withoutSolution(c.why))}
+            {slip && <p>{slip.learned ? 'Gelernt hast du hier' : 'Die Theorie spielt hier'}: <b>{moveWords(tryMove(cur.before, slip.san)!)}</b>. {slip.worse ? slip.why : 'Dein Zug geht aber auch.'}</p>}
           </CoachNote>
         )}
         {player.panel}
@@ -281,11 +283,12 @@ export default function Review() {
           <Actions steady>
             {/* oben: was zu diesem Zug gehört, unten: immer dieselben Knöpfe an derselben Stelle */}
             <div className="flex min-h-12! min-w-full gap-2">
-              {c?.better && <Button className={small} onClick={() => { hush(); setShowBest(true) }}>★ Bester Zug</Button>}
-              {c?.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
+              {slip && <Button className={small} onClick={() => { hush(); player.start({ title: 'So geht die Theorie weiter', fen: cur!.before, moves: slip.line }) }}>★ Theorie zeigen</Button>}
+              {!slip && c?.better && <Button className={small} onClick={() => { hush(); setShowBest(true) }}>★ Bester Zug</Button>}
+              {!slip && c?.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
               {c && (c.isError || stop?.kind === 'glanz') && c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: c.isError ? 'Darum war der Zug schlecht' : 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>▶ Warum?</Button>}
-              {!c?.better && stop?.kind !== 'glanz' && stop?.kind !== 'eroeffnung' && <LinkButton className={small} to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${me}`}>Ausprobieren</LinkButton>}
-              {!c?.better && stop?.kind === 'eroeffnung' && report.openingId && openingById(report.openingId) && <LinkButton className={small} to={`/eroeffnungen/${report.openingId}`}>Eröffnung ansehen</LinkButton>}
+              {slip && <LinkButton className={small} to={practiceLink(id)}>Üben</LinkButton>}
+              {!c?.better && stop?.kind !== 'glanz' && !slip && <LinkButton className={small} to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${me}`}>Ausprobieren</LinkButton>}
             </div>
             <Button aria-label="Zug zurück" className="max-w-16 px-0! text-xl!" disabled={at === 0 || walking} onClick={() => go(at - 1)}>◀</Button>
             <Button variant="primary" className="text-lg!" onClick={next}>{at < moves.length ? 'Weiter' : 'Zum Abschluss'}</Button>

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { Bar, Button, LinkButton, Loading, Page, Panel } from '../components/ui'
 import { Crop } from '../components/Crop'
+import { TheoryFromGames } from '../components/Theorie'
 import { SIGNATURE, type OpeningDef } from '../data/openings'
 import { playMoves, START_FEN } from '../lib/chess'
 import type { OpeningMode } from '../lib/db'
@@ -61,6 +62,7 @@ export default function Openings() {
             <p><b>Heute ist nichts fällig.</b><br /><span className="text-muted">{by('lernen').length ? 'Alle Varianten, die du lernst, kennst du schon.' : 'Du lernst gerade keine Eröffnung.'} Wenn du magst, such dir unten eine neue aus.</span></p>
           )}
         </Panel>
+        <TheoryFromGames />
         {by('lernen').length > 0 && (
           <section>
             <h2 className="mb-3 text-xl font-bold">Das lernst du gerade</h2>
