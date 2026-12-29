@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Neu:** Für eine Partie von Chess.com reicht der geteilte Link. Tippe dort auf „Teilen“ und „Kopieren“, dann bei uns auf „Link oder Partie einfügen“, und die Analyse startet. Die Analyse bei Chess.com brauchst du dafür nicht. (#28)
 - **Behoben:** Bleibt die App über Nacht offen, steht am nächsten Morgen der neue Tag da und nicht mehr der alte. (#27)
 - **Behoben:** Die Partie und das geschaffte Endspiel im Tagestraining zählen sofort. Bisher musstest du dafür noch „Weiter“ antippen, sonst kam beides noch einmal dran. (#27)
 - **Behoben:** Unterbrichst du das Tagestraining beim Abfragen von Eröffnungen oder bei eigenen Fehlern, fängt die Runde nicht mehr in voller Länge von vorn an. Schon gelernte neue Züge kommen auch nicht noch einmal. (#27)
