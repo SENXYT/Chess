@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 29. Dezember 2026
+- **Neu:** Beim Lernen einer Eröffnung kannst du fragen: „Und wenn der Gegner anders spielt?“ Du siehst, was Gegner auf deinem Niveau dort noch ziehen, ob es ein Fehler ist und was du dagegen spielst. (#31)
+- **Neu:** „Fehler des Gegners bestrafen“ bei deinen gelernten Eröffnungen: Der Gegner macht einen typischen Fehler, du findest die Antwort. (#31)
 - **Behoben:** Der Hinweis „Eine neue Version ist da.“ kommt jetzt, sobald du zur App zurückkehrst, spätestens nach etwa fünf Minuten. Bisher kam er erst, wenn du die App ganz neu gestartet hast. (#30)
 - **Neu:** Für eine Partie von Chess.com reicht der geteilte Link. Tippe dort auf „Teilen“ und „Kopieren“, dann bei uns auf „Link oder Partie einfügen“, und die Analyse startet. Die Analyse bei Chess.com brauchst du dafür nicht. (#28)
 - **Behoben:** Bleibt die App über Nacht offen, steht am nächsten Morgen der neue Tag da und nicht mehr der alte. (#27)

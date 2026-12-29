@@ -92,7 +92,7 @@ export function openingLines(o: OpeningDef, user: UserLine[] = []): Line[] {
 /** Karte = Stellung + erwarteter Zug. Zugumstellungen fallen zusammen, 1. e4 und 1. d4 bleiben getrennt. */
 export const cardId = (color: Color, key: string, san: string) => `op:${color}:${key}:${san}`
 
-export interface DrillItem { id: string; openingId: string; openingName: string; color: Color; key: string; fen: string; san: string; why: string; before: string[]; lineName: string }
+export interface DrillItem { id: string; openingId: string; openingName: string; color: Color; key: string; fen: string; san: string; why: string; before: string[]; lineName: string; /** so geht es danach weiter, beginnt mit dem gesuchten Zug (nur beim Bestrafen) */ line?: string[] }
 
 export function drillItems(lines: Line[], name: (id: string) => string): Map<string, DrillItem> {
   const out = new Map<string, DrillItem>()

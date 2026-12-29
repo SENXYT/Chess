@@ -31,7 +31,7 @@ export default defineConfig({
       },
       workbox: {
         // App, Stockfish und Eröffnungsnamen sofort; Aufgaben nach Bedarf (und vorab rund um die eigene Wertung).
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}', 'data/openings.json', 'data/theorie.json', 'puzzles/manifest.json'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}', 'data/openings.json', 'data/theorie.json', 'data/antworten.json', 'puzzles/manifest.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         runtimeCaching: [

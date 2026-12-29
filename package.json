@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "e2e:konto": "npm run assets && vite build --mode emulator --outDir dist-konto && playwright test -c playwright.konto.config.ts",
     "data:openings": "NODE_USE_ENV_PROXY=1 tsx scripts/build-openings.ts",
+    "data:replies": "NODE_USE_ENV_PROXY=1 tsx scripts/build-replies.ts",
     "data:puzzles": "NODE_USE_ENV_PROXY=1 tsx scripts/build-puzzles.ts",
     "stimmen": "python3 scripts/stimmen/aufnehmen.py",
     "check:openings": "tsx scripts/check-openings.ts -v",
