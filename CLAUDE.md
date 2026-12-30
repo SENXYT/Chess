@@ -66,7 +66,7 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 - `npm run e2e:konto` – Konten gegen den Firebase-Emulator (Java 21). Nach Änderungen an Konto, Abgleich oder `firestore.rules` ausführen.
 - `npm run check:content` – prüft alle Eröffnungsvarianten und Endspiele mit Stockfish. Nach jeder Änderung in `src/data` ausführen.
 - `npm run check:bot` – prüft, ob die Stufen des Computergegners der Reihe nach stärker werden.
-- `npm run data:puzzles` – baut `public/puzzles` aus der Lichess-Datenbank; `npm run data:openings` – Eröffnungsnamen und Theoriezüge; `npm run data:replies` – andere Gegnerzüge (lädt 1,2 GB nach `.cache`, dauert gut eine halbe Stunde; zum Neuzählen `.cache/antworten-zahlen.json` löschen).
+- `npm run data:puzzles` – baut `public/puzzles` aus der Lichess-Datenbank; `npm run data:openings` – Eröffnungsnamen und Theoriezüge; `npm run data:replies` – andere Gegnerzüge (lädt 3,7 GB nach `.cache`, dauert ein bis zwei Stunden, meist das Laden; zum Neuzählen `.cache/antworten-zahlen.json` löschen).
 
 ## Prüfen vor jedem Commit
 - Immer: `npm run typecheck`, `npm test`, `npm run build` (Node 22).

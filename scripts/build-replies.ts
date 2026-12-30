@@ -2,7 +2,7 @@
  * Baut public/data/antworten.json: Was spielen Gegner auf Anfängerniveau in den Stellungen der App-Eröffnungen sonst noch, und was ist die beste Antwort?
  * Häufigkeiten: Anfang der Lichess-Partiedatenbank (CC0), beide Spieler unter 1300. Antworten: Stockfish.
  * Aufruf: npm run data:replies            zählt (oder nimmt .cache/antworten-zahlen.json) und rechnet
- *         npm run data:replies -- 2026-11 3000   anderer Monat, so viele Megabyte der gepackten Datei
+ *         npm run data:replies -- 2026-11 3000   anderer Monat, so viele Megabyte der gepackten Datei (sonst 3700)
  */
 import { fork } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ import { posKey, START_FEN, tryMove, uciOf, type Color, type Move } from '../src
 import { openingLines } from '../src/lib/repertoire'
 import { cpOf, evalMany } from './eval-many'
 
-const [month = '2026-11', megabytes = '1200'] = process.argv.slice(2)
+const [month = '2026-11', megabytes = '3700'] = process.argv.slice(2)
 const GAMES = `.cache/lichess-partien-${month}.pgn.zst`
 const COUNTS = '.cache/antworten-zahlen.json'
 const MAX_ELO = 1300

@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Neu:** „Fehler des Gegners bestrafen“ gibt es jetzt auch beim Damengambit und bei Königsindisch, bei den meisten anderen Eröffnungen sind Übungen dazugekommen. (#37)
+- **Geändert:** „Und wenn der Gegner anders spielt?“ zeigt mehr Züge. Gezählt wurde jetzt in 1,7 Millionen echten Partien. (#37)
 - **Behoben:** Am iPad im Hochformat verschwand der Text des Coaches manchmal hinter den Knöpfen. Das Brett ist dort jetzt etwas kleiner. (#36)
 - **Behoben:** Am iPad im Querformat war das Bild auf „Heute“ rechts abgeschnitten. (#36)
 - **Behoben:** Nach manchen Updates hing die App beim Öffnen lange, wenn schon viele Partien geladen waren. Jetzt ist die Startseite sofort da. (#35)
