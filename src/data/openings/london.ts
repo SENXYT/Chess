@@ -5,7 +5,7 @@ export const london: OpeningDef = {
   name: 'Londoner System',
   color: 'w',
   group: 'start',
-  short: '1. d4, dann Lf4',
+  short: 'Bauer nach d4, dann Läufer nach f4',
   idea: 'Du baust fast immer dieselbe feste Stellung auf: Bauern auf d4, e3 und c3, Läufer auf f4. Du brauchst wenig auswendig zu lernen und stehst sicher.',
   myPlans: [
     'Aufbau: Lf4, e3, Sf3, c3, Sbd2, Ld3, kurze Rochade.',
@@ -40,7 +40,7 @@ export const london: OpeningDef = {
     {
       id: 'lon-2', name: 'Dame auf b6', section: 'haupt', when: 'Schwarz greift deinen Bauern b2 an.',
       moves: `d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 Qb6
-        Qb3 {Deckt b2 und bietet den Damentausch an. Schlägt Schwarz, bekommst du die offene a-Linie.} c4
+        Qb3 {Deckt b2 und bietet den Damentausch an. Schlägt Schwarz, bekommst du die halb offene a-Linie.} c4
         Qc2 {Die Dame weicht aus und stützt den Vorstoß e4.} Bf5
         Qxf5 {Nimm den Läufer. Schwarz holt sich zwar b2, aber eine Figur ist mehr wert als ein Bauer.} Qxb2
         Qb1 {Die Dame kommt zurück, rettet den Turm a1 und bietet den Tausch an. Du hast eine Figur mehr.}`,
@@ -63,7 +63,7 @@ export const london: OpeningDef = {
         Nc3 {Druck auf d5.} c6
         Qb3 {Greift b7 an.} Qb6
         c5 {Gewinnt Raum und verjagt die Dame.} Qxb3
-        axb3 {Mit dem a-Bauern: Dein Turm bekommt die offene a-Linie.}`,
+        axb3 {Mit dem a-Bauern: Dein Turm bekommt die halb offene a-Linie.}`,
     },
     {
       id: 'lon-5', name: 'Springer nach e5 und Angriff', section: 'haupt', when: 'Schwarz entwickelt sich ruhig und greift d4 nicht an.',

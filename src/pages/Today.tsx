@@ -13,7 +13,7 @@ import { db } from '../lib/db'
 import { MIN_SECONDS } from '../lib/days'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { blockPicture } from '../lib/picture'
-import { isComplete, loadSession, makePlan, startSession } from '../lib/session'
+import { isComplete, isSkipped, loadSession, makePlan, startSession } from '../lib/session'
 import { saveSettings, useSettings } from '../lib/settings'
 import { dayKey, dayStart, streak } from '../lib/time'
 
@@ -55,10 +55,12 @@ export default function Today() {
   if (!data) return <Loading />
   const { session, plan, picture } = data
   const complete = !!session && isComplete(session)
-  const trained = Math.max(1, Math.round(data.seconds / 60))
+  const trained = Math.round(data.seconds / 60)
   const minutes = plan.blocks.filter((b) => !session?.done.includes(b.id)).reduce((n, b) => n + b.minutes, 0)
   const go = () => void startSession().then(() => nav('/training'))
-  const line = complete ? 'geschafft' : session?.done.length ? 'weiter' : 'hallo'
+  /** Nicht alles nur ausgelassen */
+  const practised = plan.blocks.some((b) => session?.done.includes(b.id) && !isSkipped(session, b.id))
+  const line = complete && practised ? 'geschafft' : session?.done.length ? 'weiter' : 'hallo'
   const current = complete ? -1 : plan.blocks.findIndex((b) => !session?.done.includes(b.id))
   const long = plan.blocks.length > 4
   return (
@@ -73,22 +75,22 @@ export default function Today() {
         <div className="lg:max-w-md">
           <p className="hidden text-muted lg:block">{new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <header className="flex items-baseline justify-between gap-3">
-            <h1 className="text-[2rem] font-bold leading-tight lg:text-[3.25rem]">{complete ? 'Für heute geschafft' : 'Heute'}</h1>
+            <h1 className="text-[2rem] font-bold leading-tight lg:text-[3.25rem]">{!complete ? 'Heute' : practised ? 'Für heute geschafft' : 'Heute ausgelassen'}</h1>
             {!complete && <p className="shrink-0 text-muted">{minutes} {minutes === 1 ? 'Minute' : 'Minuten'}</p>}
           </header>
           {complete ? (
-            <p className="mt-2 text-lg text-muted">{trained} {trained === 1 ? 'Minute' : 'Minuten'} geübt.{data.streak >= 2 && ` ${data.streak} Trainingstage in Folge.`}</p>
+            <p className="mt-2 text-lg text-muted">{trained >= 1 && `${trained} ${trained === 1 ? 'Minute' : 'Minuten'} geübt.`}{data.streak >= 2 && ` ${data.streak} Trainingstage in Folge.`}</p>
           ) : (
             <ol aria-label="Das steht an" className="mt-2 lg:mt-6 lg:text-lg">
               {plan.blocks.map((b, i) => {
-                const done = session?.done.includes(b.id)
+                const done = session?.done.includes(b.id), skipped = !!session && isSkipped(session, b.id)
                 const now = i === current
                 return (
                   <li key={b.id} className={`flex items-baseline gap-3 py-2 ${now ? 'font-semibold' : 'text-muted'}`}>
                     <span aria-hidden className="flex w-3 shrink-0 self-stretch pt-[0.45em]">
-                      {done ? <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="var(--good)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M1.500 6.500l3 3 6-7" /></svg> : <span className={`h-2.5 w-2.5 rounded-full ${now ? 'bg-accent' : 'border-2 border-current opacity-60'}`} />}
+                      {skipped ? <span className="font-bold leading-[0.6]">–</span> : done ? <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="var(--good)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M1.500 6.500l3 3 6-7" /></svg> : <span className={`h-2.5 w-2.5 rounded-full ${now ? 'bg-accent' : 'border-2 border-current opacity-60'}`} />}
                     </span>
-                    <span className="min-w-0 flex-1 leading-snug">{b.title}{done && <span className="sr-only"> (erledigt)</span>}</span>
+                    <span className="min-w-0 flex-1 leading-snug">{b.title}{done && <span className="sr-only"> {skipped ? '(ausgelassen)' : '(erledigt)'}</span>}</span>
                     <span className="shrink-0 tabular-nums">{b.minutes} Min.</span>
                   </li>
                 )
@@ -96,9 +98,9 @@ export default function Today() {
             </ol>
           )}
           <Button variant="primary" className="mt-5 min-h-14 w-full !text-lg lg:mt-8" onClick={go}>
-            {complete ? 'Noch eine Runde trainieren' : session ? 'Training fortsetzen' : 'Training starten'}
+            {complete ? (practised ? 'Noch eine Runde trainieren' : 'Doch noch trainieren') : session ? 'Training fortsetzen' : 'Training starten'}
           </Button>
-          {coach && s.coachId !== '' && <div className="mt-6"><CoachSays once line={line} seed={plan.round + Math.round(dayStart(Date.now()) / 86_400_000)} mood={complete ? 'froh' : 'normal'} /></div>}
+          {coach && s.coachId !== '' && <div className="mt-6"><CoachSays once line={line} seed={plan.round + Math.round(dayStart(Date.now()) / 86_400_000)} mood={complete && practised ? 'froh' : 'normal'} /></div>}
           <div className="mt-6 space-y-0">
             {s.coachId === '' && (
               <section className="border-t border-line py-5">

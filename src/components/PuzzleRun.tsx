@@ -5,7 +5,7 @@ import { PuzzleSolve } from './PuzzleSolve'
 import { CoachSays } from './Coach'
 import { Button, Finish, Loading, Note, RunTop } from './ui'
 
-export interface RunSummary { solved: number; total: number }
+export interface RunSummary { solved: number; total: number; /** Patzer-Check: Fragen zum Antippen neben dem Zug */ asked?: { right: number; total: number } }
 
 interface Props {
   load: () => Promise<Puzzle[]>
@@ -55,7 +55,7 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
     return (
       <div className="space-y-3 p-4">
         <Note tone="info" title="Keine passenden Aufgaben gefunden">Wähle ein anderes Motiv oder versuche es später noch einmal.</Note>
-        <Button variant="primary" onClick={() => onDone(stats.current)}>Weiter</Button>
+        <Button variant="primary" onClick={onSkip ?? onExit}>{onSkip ? 'Weiter' : 'Zurück'}</Button>
       </div>
     )
   const p = queue[i]!
@@ -79,10 +79,11 @@ export function PuzzleRun({ load, mode, title, reason, onDone, onExit, onItem, o
 
 export function RunResult({ s, rated = true, onAgain, onExit }: { s: RunSummary; /** Ändert die Runde die Wertung? */ rated?: boolean; onAgain?: () => void; onExit: () => void }) {
   return (
-    <Finish title={`${s.solved} von ${s.total} gelöst`}>
+    <Finish title={s.asked ? `${s.solved} von ${s.total} Zügen gefunden` : `${s.solved} von ${s.total} gelöst`}>
       {s.total > 0 && <CoachSays line={s.solved * 2 >= s.total ? 'richtig' : 'verlorenRunde'} seed={`${s.solved}/${s.total}`} mood={s.solved * 2 >= s.total ? 'froh' : 'normal'} />}
+      {s.asked && <p className="text-lg">Dazu <b>{s.asked.right} von {s.asked.total}</b> Fragen richtig.</p>}
       <p className="text-muted">
-        {s.solved === s.total ? rated ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : 'Alles richtig.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} in ein paar Tagen noch einmal.`}
+        {s.asked && s.asked.right < s.asked.total && s.solved === s.total ? 'Nimm dir für die ersten beiden Fragen Zeit. Sie verhindern die meisten Patzer.' : s.solved === s.total ? rated ? 'Alles richtig. Die nächsten Aufgaben werden etwas schwerer.' : 'Alles richtig.' : `${s.total - s.solved === 1 ? 'Eine Aufgabe kommt' : `${s.total - s.solved} Aufgaben kommen`} in ein paar Tagen noch einmal.`}
       </p>
       <div className="flex flex-wrap gap-2">
         {onAgain && <Button variant="primary" className="flex-1" onClick={onAgain}>Weiter üben</Button>}

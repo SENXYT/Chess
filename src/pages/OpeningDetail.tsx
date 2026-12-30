@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Board } from '../components/Board'
@@ -35,6 +36,7 @@ export default function OpeningDetail() {
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ tone: Tone; title: string; text?: string } | null>(null)
   const o = rep?.openings.find((x) => x.def.id === id)
+  const removed = useLiveQuery(() => db.userLines.filter((u) => u.openingId === id && !!u.hidden).primaryKeys(), [id]) ?? []
   const mistakes = useMemo(() => (!!replies && !!o && canPunish(o.lines.filter(isKnown).map((l) => l.line), replies)), [replies, o])
   if (!rep) return <Loading />
   if (!o) return <Navigate to="/eroeffnungen" replace />
@@ -47,9 +49,13 @@ export default function OpeningDetail() {
     try {
       const parsed = pgnToLines(text)
       if (!parsed.length) throw new Error('In der Datei stehen keine Züge.')
-      const now = Date.now()
-      await db.userLines.bulkPut(parsed.map((l, i) => ({ id: `eigene-${now}-${i}`, openingId: def.id, color: def.color, name: l.name.replace(`${def.name}: `, ''), moves: l.moves, createdAt: now, override: false })))
-      setMsg({ tone: 'good', title: `${parsed.length} ${parsed.length === 1 ? 'Variante' : 'Varianten'} hinzugefügt` })
+      const now = Date.now(), moves = (l: { san: string }[]) => l.map((m) => m.san).join(' ')
+      const seen = new Set(lines.map((l) => moves(l.line.steps)))
+      const fresh = parsed.filter((l) => !seen.has(moves(l.moves)) && seen.add(moves(l.moves)))
+      const old = parsed.length - fresh.length, note = old ? { text: `${old === 1 ? 'Eine war' : `${old} waren`} schon da.` } : {}
+      if (!fresh.length) return setMsg({ tone: 'info', title: 'Keine neuen Varianten', ...note })
+      await db.userLines.bulkPut(fresh.map((l, i) => ({ id: `eigene-${now}-${i}`, openingId: def.id, color: def.color, name: l.name.replace(`${def.name}: `, ''), moves: l.moves, createdAt: now, override: false })))
+      setMsg({ tone: 'good', title: `${fresh.length} ${fresh.length === 1 ? 'Variante' : 'Varianten'} hinzugefügt`, ...note })
     } catch (e) {
       setMsg({ tone: 'bad', title: 'Import nicht möglich', text: (e as Error).message })
     }
@@ -119,6 +125,7 @@ export default function OpeningDetail() {
               <LinkButton to={`/eroeffnungen/${def.id}/bearbeiten/neu`}>Eigene Variante</LinkButton>
               <Button onClick={() => file.current?.click()}>PGN laden</Button>
               <Button onClick={() => download(`${def.id}.pgn`, linesToPgn(def.name, lines.map((l) => l.line)), 'application/x-chess-pgn')}>PGN speichern</Button>
+              {removed.length > 0 && <Button onClick={() => void db.userLines.bulkDelete(removed)}>{removed.length === 1 ? 'Entfernte Variante' : `${removed.length} entfernte Varianten`} zurückholen</Button>}
             </div>
             <input ref={file} type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" className="hidden" aria-label="PGN-Datei" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await importPgn(await f.text()) }} />
             {msg && <div className="mt-3"><Note tone={msg.tone} title={msg.title}>{msg.text}</Note></div>}

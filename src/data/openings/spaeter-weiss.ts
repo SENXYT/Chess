@@ -5,7 +5,7 @@ export const spanisch: OpeningDef = {
   name: 'Spanisch',
   color: 'w',
   group: 'spaeter',
-  short: '1. e4 e5 2. Sf3 Sc6 3. Lb5',
+  short: 'Bauer nach e4, Springer nach f3, Läufer nach b5',
   idea: 'Der Läufer greift den Springer an, der den Bauern e5 deckt. So setzt du Schwarz lange unter Druck.',
   myPlans: ['Kurz rochieren und den Turm nach e1 stellen.', 'Mit c3 und d4 eine starke Mitte bauen.', 'Den Läufer über a4 und b3 auf die Diagonale nach f7 bringen.'],
   theirPlans: ['Schwarz vertreibt den Läufer mit a6 und b5.', 'Schwarz greift e4 mit Sf6 an.', 'Schwarz befreit sich mit d7-d5.'],
@@ -40,7 +40,7 @@ export const spanisch: OpeningDef = {
         Nc3 {Entwickeln und e4 decken.} exd4
         Nxd4 {Starker Springer in der Mitte.} Nf6
         O-O {König sicher.} Be7
-        Re1 {Du hast mehr Raum und alle Figuren im Spiel.}`,
+        Re1 {Du hast mehr Raum, und der Turm deckt e4. Als Nächstes kommt der Läufer von c1.}`,
     },
     {
       id: 'spa-4', name: 'Springer nach d4', section: 'strafe', when: 'Schwarz springt mit dem Springer nach d4, statt zu entwickeln.',
@@ -59,11 +59,11 @@ export const damengambit: OpeningDef = {
   name: 'Damengambit',
   color: 'w',
   group: 'spaeter',
-  short: '1. d4 d5 2. c4',
+  short: 'Bauern nach d4 und c4',
   idea: 'Du bietest einen Bauern an, um den schwarzen Bauern aus der Mitte zu locken. Es ist kein echtes Opfer, denn du bekommst ihn fast immer zurück.',
   myPlans: ['Druck auf d5 mit Sc3 und Lg5.', 'Den Vorstoß e3-e4 vorbereiten.', 'Nach dem Tausch auf d5 die c-Linie mit den Türmen nutzen.'],
   theirPlans: ['Schwarz hält d5 mit e6 oder c6 fest.', 'Schwarz nimmt auf c4 und versucht, den Bauern zu behalten.', 'Schwarz greift d4 mit c5 an.'],
-  structure: { fen: 'r1bq1rk1/pp1nbppp/2p2n2/3p2B1/3P4/2NBPN2/PP3PPP/R2QK2R w KQ - 0 9', text: 'Nach dem Tausch auf d5 hat Schwarz einen festen Bauern dort. Du kannst mit b2-b4-b5 am Damenflügel angreifen oder mit f3 und e4 in der Mitte.' },
+  structure: { fen: 'r1bq1rk1/pp1nbppp/2p2n2/3p2B1/3P4/2NBPN2/PP3PPP/R2QK2R w KQ - 0 9', text: 'Nach dem Tausch auf d5 hat Schwarz einen festen Bauern dort. Du kannst mit dem Bauern von b2 bis b5 am Damenflügel angreifen oder mit f3 und e4 in der Mitte.' },
   traps: [{ title: 'Bauer c4 lässt sich nicht halten', text: 'Schwarz nimmt auf c4 und will den Bauern mit b5 festhalten. Nach a4 und Df3 hängt der Turm a8.', moves: 'd4 d5 c4 dxc4 e3 b5 a4 c6 axb5 cxb5 Qf3' }],
   lines: [
     {

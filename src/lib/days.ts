@@ -9,8 +9,8 @@ export async function logTime(ms: number, now = Date.now(), d: TrainerDb = db): 
     await d.days.put({ ...row, seconds: row.seconds + Math.min(180, Math.max(0, ms) / 1000) })
   })
 }
-export async function markPlanDone(now = Date.now(), d: TrainerDb = db): Promise<void> {
-  const day = dayKey(now)
+/** `day` = Tag der Einheit. Wer nach 4 Uhr fertig wird, hat trotzdem den alten Tag geschafft. */
+export async function markPlanDone(day = dayKey(Date.now()), d: TrainerDb = db): Promise<void> {
   const row = (await d.days.get(day)) ?? { day, seconds: 0, planDone: false }
   await d.days.put({ ...row, planDone: true })
 }

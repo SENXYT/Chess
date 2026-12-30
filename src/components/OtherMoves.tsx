@@ -10,6 +10,7 @@ import { Button } from './ui'
 const KIND: Record<ReplyKind, { icon: string; text: string; cls: string }> = {
   fehler: { icon: '✕', text: 'Fehler', cls: 'text-bad' },
   schwach: { icon: '!', text: 'nicht so gut', cls: 'text-warn' },
+  verloren: { icon: '✕', text: 'verliert auch', cls: 'text-muted' },
   gut: { icon: '✓', text: 'geht auch', cls: 'text-muted' },
 }
 
@@ -53,7 +54,7 @@ export function OtherMoves({ line, step, me, player }: { line: Line; step: Step;
         {list.map(({ r, m, own, kind }) => (
           <li key={r.san}>
             {kind ? (
-              <button type="button" className="flex min-h-12 w-full items-center gap-3 py-2 text-left hover:bg-sunken" onClick={() => { setShown(r); window.scrollTo({ top: 0 }); player.start({ title: 'So geht es dann weiter', fen: step.fenBefore, moves: [r.san, ...r.pv!], max: 8 }) }}>
+              <button type="button" className="flex min-h-12 w-full items-center gap-3 py-2 text-left hover:bg-sunken" onClick={() => { setShown(r); player.start({ title: 'So geht es dann weiter', fen: step.fenBefore, moves: [r.san, ...r.pv!], max: 8 }) }}>
                 <span className="min-w-0 flex-1"><b className="font-semibold">{moveWords(m)}</b> <span className="text-sm text-muted">{r.share} von 100</span></span>
                 <span className={`text-sm font-semibold ${KIND[kind].cls}`}><span aria-hidden>{KIND[kind].icon} </span>{KIND[kind].text}</span>
                 <span aria-hidden className="text-muted">▶</span>

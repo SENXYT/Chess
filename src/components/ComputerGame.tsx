@@ -25,10 +25,10 @@ export function ComputerGame({ game, onOver, onExit, after }: { game: CurrentGam
       title={`${rival ? coachById(rival).name : 'Computer'}: ${levelName(game.level)}`}
       onProgress={(moves) => void saveCurrent({ ...game, moves })}
       onOver={(result, moves) => {
-        void saveCurrent(null)
         onOver?.()
-        if (moves.length < 6) return
+        if (moves.length < 6) return void saveCurrent(null)
         void storeComputerGame({ ...game, moves, rival: rival ? coachById(rival).name : undefined }, result).then((id) => {
+          void saveCurrent(null) // erst, wenn sie sicher gespeichert ist
           setGameId(id)
           void runQueue()
         })

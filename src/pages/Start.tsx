@@ -8,7 +8,7 @@ import { db, type Puzzle } from '../lib/db'
 import { kontoEnabled } from '../lib/konto'
 import { estimateRating, nextTarget, PLACEMENT_COUNT } from '../lib/placement'
 import { findPuzzles, prefetchPuzzles, recordAttempt } from '../lib/puzzles'
-import { saveSettings, useSettings, type Settings } from '../lib/settings'
+import { getSettings, saveSettings, useSettings, type Settings } from '../lib/settings'
 
 const loadAnswers = async () => (await db.attempts.where('mode').equals('placement').sortBy('at')).map((a) => ({ id: a.puzzleId, rating: a.rating, correct: a.correct && a.hints === 0 }))
 
@@ -29,11 +29,12 @@ export default function Start() {
 
   const finish = async (r: { rating: number; rd: number } | null) => {
     setStep('fertig')
-    const val = r ?? { rating: s.startRating, rd: 200 }
+    const { startRating } = await getSettings() // frisch: `s` kann noch der Wert vor der Eingabe sein
+    const val = r ?? { rating: startRating, rd: 200 }
     setResult(val.rating)
     await db.ratings.add({ at: Date.now(), ...val })
     // Gegner knapp auf dem eigenen Niveau vorschlagen
-    const level = [...LEVELS].filter((l) => l.elo <= 1700).sort((a, b) => Math.abs(a.elo - s.startRating) - Math.abs(b.elo - s.startRating))[0]!
+    const level = [...LEVELS].filter((l) => l.elo <= 1700).sort((a, b) => Math.abs(a.elo - startRating) - Math.abs(b.elo - startRating))[0]!
     await saveSettings({ onboarded: true, botLevel: level.elo })
     void prefetchPuzzles(val.rating).catch(() => {}) // offline: wird beim nächsten Start nachgeholt
   }
@@ -107,7 +108,7 @@ function Placement({ start, onDone }: { start: number; onDone: (r: { rating: num
       puzzle={cur.p}
       reason={cur.n === 0 ? 'Es beginnt sehr leicht und wird langsam schwerer. Fehler sind hier nicht schlimm.' : 'Lass dir Zeit. Was du nicht findest, zeigt die App dir.'}
       top={
-        <RunTop title="Fortschritt der Einstufung" i={cur.n} total={PLACEMENT_COUNT} />
+        <RunTop title="Fortschritt der Einstufung" i={cur.n} total={PLACEMENT_COUNT} onExit={() => void loadAnswers().then((a) => onDone(a.length ? estimateRating(start, a) : null))} />
       }
       onResult={async (r) => { await recordAttempt(cur.p, { ...r, mode: 'placement' }) }}
       onNext={() => void load()}

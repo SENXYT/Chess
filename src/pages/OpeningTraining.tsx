@@ -19,7 +19,8 @@ import { ensureCard } from '../lib/srs'
 export function otherMoves(rep: Repertoire) {
   const book = positionBook(rep.openings.filter((o) => o.mode !== 'aus').flatMap((o) => o.lines.map((l) => l.line)))
   const names = new Map(rep.openings.map((o) => [o.def.id, o.def.name]))
-  return (key: string, color: string) => (book.get(`${color}|${key}`) ?? []).filter((m) => m.mine).map((m) => ({ san: m.san, name: names.get(m.openingId) ?? '' }))
+  const lines = new Map(rep.openings.flatMap((o) => o.lines.map((l) => [l.line.id, l.line.name] as const)))
+  return (key: string, color: string) => (book.get(`${color}|${key}`) ?? []).filter((m) => m.mine).map((m) => ({ san: m.san, openingId: m.openingId, name: names.get(m.openingId) ?? '', line: lines.get(m.lineId) ?? '' }))
 }
 
 export function LearnPage() {
@@ -34,12 +35,14 @@ export function LearnPage() {
   return <LearnLine line={fixed.current} onDone={back} onExit={back} />
 }
 
+const DRILL_ROUND = 15
 export function DrillPage() {
   const [params] = useSearchParams()
   const nav = useNavigate()
   const id = params.get('eroeffnung')
   const [data, setData] = useState<{ items: DrillItem[]; rep: Repertoire } | null>(null)
   const [done, setDone] = useState<RunSummary | null>(null)
+  const [round, setRound] = useState(0)
   useEffect(() => {
     void (async () => {
       const rep = await loadRepertoire()
@@ -48,14 +51,18 @@ export function DrillPage() {
   }, [id])
   const back = () => nav(id ? `/eroeffnungen/${id}` : '/eroeffnungen')
   if (!data) return <Loading />
+  // Eine ganze Eröffnung kann über 70 Stellungen haben: in Runden aufteilen
+  const items = id ? data.items.slice(round * DRILL_ROUND, (round + 1) * DRILL_ROUND) : data.items
+  const more = !!id && done !== null && data.items.length > (round + 1) * DRILL_ROUND
   if (done || !data.items.length)
     return (
       <Finish title={done ? `${done.solved} von ${done.total} gewusst` : 'Heute ist nichts fällig'}>
-        <p className="text-muted">{done ? (done.solved === done.total ? 'Die Abstände bis zur nächsten Abfrage werden länger.' : 'Was nicht saß, kommt morgen wieder.') : 'Lerne eine neue Variante oder komm morgen wieder.'}</p>
-        <Button variant="primary" onClick={back}>Fertig</Button>
+        <p className="text-muted">{done ? (done.solved === done.total ? 'Alles kommt von allein wieder, bevor du es vergisst.' : 'Was nicht saß, kommt morgen wieder.') : 'Lerne eine neue Variante oder komm morgen wieder.'}</p>
+        {more && <Button variant="primary" onClick={() => { setDone(null); setRound(round + 1) }}>Noch eine Runde</Button>}
+        <Button variant={more ? 'secondary' : 'primary'} onClick={back}>Fertig</Button>
       </Finish>
     )
-  return <OpeningDrill items={data.items} others={otherMoves(data.rep)} title="Abfragen" onDone={setDone} onExit={back} />
+  return <OpeningDrill key={round} items={items} others={otherMoves(data.rep)} title="Abfragen" onDone={setDone} onExit={back} />
 }
 
 const PUNISH_ROUND = 10

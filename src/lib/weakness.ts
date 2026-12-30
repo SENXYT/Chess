@@ -36,7 +36,7 @@ export function analysedGames(games: GameRow[], n = 10): GameRow[] {
 
 /** Alle erkannten Schwächen, größte zuerst. Leer, solange zu wenig Daten da sind. */
 export function findWeaknesses(attempts: Attempt[], games: GameRow[], rating: number): Weakness[] {
-  const recent = byTime(attempts.filter((a) => a.mode !== 'timed' && a.mode !== 'review'))
+  const recent = byTime(attempts.filter((a) => a.mode !== 'timed' && a.mode !== 'review' && a.mode !== 'hanging'))
   const last = analysedGames(games)
   const out: Weakness[] = []
   for (const key of TRAINABLE) {

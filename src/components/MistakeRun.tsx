@@ -94,7 +94,7 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
     onGrade(ok, hint, performance.now() - t0.current)
   }
   const onMove = async (m: Move) => {
-    let ok = d.accepted.includes(uciOf(m)) || m.san.endsWith('#')
+    let ok = m.san.endsWith('#') || (m.san !== d.played && d.accepted.includes(uciOf(m)))
     let verdict: Verdict | undefined
     if (!ok && m.san !== d.played) {
       setFb({ kind: 'checking' })
@@ -159,7 +159,7 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
       {over && !player.active && (
         <>
           <CoachNote tone="good" mood={fb.kind === 'right' ? 'froh' : 'normal'} title={fb.kind === 'right' ? `Gut: ${moveWords(fb.move)}` : `Am besten war: ${moveWords(best)}`} line={fb.kind === 'right' ? (hint ? 'hilfe' : 'richtig') : 'gezeigt'} seed={card.id}>
-            {fb.kind === 'right' && !same && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
+            {fb.kind === 'right' && !same && !fb.move.san.endsWith('#') && <p>Noch etwas besser (grüner Pfeil): {moveWords(best)}</p>}
             {good.length > 0 ? good.map((t) => <p key={t}>{t}</p>) : <p>Hier gibt es keinen einzelnen Grund, den ich sicher nennen kann. Sieh dir an, wie es weitergeht.</p>}
           </CoachNote>
           <Note tone="bad" title={`Dein Zug damals: ${moveWords(old)}`}>
@@ -182,7 +182,7 @@ function MistakeCard({ card, top, onGrade, onNext, onDrop }: { card: Card; top: 
         {over ? <Button variant="primary" onClick={onNext}>Weiter</Button> : (
           <>
             {!hint && !wrong && <Button onClick={() => setHint(true)}>Hinweis: Figur</Button>}
-            <Button onClick={() => { grade(false); ref.clear(); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
+            <Button onClick={() => { ac.current?.abort(); grade(false); ref.clear(); setFb({ kind: 'shown' }) }}>Lösung zeigen</Button>
             {wrong && <Button variant="primary" onClick={retry}>Noch einmal versuchen</Button>}
           </>
         )}

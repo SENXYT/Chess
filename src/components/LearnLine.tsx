@@ -3,6 +3,7 @@ import { START_FEN, tryMove, type Move } from '../lib/chess'
 import { logTime } from '../lib/days'
 import { finishLine, markLineKnown } from '../lib/openings-store'
 import { cardId, type Line } from '../lib/repertoire'
+import { refreshOpeningBlock } from '../lib/session'
 import { play } from '../lib/sound'
 import { moveWords } from '../lib/words'
 import { Board } from './Board'
@@ -110,12 +111,12 @@ export function LearnLine({ line, from = 0, save, onDone, onExit }: Props) {
         />
       }
     >
-      {round === 1 && i === 0 && line.when && <p className="text-muted">{line.when}</p>}
+      {round === 1 && i === 0 && line.when && <p className="text-muted">Darum geht es gleich: {line.when}</p>}
       {step?.mine && round === 1 && !player.active && <p className="text-lg">{step.why}</p>}
       {step?.mine && round === 1 && last && !last.mine && <OtherMoves key={i} line={line} step={last} me={line.color} player={player} />}
       {player.panel}
       {step && !step.mine && (step.why ? <p>{step.why}</p> : lastMine && round === 1 && <p className="text-muted">{lastMine.why}</p>)}
-      {round === 1 && i <= 2 && !save && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(onDone)}>Diese Variante kann ich schon</Button>}
+      {round === 1 && i <= 2 && !save && <Button className="self-start" onClick={() => void markLineKnown(line.id, true).then(() => refreshOpeningBlock()).then(onDone)}>Diese Variante kann ich schon</Button>}
       {wrong && step && (
         <CoachNote tone="bad" title={`Nicht ${wrong}`} line="falsch" seed={wrong}>
           <p>Hier kommt: {words}. {step.why}</p>

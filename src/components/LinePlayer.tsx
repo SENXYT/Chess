@@ -47,6 +47,7 @@ export function useLinePlayer(me: Color, resetKey: unknown) {
   }, [auto, i, line])
 
   const start = (l: PlayLine) => {
+    window.scrollTo(0, 0) // das Brett muss ganz zu sehen sein
     setLine(l)
     setI(0)
     setAuto(true)

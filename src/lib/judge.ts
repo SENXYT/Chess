@@ -1,7 +1,7 @@
 import { turnOf, uciOf, type Color, type Move } from './chess'
 import { engine } from './engine'
-import { negate, winPercent, type Score } from './eval'
-import { explainMistake } from './explain'
+import { missedShortMate, negate, winPercent, type Score } from './eval'
+import { explainMistake, givesAway } from './explain'
 
 export interface Verdict {
   good: boolean
@@ -31,5 +31,6 @@ export async function judgeMove(fen: string, m: Move, me: Color = turnOf(fen), s
   const loss = winPercent(b) - winPercent(after)
   const reply = a?.pv ?? []
   const text = a ? explainMistake({ fen, played: uciOf(m), bestPv: [], compare: b.pv, replyPv: reply, before: b, after, me }).text : ['Das ist Patt: Der Gegner hat keinen Zug mehr, und die Partie endet unentschieden.']
-  return { good: loss < 5, loss, reply, best: b.pv, text }
+  // In entschiedenen Stellungen ändert sich die Gewinnchance kaum: Verschenkte Figuren und Matts zählen trotzdem.
+  return { good: loss < 5 && !missedShortMate(b, after) && !givesAway(m, b, after, reply), loss, reply, best: b.pv, text }
 }

@@ -13,7 +13,7 @@ async function skip(page: Page, until: string) {
   await page.goto('./#/')
   await page.getByRole('button', { name: 'Training starten' }).click()
   for (let n = 0; n < 9; n++) {
-    await expect(page.getByText(/Warum heute:|Training geschafft/)).toBeVisible()
+    await expect(page.getByText(/Warum heute:|Heute alles ausgelassen/)).toBeVisible()
     if (await page.getByRole('heading', { name: until }).count()) return
     await page.getByRole('button', { name: 'Diesen Block auslassen' }).click()
     await page.waitForTimeout(300)
@@ -35,9 +35,9 @@ test('Am nächsten Morgen steht der neue Tag da, auch wenn die App offen geblieb
   await page.clock.install({ time: new Date('2026-03-10T18:00:00') })
   await page.clock.resume()
   await ready(page)
-  await skip(page, 'Training geschafft')
+  await skip(page, 'Heute alles ausgelassen')
   await page.getByRole('button', { name: 'Fertig' }).click()
-  await expect(page.getByRole('heading', { name: 'Für heute geschafft' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Heute ausgelassen' })).toBeVisible() // nichts geübt, also auch nichts geschafft
   await page.clock.setSystemTime(new Date('2026-03-11T08:00:00'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible()
@@ -87,7 +87,7 @@ test('Ernstfall: Die Partie wird danach gleich ausgewertet', async ({ page }) =>
     const all = c.moves({ verbose: true })
     const m = (n === 0 && all.find((x) => x.san === 'e4')) || all.find((x) => x.piece === 'p' && /^[ah]/.test(x.from) && !x.captured) || all[0]!
     await move(page, m.from + m.to)
-    await expect(page.getByText(/denkt …|Moment, das ist gefährlich/).first()).toBeVisible({ timeout: 20_000 }).catch(() => {})
+    await expect(page.getByText(/denkt …|Vorsicht:/).first()).toBeVisible({ timeout: 20_000 }).catch(() => {})
     const anyway = page.getByRole('button', { name: 'Trotzdem spielen' })
     if (await anyway.count()) await anyway.click()
   }

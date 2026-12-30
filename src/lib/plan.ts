@@ -103,7 +103,7 @@ export function buildPlan(x: PlanInput): Plan {
   }
 
   // Patzer-Vermeidung gehört zur Taktikzeit: an kurzen Tagen im Wechsel, sonst immer.
-  const habit = turn % 2 === 0 ? 'hanging' : 'check'
+  const habit = (T >= 20 ? turn : turn / 2) % 2 === 0 ? 'hanging' : 'check'
   if (T >= 20 || turn % 2 === 0) {
     const n = habit === 'check' ? (T >= 40 ? 4 : 3) : T >= 40 ? 8 : 5
     const why = x.games.analysed >= 5 ? `In deinen letzten ${x.games.analysed} Partien waren es ${x.games.blunders} Patzer. Dieser Blick vor jedem Zug verhindert die meisten.` : 'Die wichtigste Gewohnheit auf deinem Niveau: vor jedem Zug alle Figuren prüfen.'

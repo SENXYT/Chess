@@ -122,7 +122,6 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   const state = useRef({ over, fen })
   state.current = { over, fen }
   const bookHere = book?.get(posKey(fen))
-  const inBook = !!bookHere?.length
 
   /** Vorgezogene Züge, der nächste zuerst */
   const [queue, setQueue] = useState<Premove[]>([])
@@ -327,7 +326,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
         <>
           <CloseButton label="Partie verlassen" onClick={onExit} />
           <p className="flex-1 font-semibold">{title}</p>
-          {queue.length > 0 ? <button type="button" className="-my-2 min-h-11 whitespace-nowrap rounded-lg px-2 text-sm font-semibold hover:bg-sunken" aria-label={`${queue.length === 1 ? '1 Zug' : `${queue.length} Züge`} vorgezogen, zurücknehmen`} onClick={() => setQueue([])}>{queue.length} vorgezogen<span aria-hidden> ✕</span></button> : <span className="text-sm text-muted">{over ? 'Partie zu Ende' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : `${name} denkt …`}</span>}
+          {queue.length > 0 ? <button type="button" className="-my-2 min-h-11 whitespace-nowrap rounded-lg px-2 text-sm font-semibold hover:bg-sunken" aria-label={`${queue.length === 1 ? '1 Zug' : `${queue.length} Züge`} vorgezogen, zurücknehmen`} onClick={() => setQueue([])}>{queue.length} vorgezogen<span aria-hidden> ✕</span></button> : <span className="text-sm text-muted">{over ? 'Partie zu Ende' : warning ? 'Du entscheidest' : pending ? 'Coach prüft …' : myTurn ? 'Du bist am Zug' : `${name} denkt …`}</span>}
           {live && (
             <Button variant="ghost" className="!px-2" aria-label="Hilfen einstellen" aria-expanded={options} onClick={() => setOptions(!options)}>
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5" /></svg>
@@ -353,16 +352,9 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       {warning && (
         <CoachNote
           tone="warn"
-          title={`Moment, das ist gefährlich: ${moveWords(warning.move)}`}
+          title={`Vorsicht: ${moveWords(warning.move)}`}
           line="warnung"
           seed={warning.move.san}
-          actions={
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button variant="primary" onClick={() => { setPending(null); setWarning(null) }}>Anderen Zug suchen</Button>
-              {!player.active && warning.pv.length > 1 && <Button onClick={() => player.start({ title: 'Das würde passieren', fen: warning.move.after, moves: warning.pv })}>▶ Zeigen</Button>}
-              <Button onClick={() => accept(warning.move, warning.said)}>Trotzdem spielen</Button>
-            </div>
-          }
         >
           {warning.reply && <p><b>{rival ? 'Stark dagegen ist' : 'Der Gegner antwortet'}:</b> {moveWords(warning.reply)} (roter Pfeil)</p>}
           {warning.text.map((t) => <p key={t}>{t}</p>)}
@@ -393,7 +385,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
               </CoachNote>
             )
           )}
-          {book && !inBook && !bookNote && moves.length === 0 && <p className="text-muted">Spiele die Eröffnung, wie du sie gelernt hast.</p>}
+          {book && !bookNote && !moves.some((m) => m.color === myColor) && <p className="text-muted">Spiele die Eröffnung, wie du sie gelernt hast.</p>}
           {bookNote && <Note tone={bookNote.tone} title={bookNote.title}><p>{bookNote.text}</p></Note>}
           {help?.kind === 'laden' && <p className="text-muted">Ich suche einen guten Zug …</p>}
           {help?.kind === 'schach' && <Note tone="warn" title="Du stehst im Schach"><p>Darum musst du dich zuerst kümmern: Zieh den König weg, stell etwas dazwischen oder schlag die Figur, die Schach gibt (roter Pfeil).</p></Note>}
@@ -413,6 +405,14 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       )}
       </div>
       {look !== null && <Actions><Button variant="primary" onClick={() => setLook(null)}>{over ? 'Zur Schlussstellung' : 'Zurück zur Partie'}</Button></Actions>}
+      {warning && (
+        <Actions>
+          {/* Kurz, damit alles in eine Zeile passt: Sonst verdecken die Knöpfe am Handy die Begründung */}
+          <Button variant="primary" aria-label="Anderen Zug suchen" className="px-2!" onClick={() => { setPending(null); setWarning(null) }}>Anderen Zug</Button>
+          {!player.active && warning.pv.length > 1 && <Button className="px-2!" onClick={() => player.start({ title: 'Das würde passieren', fen: warning.move.after, moves: warning.pv })}>▶ Zeigen</Button>}
+          <Button aria-label="Trotzdem spielen" className="px-2!" onClick={() => accept(warning.move, warning.said)}>Trotzdem</Button>
+        </Actions>
+      )}
       {look === null && !over && !warning && (
           <Actions>
             {!(help?.kind === 'tipp' && help.step === 2) && <Button className="px-3!" disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}

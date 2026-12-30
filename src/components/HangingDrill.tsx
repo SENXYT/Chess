@@ -17,12 +17,19 @@ export function whyHanging(fen: string, sq: Square, me: Color): string {
   const p = c.get(sq)!
   const enemy = p.color === 'w' ? 'b' : 'w'
   const def = c.attackers(sq, p.color).length
-  const att = c.attackers(sq, enemy)
   const name = whose(c, sq, me)
   if (def === 0) return `${name}: angegriffen und von niemandem gedeckt.`
+  // Nur wer wirklich schlagen darf, zählt: Eine gefesselte Figur greift hier nicht an.
+  const att = takers(fen, sq, enemy)
   const cheapest = att.map((s) => c.get(s)!.type).sort((a, b) => PIECE[a].value - PIECE[b].value)[0]
   if (cheapest && PIECE[cheapest].value < PIECE[p.type].value) return `${name}: gedeckt, aber ${PIECE[cheapest].nom} greift an und ist weniger wert.`
-  return `${name}: ${att.length} Angreifer gegen ${def} Verteidiger.`
+  if (att.length > def) return `${name}: ${att.length} Angreifer gegen ${def} Verteidiger.`
+  return `${name}: Auch wenn zurückgeschlagen wird, geht hier etwas verloren.`
+}
+/** Von welchen Feldern `color` auf `sq` schlagen darf */
+function takers(fen: string, sq: Square, color: Color): Square[] {
+  const f = withTurn(fen, color)
+  return f ? [...new Set(new Chess(f).moves({ verbose: true }).filter((m) => m.captured && m.to === sq).map((m) => m.from))] : []
 }
 
 const at = (c: Chess, s: Square) => `${PIECE[c.get(s)!.type].name} auf ${s}`
@@ -37,7 +44,7 @@ export function whySafe(fen: string, sq: Square, me: Color): string {
   const att = c.attackers(sq, p.color === 'w' ? 'b' : 'w')
   if (p.type === 'k') return `${whose(c, sq, me)}: Ein König wird nie geschlagen.`
   if (!att.length) return `${whose(c, sq, me)}: ${def.length ? 'wird gerade nicht angegriffen.' : 'ist zwar ungedeckt, wird aber gerade nicht angegriffen.'}`
-  if (!def.length) return `${whose(c, sq, me)}: wird angegriffen, aber der Angreifer darf gerade nicht schlagen.`
+  if (!def.length) return `${whose(c, sq, me)}: wird angegriffen, aber ${takers(fen, sq, p.color === 'w' ? 'b' : 'w').length ? 'Schlagen lohnt sich nicht' : 'der Angreifer darf gerade nicht schlagen'}.`
   return `${whose(c, sq, me)}: ist gedeckt (${def.map((s) => at(c, s)).join(', ')}). Schlagen lohnt sich nicht.`
 }
 

@@ -5,6 +5,7 @@ import { Button, Loading, Page } from './components/ui'
 import { autoResume } from './lib/analysis'
 import { watchGames } from './lib/autoload'
 import { coachById } from './lib/coach'
+import { db } from './lib/db'
 import { startKonto, unsettled, useKonto } from './lib/konto'
 import { prefetchPuzzles } from './lib/puzzles'
 import { currentRating } from './lib/rating'
@@ -116,7 +117,9 @@ function useApplySettings() {
     void navigator.storage?.persist?.()
     void autoResume()
   }, [])
-  useEffect(startKonto, [])
+  useEffect(() => {
+    try { return startKonto() } catch { /* Browser sperrt alle Website-Daten: Das sagt `Blocked` */ }
+  }, [])
   // Neue Partien von Lichess und Chess.com: beim Öffnen und bei jeder Rückkehr zur App
   const wait = unsettled(useKonto())
   useEffect(() => {
@@ -153,12 +156,41 @@ function useApplySettings() {
   return s
 }
 
+/** Ohne Datenbank kann die App nichts zeigen. Dann lieber ein klarer Satz als ein endloses „Einen Moment …“. */
+function useBlocked() {
+  const [blocked, setBlocked] = useState(false)
+  useEffect(() => { db.open().catch(() => setBlocked(true)) }, [])
+  return blocked
+}
+
+/** Schlägt das Speichern fehl, weil der Platz voll ist, muss man es erfahren. */
+function StorageHint() {
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const look = (e: PromiseRejectionEvent) => {
+      const r = e.reason as { name?: string; inner?: { name?: string } } | undefined
+      if ([r?.name, r?.inner?.name].includes('QuotaExceededError')) setFull(true)
+    }
+    window.addEventListener('unhandledrejection', look)
+    return () => window.removeEventListener('unhandledrejection', look)
+  }, [])
+  if (!full) return null
+  return (
+    <div role="alert" className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl border border-line bg-surface p-3 pl-5 shadow-lg lg:bottom-6">
+      <span className="flex-1"><b>Der Speicher ist voll.</b> Neues wird gerade nicht gespeichert. Mach auf dem Gerät etwas Platz.</span>
+      <Button onClick={() => setFull(false)}>Verstanden</Button>
+    </div>
+  )
+}
+
 export default function App() {
   const s = useApplySettings()
+  const blocked = useBlocked()
   const loc = useLocation()
   useEffect(() => {
     window.scrollTo(0, 0) // gibt in neuen Browsern ein Promise zurück – nicht an React weiterreichen
   }, [loc.pathname])
+  if (blocked) return <Page title="Dein Browser speichert nichts" lead="Die App legt alles auf deinem Gerät ab. Erlaube Website-Daten in den Einstellungen des Browsers oder nimm ein normales statt eines privaten Fensters. Lade die Seite danach neu."><Button variant="primary" onClick={() => location.reload()}>Neu laden</Button></Page>
   if (!s) return <Loading />
   const focus = FOCUS.test(loc.pathname)
   return (
@@ -207,6 +239,7 @@ export default function App() {
         </ErrorBoundary>
       </main>
       <UpdateHint />
+      <StorageHint />
     </div>
   )
 }

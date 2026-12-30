@@ -5,7 +5,7 @@ export const schottisch: OpeningDef = {
   name: 'Schottisch',
   color: 'w',
   group: 'start',
-  short: '1. e4 e5 2. Sf3 Sc6 3. d4',
+  short: 'Bauer nach e4, Springer nach f3, Bauer nach d4',
   idea: 'Du öffnest sofort die Mitte. Deine Figuren bekommen schnell gute Felder, und du musst weniger Theorie kennen als in vielen anderen Eröffnungen.',
   myPlans: [
     'Schnell entwickeln: Springer nach c3, Läufer nach e3 oder c4, dann kurz rochieren.',
@@ -27,7 +27,7 @@ export const schottisch: OpeningDef = {
   ],
   lines: [
     {
-      id: 'sco-1', name: 'Hauptvariante mit Lc5', section: 'haupt', when: 'Schwarz greift deinen Springer mit dem Läufer an. Das kommt am häufigsten vor.',
+      id: 'sco-1', name: 'Hauptvariante mit Lc5', section: 'haupt', when: 'Schwarz greift deinen Springer mit dem Läufer an.',
       moves: `e4 {Du nimmst die Mitte und machst Platz für Läufer und Dame.} e5
         Nf3 {Entwickelt eine Figur und greift sofort den Bauern e5 an.} Nc6
         d4 {Du öffnest die Mitte, solange du schneller entwickelt bist.} exd4
@@ -43,13 +43,13 @@ export const schottisch: OpeningDef = {
         Nxc6 {Erst tauschen, damit der Springer c6 das Feld e5 nicht mehr angreift.} bxc6
         e5 {Der Bauer verjagt den Springer und gewinnt Raum.} Qe7
         Qe2 {Deckt den Bauern e5. Der Springer f6 ist weiter angegriffen.} Nd5
-        c4 {Noch ein Bauernzug mit Tempo: Der Springer muss wieder weg.} Ba6
+        c4 {Noch ein Bauernzug mit Angriff: Der Springer muss wieder weg.} Ba6
         b3 {Deckt c4 ein zweites Mal und macht dem Läufer Platz auf b2.}`,
     },
     {
       id: 'sco-3', name: 'Schwarz tauscht auf d4', section: 'haupt', when: 'Schwarz schlägt deinen Springer auf d4. Das machen viele Anfänger.',
       moves: `e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4
-        Qxd4 {Deine Dame steht stark in der Mitte, und kein Springer kann sie von c6 aus mehr vertreiben.} d6
+        Qxd4 {Deine Dame steht stark in der Mitte, und der Springer von c6 ist weg und kann sie nicht mehr vertreiben.} d6
         Nc3 {Entwickeln und das Feld d5 kontrollieren.} Nf6
         Bc4 {Läufer auf die aktive Diagonale Richtung f7.} Be7
         O-O {Erst der König in Sicherheit.} O-O
@@ -62,14 +62,14 @@ export const schottisch: OpeningDef = {
         Be2 {Du lässt den Bauern e4 stehen. Nimmt die Dame ihn, wird sie zur Zielscheibe.} Qxe4
         Nb5 {Droht Sxc7 mit Schach und Angriff auf den Turm a8.} Bxc3+
         bxc3 {Zurückschlagen. Der Springer b5 steht weiter bedrohlich.} Kd8
-        O-O {Der schwarze König steckt in der Mitte fest. Jetzt kommt Te1 mit Angriff auf die Dame.}`,
+        O-O {Der schwarze König steckt in der Mitte fest. Als Nächstes kommt der Turm nach e1. Zieht dann der Läufer von e2 weg, greift der Turm die Dame an.}`,
     },
     {
       id: 'sco-5', name: 'Schwarz stützt mit 3…d6', section: 'haupt', when: 'Schwarz schlägt nicht auf d4, sondern deckt e5 mit dem Bauern.',
       moves: `e4 e5 Nf3 Nc6 d4 d6
         dxe5 {Schlagen öffnet die d-Linie. Schwarz muss sich entscheiden.} dxe5
         Qxd8+ {Damentausch mit Schach. Nun fehlt Schwarz ein Verteidiger für e5.} Nxd8
-        Nxe5 {Ein gesunder Mehrbauer: Der Springer c6 musste zurückschlagen und deckt e5 nicht mehr.} f6
+        Nxe5 {Ein gesunder Mehrbauer: Der Springer hat auf d8 geschlagen und deckt e5 nicht mehr. Nimmt Schwarz mit dem König, lass e5 stehen.} f6
         Nf3 {Zurück in Sicherheit. Der Mehrbauer bleibt.} Bd7
         Nc3 {In Ruhe weiter entwickeln. Mit einem Bauern mehr hast du es nicht eilig.}`,
     },
@@ -112,7 +112,7 @@ export const schottisch: OpeningDef = {
       id: 'sco-10', name: 'Gegen Sizilianisch mit 2…d5', section: 'anti', when: 'Schwarz greift nach 2. c3 sofort deinen Bauern e4 an.',
       moves: `e4 c5 c3 d5
         exd5 {Tauschen. Die schwarze Dame muss früh heraus.} Qxd5
-        d4 {Du kannst die Mitte besetzen, weil dein Bauer c3 das Feld c3 deckt und hilft.} Nf6
+        d4 {Du kannst die Mitte besetzen, weil dein Bauer auf c3 den Bauern auf d4 deckt.} Nf6
         Nf3 {Entwickeln und d4 decken.} e6
         Bd3 {Der Läufer blickt Richtung Königsflügel.} Nc6
         O-O {Du bist fertig für das Mittelspiel.}`,

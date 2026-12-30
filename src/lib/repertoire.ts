@@ -65,14 +65,15 @@ export function buildSteps(moves: { san: string; why?: string }[], color: Color)
 const whyKey = (s: Step) => `${s.key}|${s.san}`
 
 /** Erklärungen gelten je Stellung und Zug; fehlende werden aus anderen Varianten derselben Eröffnung übernommen. */
-function shareWhy(lines: Line[]) {
+function shareWhy(lines: Line[], more: Step[]) {
   const map = new Map<string, string>()
-  for (const l of lines) for (const s of l.steps) if (s.why && !map.has(whyKey(s))) map.set(whyKey(s), s.why)
+  for (const s of [...lines.flatMap((l) => l.steps), ...more]) if (s.why && !map.has(whyKey(s))) map.set(whyKey(s), s.why)
   for (const l of lines) for (const s of l.steps) if (!s.why) s.why = map.get(whyKey(s)) ?? ''
 }
 
 export function openingLines(o: OpeningDef, user: UserLine[] = []): Line[] {
   const mine = new Map(user.filter((u) => u.openingId === o.id).map((u) => [u.id, u]))
+  const changed = new Set(mine.keys())
   const lines: Line[] = []
   for (const l of o.lines) {
     const u = mine.get(l.id)
@@ -85,7 +86,8 @@ export function openingLines(o: OpeningDef, user: UserLine[] = []): Line[] {
   }
   for (const u of mine.values())
     if (!u.hidden && !u.override) lines.push({ id: u.id, openingId: o.id, color: o.color, name: u.name, section: 'eigene', when: 'Deine eigene Variante.', gambit: true, custom: true, steps: buildSteps(u.moves, o.color) })
-  shareWhy(lines)
+  // Auch aus entfernten und geänderten Varianten: Oft stehen die Erklärungen nur in der ersten.
+  shareWhy(lines, o.lines.filter((l) => changed.has(l.id)).flatMap((l) => buildSteps(parseMoves(l.moves), o.color)))
   return lines
 }
 

@@ -67,7 +67,7 @@ export default function AnalysisBoard() {
     <BoardLayout
       top={
         <>
-          <BackLink to="/spielen" />
+          <BackLink to={params.get('partie') ? `/partien/${encodeURIComponent(params.get('partie')!)}/durchgehen?zug=${Number(params.get('zug')) || 0}` : '/spielen'} />
           <h1 className="flex-1 text-lg font-bold">Analysebrett</h1>
           <Button variant="ghost" onClick={() => setOrientation(orientation === 'w' ? 'b' : 'w')}>Drehen</Button>
         </>

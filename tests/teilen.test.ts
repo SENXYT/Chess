@@ -55,7 +55,14 @@ describe('Geteilter Link von Chess.com', () => {
     await expect(paste(DE)).rejects.toThrow('noch nicht heraus')
     expect(await db.games.count()).toBe(0)
   })
+  it('findet ältere Partien auch bei Spielern mit Fernpartien, die viel kleinere Nummern haben', async () => {
+    const daily = { ...row(870, 'bert-8', 'x'), url: 'https://www.chess.com/game/daily/870' }
+    serve({ 'bert-8 2026/12': [daily, row(9500, 'bert-8', 'x')], 'bert-8 2026/11': [row(9007, 'bert-8', 'Clara')] })
+    expect((await paste('https://www.chess.com/game/9007')).ids).toEqual(['chesscom:9007'])
+  })
   it('sagt klar, was fehlt', async () => {
+    serve({ 'anna_08 2026/12': '<html>Fehler</html>' })
+    await expect(paste(DE)).rejects.toThrow('nicht vollständig an')
     serve({ 'anna_08 2026/12': 404 })
     await expect(paste('Hallo')).rejects.toThrow('noch keine Partie kopiert')
     await expect(paste('https://lichess.org/abcdefgh')).rejects.toThrow('Diesen Link kennt die App nicht')
