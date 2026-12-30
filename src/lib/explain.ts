@@ -1,6 +1,7 @@
 import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, uciOf, type Color, type Move, type PieceSymbol, type Square } from './chess'
 import { missedShortMate, type Score } from './eval'
 import { captureGain, discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, mateInOne, winningCaptures, withTurn } from './facts'
+import { quietGood, quietWeak } from './quiet'
 import { cap, inline, list, moveWords, pieceOf, pron, withPiece } from './words'
 
 export interface ExplainInput {
@@ -214,6 +215,11 @@ export function explainMistake(x: ExplainInput): Explanation {
     if (diff >= 1) text.push(`Mit dem besseren Zug ${mover === me ? 'hättest du' : 'hätte der Gegner'} einige Züge später ${worth(diff)} mehr.`)
     else clear = false
   } else if (!solid) clear = false
+  // 7. Kein Matt und kein Material: ein kleinerer Grund, der sich trotzdem nachzählen lässt
+  if (!text.length) {
+    const small = quietWeak(played, x.bestPv, x.replyPv, me, cpOf(x.before) - cpOf(x.after))
+    if (small) text.push(small)
+  }
   return { motifs: [...motifs], text, clear }
 }
 
@@ -268,6 +274,8 @@ export function explainGood(fen: string, pv: string[], score: Score | null = nul
     if ((m.piece === 'n' || m.piece === 'b') && m.from[1] === home) out.push(`Der Zug bringt ${pieceOf(m.piece, mover, me, 'akk')} ins Spiel. In der Eröffnung sollen alle Figuren schnell heraus.`)
     else if (m.piece === 'p' && /^[de][45]$/.test(m.to)) out.push('Der Bauer nimmt Platz in der Mitte ein. Von dort kommen die Figuren leichter ins Spiel.')
   }
+  const quiet = !strict && !out.length ? quietGood(m, me) : null
+  if (quiet) out.push(quiet)
   if (!strict && !out.length && m.san.endsWith('+')) out.push('Der Zug gibt Schach. Die andere Seite muss sofort reagieren.')
   return [...new Set(out)].slice(0, 3)
 }

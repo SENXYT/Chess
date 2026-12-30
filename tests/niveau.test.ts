@@ -26,7 +26,7 @@ describe('Zugarten nach Spielstärke', () => {
   // Stellung aus einer Rückmeldung: Springer schlägt g5, der Gegner greift die Dame an. Kein Material weg, nur der Vorteil.
   const fen = '2rqkbr1/1Q1bpp1p/p1n2n2/3p2p1/3P1B2/2PB1N2/PP3PPP/RN3RK1 w - - 0 11'
   const e = (x: number, pv: string[]): PlyEval => ({ ...cp(x), best: pv[0]!, pv, alts: [] })
-  it('ohne handfesten Grund ist es unter 1400 nur ungenau, und der Satz sagt schlicht, was sich ändert', () => {
+  it('ohne handfesten Grund ist es unter 1400 nur ungenau, und der Satz nennt den kleineren Grund', () => {
     const moves = playMoves(fen, ['Nxg5'])
     const evals = [e(200, ['f4g3', 'f6h5']), e(-60, ['c6a5', 'b7a6'])]
     const g = { id: 'x', myColor: 'w', startFen: fen, moves: ['Nxg5'], evals } as unknown as GameRow
@@ -34,7 +34,7 @@ describe('Zugarten nach Spielstärke', () => {
     expect(at(500).classes).toEqual(['inaccuracy'])
     expect(at(2000).classes[0]).toBe('blunder')
     expect(at(500).moments).toEqual([])
-    expect(gameComment({ ...g, report: at(500) }, moves, 0).why).toEqual(['Vorher standest du etwas besser, jetzt steht es gleich.'])
+    expect(gameComment({ ...g, report: at(500) }, moves, 0).why).toEqual(['Der Gegner antwortet: Springer nach a5. Das greift deine Dame auf b7 an, und sie muss gleich wieder ziehen.'])
   })
   it('sagt aus Sicht des Lesers, wie sich die Lage ändert', () => {
     expect(standing(cp(0), cp(-400))).toBe('Vorher stand es gleich, jetzt stehst du klar schlechter.')

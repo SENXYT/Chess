@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Geändert:** Bei ungenauen Zügen sagt der Coach jetzt viel öfter, woran es lag, zum Beispiel: Der Gegner greift deinen Springer an, und er muss gleich wieder ziehen. Bisher stand dort oft nur, dass du etwas schlechter stehst. (#34)
+- **Neu:** Auch bei ruhigen guten Zügen steht öfter dabei, was sie bringen, etwa eine offene Linie für den Turm. (#34)
 - **Neu:** Hast du eine Partie bei Chess.com ausgewertet, zeigt die App genau die Genauigkeit von dort. Das gilt auch für ältere Partien und wenn du erst später auswertest. (#33)
 - **Geändert:** Für alle anderen Partien schätzt die App die Genauigkeit und schreibt das dazu. Die Schätzung liegt jetzt näher an Chess.com, vor allem bei Partien, die lange vor dem Ende entschieden waren. (#33)
 - **Geändert:** Ist eine Partie schon entschieden, heißt in der Analyse nicht mehr fast jeder Zug „Bester Zug“. Jetzt zählt auch, ob es schneller oder klarer gegangen wäre. Übersiehst du ein Matt in einem oder zwei Zügen, steht dort mindestens „Ungenau“ und welches Matt es war. Deine alten Partien werden von selbst neu eingestuft. (#32)
