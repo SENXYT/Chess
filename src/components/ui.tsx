@@ -112,10 +112,10 @@ export function Note({ tone, title, icon, children }: { tone: Tone; title: strin
   )
 }
 
-/** Brett + Aufgabe + Bedienfeld. Am Handy steht das Brett oben und bewegt sich nie, am PC links und alles andere rechts. */
+/** Brett + Aufgabe + Bedienfeld. Am Handy steht das Brett oben und bewegt sich nie, am PC links und alles andere rechts. Am iPad im Hochformat ist es etwas kleiner, damit der Text darunter Platz hat. */
 export function BoardLayout({ top, task, board, children }: { top?: ReactNode; /** steht direkt unter dem Brett */ task?: ReactNode; board: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col has-[[data-actions]]:min-h-dvh lg:grid lg:min-h-0! lg:grid-cols-[minmax(0,min(calc(100dvh-9rem),42rem))_minmax(18rem,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:px-8 lg:py-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col has-[[data-actions]]:min-h-dvh sm:max-lg:max-w-[max(24rem,calc(100dvh-27rem))] lg:grid lg:min-h-0! lg:grid-cols-[minmax(0,min(calc(100dvh-9rem),42rem))_minmax(18rem,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:px-8 lg:py-4">
       <div className={`flex min-h-15 shrink-0 items-center gap-2 px-4 py-2 lg:col-start-1 lg:px-0 ${top ? '' : 'hidden lg:flex'}`}>{top}</div>
       <div className="shrink-0 lg:col-start-1 lg:row-start-2">{board}</div>
       <div className="flex flex-1 flex-col gap-3.5 px-6 pb-5 pt-4 lg:col-start-2 lg:gap-4 lg:row-start-2 lg:px-0 lg:pt-0">

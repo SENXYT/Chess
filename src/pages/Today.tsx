@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { AnalysisStatus } from '../components/AnalysisStatus'
 import { CoachPicker, CoachSays, useCoach } from '../components/Coach'
-import { Crop } from '../components/Crop'
+import { Crop, TallCrop } from '../components/Crop'
 import { KontoHint } from '../components/KontoStatus'
 import { Button, LinkButton, Loading } from '../components/ui'
 import { useDay } from '../components/useDay'
@@ -66,7 +66,7 @@ export default function Today() {
       {picture && (
         <>
           <div className="lg:hidden"><Crop picture={picture} cols={5} rows={long ? 3 : 4} /></div>
-          <div className="sticky top-0 hidden h-dvh overflow-hidden lg:block"><Crop picture={picture} cols={5} rows={5} className="h-full! w-auto!" /></div>
+          <div className="sticky top-0 hidden h-dvh overflow-hidden lg:block"><TallCrop picture={picture} /></div>
         </>
       )}
       <div className="mx-auto w-full max-w-md px-6 pb-8 pt-5 lg:mx-0 lg:max-w-none lg:px-12 lg:pt-32">

@@ -39,3 +39,15 @@ export function busiest(fen: string, cols: number, rows: number, side: Color = '
     }
   return best
 }
+
+/**
+ * Ausschnitt für einen Platz, der `ratio`-mal so hoch wie breit ist. Eine angeschnittene Reihe füllt den Rest auf.
+ * `bottom` = unten bündig, weil die wichtigen Felder am unteren Rand liegen.
+ */
+export function tall(fen: string, cols: number, ratio: number, side: Color, focus: string[]): { view: [number, number]; rows: number; bottom: boolean } {
+  const whole = Math.max(1, Math.min(8, Math.floor(cols * ratio + 0.01)))
+  const v = busiest(fen, cols, whole, side, focus)
+  if (cols * ratio <= whole + 0.01 || whole === 8) return { view: [v.x, v.y], rows: whole, bottom: false }
+  const bottom = v.y + whole >= 8
+  return { view: [v.x, bottom ? v.y - 1 : v.y], rows: whole + 1, bottom }
+}
