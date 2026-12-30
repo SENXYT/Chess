@@ -1,13 +1,35 @@
 import type { Picture } from '../data/bilder'
 import { longColor } from '../lib/chess'
-import { at, busiest, placed, type View } from '../lib/crop'
+import { useEffect, useState } from 'react'
+import { at, busiest, placed, tall, type View } from '../lib/crop'
 
 const ROLE: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
+
+/** Wichtige Felder eines Bilds: Sie sollen im Ausschnitt zu sehen sein. */
+const important = (p: Picture) => [...(p.arrows ?? []).flatMap((a) => [a.from, a.to]), ...(p.marks ?? []), ...(p.focus ?? [])]
+
+/** Bild über die ganze Höhe neben dem Text. Am iPad ist der Platz schmaler als hoch: Dann kommen Reihen dazu, damit seitlich nichts abgeschnitten wird. */
+export function TallCrop({ picture: p, cols = 5 }: { picture: Picture; cols?: number }) {
+  const [box, setBox] = useState<HTMLElement | null>(null)
+  const [ratio, setRatio] = useState(1)
+  useEffect(() => {
+    if (!box) return
+    const o = new ResizeObserver(() => box.clientWidth && setRatio(box.clientHeight / box.clientWidth))
+    o.observe(box)
+    return () => o.disconnect()
+  }, [box])
+  const { view, rows, bottom } = tall(p.fen, cols, ratio, p.side ?? 'w', important(p))
+  return (
+    <div ref={setBox} className={`flex h-full flex-col overflow-hidden ${bottom ? 'justify-end' : ''}`}>
+      <Crop picture={p} view={view} cols={cols} rows={rows} className="shrink-0" />
+    </div>
+  )
+}
 
 /** Ausschnitt einer echten Stellung als Bild. Nimmt Brettfarbe und Figuren aus den Einstellungen. */
 export function Crop({ picture: p, view, cols = 4, rows = 3, className = '' }: { picture: Picture; /** ohne Angabe: dort, wo am meisten los ist */ view?: [x: number, y: number]; cols?: number; rows?: number; className?: string }) {
   const side = p.side ?? 'w'
-  const v: View = view ? { x: view[0], y: view[1], cols, rows } : busiest(p.fen, cols, rows, side, [...(p.arrows ?? []).flatMap((a) => [a.from, a.to]), ...(p.marks ?? []), ...(p.focus ?? [])])
+  const v: View = view ? { x: view[0], y: view[1], cols, rows } : busiest(p.fen, cols, rows, side, important(p))
   const box = (x: number, y: number) => ({ left: `${((x - v.x) / cols) * 100}%`, top: `${((y - v.y) / rows) * 100}%`, width: `${100 / cols}%`, height: `${100 / rows}%` })
   const inside = (q: { x: number; y: number }) => q.x >= v.x && q.x < v.x + cols && q.y >= v.y && q.y < v.y + rows
   const dark = Array.from({ length: cols * rows }, (_, i) => [i % cols, Math.floor(i / cols)] as const).filter(([x, y]) => (x + y + v.x + v.y) % 2).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join('')

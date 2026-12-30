@@ -134,3 +134,28 @@ test('Das Menü steht auf allen Seiten an derselben Stelle', async ({ page }, in
     expect(await places()).toEqual(first)
   }
 })
+
+test('iPad: Der Text unter dem Brett verschwindet nicht hinter den Knöpfen, das Bild auf Heute ist nicht angeschnitten', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop')
+  await page.setViewportSize({ width: 820, height: 1106 }) // hochkant, mit der Leiste von Safari
+  await page.goto('./#/start')
+  await page.getByRole('button', { name: 'Ohne Aufgaben beginnen' }).click()
+  await expect(page.getByText('Alles bereit')).toBeVisible()
+  await page.goto('./#/spielen')
+  await page.getByRole('radio', { name: 'Weiß' }).click()
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await move(page, 'e2e4')
+  const talk = page.getByText(/^Ich: /)
+  await expect(talk).toBeVisible({ timeout: 20_000 })
+  const text = (await talk.boundingBox())!, tip = (await page.getByRole('button', { name: 'Tipp', exact: true }).boundingBox())!
+  expect(text.y + text.height).toBeLessThan(tip.y)
+
+  await page.setViewportSize({ width: 1180, height: 820 }) // quer
+  await page.goto('./#/')
+  const picture = page.locator('.crop:visible').first()
+  await expect(picture).toBeVisible()
+  await expect.poll(async () => {
+    const pic = (await picture.boundingBox())!, box = (await picture.locator('..').boundingBox())!
+    return pic.width <= box.width + 1 && pic.height >= box.height - 1
+  }).toBe(true)
+})
