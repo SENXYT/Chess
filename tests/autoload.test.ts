@@ -142,3 +142,31 @@ describe('Automatisch laden', () => {
     expect(checkedText({ user: 'bert', at, added: 0 }, at + 86_400_000)).toBe('Zuletzt geprüft am 28. Dezember um 14:05 Uhr: keine neuen Partien.')
   })
 })
+
+describe('Genauigkeit von Chess.com', () => {
+  const link = (n: number, d: string) => pgn('Chess.com', d).replace('[White', `[Link "https://www.chess.com/game/live/${n}"]\n[White`)
+  const sec = (d: string) => Date.parse(`${d}T12:00:00Z`) / 1000
+  const row = (n: number, d: string, acc?: [number, number]) => ({ url: `https://www.chess.com/game/live/${n}`, pgn: link(n, d.replace(/-/g, '.')), rules: 'chess', end_time: sec(d), ...(acc ? { accuracies: { white: acc[0], black: acc[1] } } : {}) })
+
+  it('kommt mit der Partie, wird später nachgetragen und einmal auch für alte Partien', async () => {
+    await saveSettings({ chesscomUser: 'Bert' })
+    const months: Record<string, unknown[]> = { '2026/08': [row(1, '2026-08-03')], '2026/12': [row(2, '2026-12-05', [71.2, 64.8]), row(3, '2026-12-20')] }
+    const base = 'https://api.chess.com/pub/player/bert/games'
+    answer((url) => Response.json(url.endsWith('archives') ? { archives: Object.keys(months).map((m) => `${base}/${m}`) } : { games: months[url.slice(base.length + 1)] ?? [] }))
+    const acc = async (n: number) => (await db.games.get(`chesscom:${n}`))?.chesscomAccuracy
+    await checkGames()
+    expect([await acc(1), await acc(2), await acc(3)]).toEqual([undefined, { w: 71.2, b: 64.8 }, undefined])
+    // Danach dort ausgewertet: die neue Partie und eine, die weiter zurückliegt
+    months['2026/12'] = [row(2, '2026-12-05', [71.2, 64.8]), row(3, '2026-12-20', [80, 90.5])]
+    months['2026/08'] = [row(1, '2026-08-03', [55, 66])]
+    await checkGames(true)
+    expect([await acc(1), await acc(3)]).toEqual([undefined, { w: 80, b: 90.5 }])
+    // Wer die App schon länger nutzt, bekommt die alten Werte einmal nachgetragen
+    await db.kv.delete(AUTOLOAD_KEY)
+    await checkGames(true)
+    expect(await acc(1)).toEqual({ w: 55, b: 66 })
+    calls = []
+    await checkGames(true)
+    expect(calls).toEqual([`${base}/2026/12`])
+  })
+})

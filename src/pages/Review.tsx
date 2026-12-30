@@ -11,7 +11,7 @@ import { useKeys } from '../components/useKeys'
 import { useRefutation } from '../components/useRefutation'
 import { practiceLink, useTheoryOf } from '../components/Theorie'
 import { Actions, CloseButton, BoardLayout, Button, LinkButton, Loading, Panel, type Tone } from '../components/ui'
-import { gameMoves, mistakesOf, queueGames } from '../lib/analysis'
+import { gameAccuracy, gameMoves, mistakesOf, queueGames } from '../lib/analysis'
 import { START_FEN, tryMove, uciOf, type Move } from '../lib/chess'
 import { gameComment, barValue, improvedAccuracy, withoutSolution } from '../lib/comment'
 import { logTime } from '../lib/days'
@@ -177,8 +177,9 @@ export default function Review() {
   if (ended) {
     const lesson = lessonOf(report)
     const errors = stops.filter((x) => x.kind === 'fehler').length
-    const better = improvedAccuracy(report, moves, me, improved)
-    const gain = Math.round(better) > Math.round(report.accuracy)
+    const acc = gameAccuracy({ ...g, report }).mine
+    const better = Math.min(100, acc + improvedAccuracy(report, g.evals, moves, me, improved) - report.accuracy)
+    const gain = Math.round(better) > Math.round(acc)
     board = <Board fen={fen} orientation={me} lastMove={cur ? [cur.from, cur.to] : null} />
     body = (
       <>
@@ -186,7 +187,7 @@ export default function Review() {
           {improved.size > 0 && errors > 0 && <p>{improved.size >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${improved.size} von ${errors} besseren Zügen selbst gefunden.`}</p>}
         </CoachSays>
         <dl className={`grid border-t border-line pt-5 ${gain ? 'grid-cols-2' : ''}`}>
-          <div><dd className="text-4xl font-bold tabular-nums">{Math.round(report.accuracy)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
+          <div><dd className="text-4xl font-bold tabular-nums">{Math.round(acc)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
           {gain && <div className="pl-2"><dd className="text-4xl font-bold tabular-nums text-good">{Math.round(better)} %</dd><dt className="text-sm text-muted">mit deinen besseren Zügen</dt></div>}
         </dl>
         {lesson && (

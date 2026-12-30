@@ -4,7 +4,7 @@
  */
 import { tryMove, uciOf, type Color, type Move } from './chess'
 import type { GameReport, GameRow, MoveClass, PlyEval, Puzzle } from './db'
-import { accuracyOf, classify, describeScore, forColor, isErrorClass, scoreOf, winPercent, type Score } from './eval'
+import { accuracyOf, classify, describeScore, forColor, isErrorClass, moveWeight, scoreOf, winPercent, type Score } from './eval'
 import { explainGood, explainMistake, givesAway } from './explain'
 import { threatMoves } from './facts'
 import { levelWin } from './niveau'
@@ -88,8 +88,9 @@ export function barValue(e: PlyEval): BarValue {
 }
 
 /** Genauigkeit, wenn die selbst verbesserten Züge (Index) von Anfang an gespielt worden wären. */
-export function improvedAccuracy(r: Pick<GameReport, 'classes' | 'losses'>, moves: Move[], me: Color, improved: ReadonlySet<number>): number {
-  return accuracyOf(moves.flatMap((m, i) => (m.color !== me ? [] : [improved.has(i) || r.classes[i] === 'book' ? 0 : r.losses[i]!])))
+export function improvedAccuracy(r: Pick<GameReport, 'classes' | 'losses'>, evals: PlyEval[], moves: Move[], me: Color, improved: ReadonlySet<number>): number {
+  const own = moves.flatMap((m, i) => (m.color === me ? [i] : []))
+  return accuracyOf(own.map((i) => (improved.has(i) || r.classes[i] === 'book' ? 0 : r.losses[i]!)), own.map((i) => moveWeight(evals[i]!)))
 }
 
 // ---- Gegen den Coach spielen ----

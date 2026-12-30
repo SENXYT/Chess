@@ -1,7 +1,7 @@
 import { Chess, playMoves, posKey, START_FEN, turnOf, uciOf, type Move } from './chess'
 import { db, type GameReport, type GameRow, type MistakeData, type MoveClass, type PlyEval } from './db'
 import { engine, type EngineResult, type UciEngine } from './engine'
-import { accuracyOf, classify, forColor, isErrorClass, lichessAccuracy, scoreOf, winPercent, type Score } from './eval'
+import { accuracyOf, classify, forColor, isErrorClass, lichessAccuracy, moveWeight, scoreOf, winPercent, type Score } from './eval'
 import { explainMistake, givesAway } from './explain'
 import { OPENINGS } from '../data/openings'
 import { loadNames } from './opening-names'
@@ -12,7 +12,7 @@ import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 6
+export const REPORT_VERSION = 7
 
 /** Unter dieser Wertung zählt ein Zug nur als Fehler, wenn sich zeigen lässt, was er kostet. */
 const CLEAR_BELOW = 1400
@@ -97,8 +97,9 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
   const losses: number[] = []
   /** Verlust nach Spielstärke: danach richtet sich die Zugart */
   const own: number[] = []
-  const mine: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
-  const theirs: number[] = []
+  type Counted = { loss: number; weight: number }
+  const mine: Record<Phase, Counted[]> = { opening: [], middlegame: [], endgame: [] }
+  const theirs: Counted[] = []
   const moments: GameReport['moments'] = []
   moves.forEach((m, i) => {
     const before = forColor(scoreOf(evals[i]!), m.color)
@@ -115,7 +116,7 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
     own.push(felt)
     classes.push(cls)
     losses.push(loss)
-    const counted = cls === 'book' ? 0 : loss
+    const counted = { loss: cls === 'book' ? 0 : loss, weight: moveWeight(evals[i]!) }
     if (m.color !== g.myColor) return theirs.push(counted)
     mine[phaseOf(m.before, i)].push(counted)
     if (x && isErrorClass(cls)) {
@@ -125,19 +126,27 @@ export function buildReport(g: GameRow, moves: Move[], evals: PlyEval[], lines: 
   const mineOnly = classes.filter((_, i) => moves[i]!.color === g.myColor)
   const of = (c: 'w' | 'b') => losses.filter((_, i) => moves[i]!.color === c)
   const count = (c: MoveClass) => mineOnly.filter((x) => x === c).length
-  const acc = (xs: number[]) => (xs.length >= 3 ? accuracyOf(xs) : null)
+  const total = (xs: Counted[]) => accuracyOf(xs.map((x) => x.loss), xs.map((x) => x.weight))
+  const acc = (xs: Counted[]) => (xs.length >= 3 ? total(xs) : null)
   const li = lichessAccuracy(evals.map((e) => winPercent(scoreOf(e))), moves[0]?.color ?? 'w')
   return {
     v: REPORT_VERSION, level,
     elo: { mine: gameElo(of(g.myColor), level), opponent: gameElo(of(g.myColor === 'w' ? 'b' : 'w'), (g.myColor === 'w' ? g.blackElo : g.whiteElo) ?? level) },
     classes, losses,
-    accuracy: accuracyOf([...mine.opening, ...mine.middlegame, ...mine.endgame]),
+    accuracy: total([...mine.opening, ...mine.middlegame, ...mine.endgame]),
     opponentAccuracy: acc(theirs),
     lichess: { mine: li[g.myColor], opponent: li[g.myColor === 'w' ? 'b' : 'w'] },
     phaseAccuracy: { opening: acc(mine.opening), middlegame: acc(mine.middlegame), endgame: acc(mine.endgame) },
     blunders: count('blunder'), mistakes: count('mistake') + count('miss'), inaccuracies: count('inaccuracy'),
     moments, leftBookAt: left.leftBookAt, bookExpected: left.bookExpected, openingId: rep.openingId,
   }
+}
+
+/** Genauigkeit einer Partie: der echte Wert von Chess.com, wenn es ihn gibt, sonst unsere Schätzung */
+export function gameAccuracy(g: Pick<GameRow, 'myColor' | 'chesscomAccuracy'> & { report: Pick<GameReport, 'accuracy' | 'opponentAccuracy'> }): { mine: number; opponent: number | null; real: boolean } {
+  const c = g.chesscomAccuracy
+  if (c) return { mine: c[g.myColor], opponent: c[g.myColor === 'w' ? 'b' : 'w'], real: true }
+  return { mine: g.report.accuracy, opponent: g.report.opponentAccuracy ?? null, real: false }
 }
 
 /** Übungen aus eigenen Fehlern: Stellung davor, bessere Züge, Begründung. */

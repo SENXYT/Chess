@@ -3,6 +3,8 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Neu:** Hast du eine Partie bei Chess.com ausgewertet, zeigt die App genau die Genauigkeit von dort. Das gilt auch für ältere Partien und wenn du erst später auswertest. (#33)
+- **Geändert:** Für alle anderen Partien schätzt die App die Genauigkeit und schreibt das dazu. Die Schätzung liegt jetzt näher an Chess.com, vor allem bei Partien, die lange vor dem Ende entschieden waren. (#33)
 - **Geändert:** Ist eine Partie schon entschieden, heißt in der Analyse nicht mehr fast jeder Zug „Bester Zug“. Jetzt zählt auch, ob es schneller oder klarer gegangen wäre. Übersiehst du ein Matt in einem oder zwei Zügen, steht dort mindestens „Ungenau“ und welches Matt es war. Deine alten Partien werden von selbst neu eingestuft. (#32)
 
 ## 29. Dezember 2026

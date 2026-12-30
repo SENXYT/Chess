@@ -94,6 +94,8 @@ export interface GameRow {
   state: AnalysisState
   evals: PlyEval[]
   report?: GameReport
+  /** Genauigkeit von Chess.com selbst, sobald die Partie dort ausgewertet wurde. Lesen über `gameAccuracy`. */
+  chesscomAccuracy?: { w: number; b: number }
   /** Wann die Partie zuletzt mit dem Coach durchgegangen wurde */
   reviewedAt?: number
 }
