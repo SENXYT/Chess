@@ -39,14 +39,14 @@ export const ENDGAMES: EndgameDef[] = [
   {
     id: 'quadratregel', name: 'Quadratregel', stage: 1,
     explain: [
-      'Kann der König einen freien Bauern noch einholen? Denk dir ein Quadrat vom Bauern bis zur letzten Reihe und genauso weit zur Seite.',
-      'Steht der König in diesem Quadrat oder kommt er mit seinem Zug hinein, holt er den Bauern ein.',
-      'Steht er außerhalb, läuft der Bauer allein durch.',
+      'Ein Bauer läuft allein los und will zur Dame werden. Holt der andere König ihn noch ein? Das zeigt dir das Quadrat: Es reicht vom Bauern bis zur letzten Reihe und ist genauso breit wie hoch.',
+      'Steht der König im Quadrat oder kommt er mit seinem Zug hinein, holt er den Bauern ein. Sonst läuft der Bauer durch.',
+      'Mit jedem Schritt des Bauern wird das Quadrat kleiner. Willst du ihn einholen, zieh den König schräg auf die letzte Reihe zu, immer näher an den Bauern.',
     ],
     positions: [
       { fen: '8/8/8/7k/P7/8/8/K7 w - - 0 1', me: 'w', goal: 'win', task: 'Der König steht außerhalb des Quadrats. Lauf mit dem Bauern und setze danach matt.' },
       { fen: '8/8/8/8/P4k2/8/8/7K b - - 0 1', me: 'b', goal: 'draw', task: 'Du kommst noch ins Quadrat. Hol den Bauern ein.' },
-      { fen: '8/8/8/2k5/6P1/8/8/7K b - - 0 1', me: 'b', goal: 'draw', task: 'Hol den Bauern ein.' },
+      { fen: '8/8/8/2k5/6P1/8/8/K7 b - - 0 1', me: 'b', goal: 'draw', task: 'Hol den Bauern ein.' },
     ],
   },
   {

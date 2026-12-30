@@ -26,13 +26,15 @@ interface Params {
   seeDirect: number
   /** Wahrscheinlichkeit, eine starke eigene Gelegenheit zu übersehen */
   miss: number
+  /** Wahrscheinlichkeit, ein Matt in einem Zug zu sehen (Spieler unter 700 finden es in echten Partien in gut der Hälfte der Fälle) */
+  mate: number
 }
 const TABLE: [number, Params][] = [
-  [300, { temp: 9, see: 0.25, seeDirect: 0.62, miss: 0.55 }],
-  [500, { temp: 6.5, see: 0.42, seeDirect: 0.78, miss: 0.4 }],
-  [700, { temp: 5, see: 0.58, seeDirect: 0.87, miss: 0.28 }],
-  [900, { temp: 4, see: 0.72, seeDirect: 0.93, miss: 0.18 }],
-  [1100, { temp: 3.2, see: 0.84, seeDirect: 0.97, miss: 0.1 }],
+  [300, { temp: 9, see: 0.25, seeDirect: 0.62, miss: 0.55, mate: 0.45 }],
+  [500, { temp: 6.5, see: 0.42, seeDirect: 0.78, miss: 0.4, mate: 0.55 }],
+  [700, { temp: 5, see: 0.58, seeDirect: 0.87, miss: 0.28, mate: 0.65 }],
+  [900, { temp: 4, see: 0.72, seeDirect: 0.93, miss: 0.18, mate: 0.75 }],
+  [1100, { temp: 3.2, see: 0.84, seeDirect: 0.97, miss: 0.1, mate: 0.85 }],
 ]
 export function paramsFor(elo: number): Params {
   let p = TABLE[0]![1]
@@ -68,8 +70,13 @@ export function pickHuman(fen: string, lines: EngineLine[], elo: number, last: M
   const cands = lines
     .map((l) => ({ l, m: tryMove(fen, l.pv[0]!) }))
     .filter((c): c is { l: EngineLine; m: Move } => c.m !== null)
-    .map((c) => ({ ...c, win: winPercent(c.l) }))
+    // Fast jeder nimmt die Dame. Sonst wären die vier Umwandlungen vier gleich gute Züge.
+    .filter((c) => !c.m.promotion || c.m.promotion === 'q' || c.m.san.endsWith('#'))
+    // Ein nahes Matt ist mehr wert als ein fernes, sonst zieht er in gewonnenen Stellungen nur hin und her.
+    .map((c) => ({ ...c, win: c.l.mate !== null && c.l.mate > 0 ? 100 + Math.max(0, 20 - c.l.mate) * 1.5 : winPercent(c.l) }))
   if (!cands.length) return lines[0]!.pv[0]!
+  const mate = cands.find((c) => c.m.san.endsWith('#'))
+  if (mate && random() < p.mate) return mate.l.pv[0]!
   const best = Math.max(...cands.map((c) => c.win))
   const second = [...cands].sort((a, b) => b.win - a.win)[1]?.win ?? best
   const recapture = (m: Move) => !!last?.captured && m.captured !== undefined && m.to === last.to

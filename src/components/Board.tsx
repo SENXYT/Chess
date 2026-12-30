@@ -21,7 +21,7 @@ interface Props {
   /** Felder antippen statt ziehen (z. B. hängende Figuren markieren) */
   onSquare?: (sq: Square) => void
   arrows?: Arrow[]
-  marks?: Record<string, 'good' | 'bad' | 'hint' | 'pre'>
+  marks?: Record<string, 'good' | 'bad' | 'hint' | 'pre' | 'zone'>
   /** Der andere ist am Zug, `movable` darf trotzdem schon ziehen (vorziehen) */
   onPremove?: (from: string, to: string) => void
   /** Rechtsklick oder Tippen auf ein Feld ohne eigene Figur: vorgezogene Züge verwerfen */
@@ -104,11 +104,7 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       draggable: { enabled: true, showGhost: true, autoDistance: true },
       movable: { free: false, showDests: true, rookCastle: true, events: { after: (o, d) => afterRef.current(o, d) } },
       events: {
-        select: (k) => {
-          cb.current.onSquare?.(k as Square)
-          const st = api.current?.state
-          if (st && !st.selected && longColorAt(st.pieces, k) !== st.movable.color) cb.current.onPremoveCancel?.()
-        },
+        select: (k) => cb.current.onSquare?.(k as Square),
         move: (_o, _d, captured) => play(captured ? 'capture' : 'move'),
       },
     })
@@ -135,6 +131,8 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
       if ('button' in e ? e.button !== 0 || e.shiftKey : e.touches.length > 1) return
       const st = api.current?.state
       const sq = at(e)
+      // Auf ein leeres Feld getippt, ohne dass eine Figur gewählt ist: Vorgezogenes verwerfen
+      if (st && sq && !st.selected && longColorAt(st.pieces, sq as Key) !== st.movable.color) cb.current.onPremoveCancel?.()
       if (!st?.selected || !sq || !(st.premovable.dests ?? st.movable.dests?.get(st.selected))?.includes(sq as Key)) return
       e.stopPropagation()
       if (e.cancelable) e.preventDefault()
@@ -147,6 +145,11 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     const stop = () => {
       target = null
       setAim(null)
+    }
+    // Das System bricht die Berührung ab, etwa bei einer Wischgeste: Sonst bliebe die Figur in der Luft hängen.
+    const cancel = () => {
+      stop()
+      if (api.current?.state.draggable.current) api.current.cancelMove()
     }
     const up = (e: MouseEvent | TouchEvent) => {
       if (!target) return
@@ -178,7 +181,7 @@ export function Board({ fen, orientation, movable = null, lastMove, onMove, onSq
     }
     document.addEventListener('mouseup', castle, { capture: true })
     document.addEventListener('touchend', castle, { capture: true, passive: false })
-    const doc = [['mousemove', move], ['touchmove', move], ['mouseup', up], ['touchend', up], ['touchcancel', stop]] as const
+    const doc = [['mousemove', move], ['touchmove', move], ['mouseup', up], ['touchend', up], ['touchcancel', cancel]] as const
     el.addEventListener('mousedown', down, { capture: true })
     el.addEventListener('touchstart', down, { capture: true, passive: false })
     doc.forEach(([n, f]) => document.addEventListener(n, f as EventListener))

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Chess, endState, posKey, START_FEN, tryMove, turnOf, uciOf, type Color, type Move } from '../lib/chess'
+import { Chess, endState, posKey, START_FEN, tryMove, turnOf, uciOf, type Color, type Move, type Square } from '../lib/chess'
 import { botMove } from '../lib/bot'
 import { asRival, liveComment, rivalTalk, type LiveComment } from '../lib/comment'
 import { logTime } from '../lib/days'
 import { engine, type EngineResult } from '../lib/engine'
 import { CLASS_INFO, forColor, negate, winPercent, type Score } from '../lib/eval'
 import { explainGood, explainMistake, givesAway } from '../lib/explain'
-import { threatMoves } from '../lib/facts'
+import { checkers, promotionThreats, threatMoves } from '../lib/facts'
 import { ownLevel } from '../lib/niveau'
 import { addPremove, playPremove, withPremoves, type Premove } from '../lib/premove'
 import { loadNames } from '../lib/opening-names'
@@ -43,16 +43,23 @@ interface Props {
   /** Bedienfeld nach dem Ende */
   after: React.ReactNode
   onExit: () => void
-  hint?: React.ReactNode
-  canUndo?: boolean
+  /** Aufgabe und Hilfe zur Stellung auf dem Brett */
+  hint?: React.ReactNode | ((fen: string, myTurn: boolean) => React.ReactNode)
+  /** Felder, die auf dem Brett hervorgehoben sind */
+  zone?: (fen: string) => Square[]
+  /** Tipp oder „Rückgängig“ benutzt */
+  onHelp?: () => void
   /** Nach so vielen eigenen Zügen gilt ein ausgeglichenes Endspiel als gehalten */
   drawAfter?: number
 }
 
-interface Warning { move: Move; said: LiveComment | null; text: string[]; reply: Move | null; pv: string[] }
-type Help = { kind: 'droht'; moves: Move[] } | { kind: 'tipp'; step: 1 | 2; move: Move; pv: string[] } | { kind: 'laden' }
+const EVEN: Score = { cp: 0, mate: null }
+const threats = (fen: string, me: Color): Move[] => [...threatMoves(fen, me).map((w) => w.move), ...promotionThreats(fen, me)]
 
-export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, rival = null, title, book, onBookMove, onProgress, onOver, after: ending, onExit, hint, canUndo = true, drawAfter }: Props) {
+interface Warning { move: Move; said: LiveComment | null; text: string[]; reply: Move | null; pv: string[] }
+type Help = { kind: 'droht'; moves: Move[] } | { kind: 'schach' } | { kind: 'tipp'; step: 1 | 2; move: Move; pv: string[] } | { kind: 'laden' }
+
+export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, rival = null, title, book, onBookMove, onProgress, onOver, after: ending, onExit, hint, zone, onHelp, drawAfter }: Props) {
   const [moves, setMoves] = useState<Move[]>(() => {
     const out: Move[] = []
     let f = startFen
@@ -207,12 +214,32 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
     push(m)
   }
 
+  /** Beendet dieser Zug die Partie unentschieden? Dann der Grund. */
+  const endsInDraw = (m: Move) => {
+    const c = new Chess(startFen)
+    for (const x of [...moves, m]) c.move(x.san)
+    const e = endState(c)
+    return e.result === '1/2-1/2' ? e.reason : null
+  }
+
   const onMove = async (m: Move) => {
     if ((!coach && !rival) || m.san.endsWith('#') || bookHere?.some((b) => b.mine && b.san === m.san)) return accept(m)
     setPending(m)
     let said: LiveComment | null = null
+    const draw = endsInDraw(m)
     try {
       const before = await (pre.current?.fen === fen ? pre.current.p : engine.analyse({ fen, nodes: 200_000 }))
+      if (draw) {
+        after.current = { fen: m.after, score: EVEN }
+        if (!alive.current || state.current.over) return
+        if (coach && before.lines[0] && winPercent(before.lines[0]) >= 65) {
+          setQueue([])
+          setWarning({ move: m, said, text: [draw === 'Patt' ? `Danach ${rival ? 'habe ich' : 'hat der Gegner'} keinen erlaubten Zug mehr und ${rival ? 'stehe' : 'steht'} nicht im Schach. Das heißt Patt, und die Partie ist unentschieden.` : `Danach ist die Partie sofort unentschieden: ${draw}.`, 'Du stehst besser und kannst noch gewinnen.'], reply: null, pv: [] })
+          play('bad')
+          return
+        }
+        return accept(m)
+      }
       const reply = await engine.analyse({ fen: m.after, nodes: 200_000 })
       if (!alive.current || state.current.over) return // inzwischen aufgegeben
       const b: Score | undefined = before.lines[0]
@@ -247,6 +274,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
 
   /** Erst nur die Figur zeigen, beim zweiten Mal den Zug mit Begründung. */
   const tip = async () => {
+    onHelp?.()
     if (help?.kind === 'tipp') return setHelp({ ...help, step: 2 })
     setHelp({ kind: 'laden' })
     try {
@@ -265,6 +293,7 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
   useKeys({ ArrowLeft: at > 0 ? () => lookAt(at - 1) : undefined, ArrowRight: look !== null ? () => lookAt(at + 1) : undefined })
 
   const undo = () => {
+    onHelp?.()
     let n = moves.length - 1
     while (n > 0 && turnOf(moves[n - 1]!.after) !== myColor) n--
     const next = moves.slice(0, Math.max(0, n))
@@ -278,13 +307,16 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
 
   const shown = pending ?? last
   const premarks = useMemo(() => (queue.length ? Object.fromEntries(queue.flatMap((p) => [[p.from, 'pre' as const], [p.to, 'pre' as const]])) : undefined), [queue])
+  const tipFrom = help?.kind === 'tipp' && help.step === 1 ? help.move.from : null
+  const marks = useMemo(() => (tipFrom || (zone && !over) ? { ...(zone && !over ? Object.fromEntries(zone(fen).map((x) => [x, 'zone' as const])) : {}), ...(tipFrom ? { [tipFrom]: 'hint' as const } : {}) } : undefined), [tipFrom, zone, fen, over])
   const won = over && (resigned ? false : end.result === (myColor === 'w' ? '1-0' : '0-1'))
   const arrows: Arrow[] = warning?.reply
     ? [{ from: warning.reply.from, to: warning.reply.to, color: 'red' }]
+    : help?.kind === 'schach' ? checkers(fen, myColor).map((x) => ({ ...x, color: 'red' as const }))
     : help?.kind === 'droht' ? help.moves.map((m) => ({ from: m.from, to: m.to, color: 'red' as const }))
     : help?.kind === 'tipp' ? (help.step === 2 ? [{ from: help.move.from, to: help.move.to, color: 'green' }] : [])
     : live && myTurn && !pending ? [
-        ...(s.liveThreats ? threatMoves(fen, myColor).map((w) => ({ from: w.move.from, to: w.move.to, color: 'red' as const })) : []),
+        ...(s.liveThreats ? threats(fen, myColor).map((m) => ({ from: m.from, to: m.to, color: 'red' as const })) : []),
         ...(s.liveTips && now?.fen === fen && now.best ? [{ from: now.best.slice(0, 2), to: now.best.slice(2, 4), color: 'green' as const }] : []),
       ] : []
   const name = rival ? coachById(rival).name : 'Computer'
@@ -303,8 +335,8 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
           )}
         </>
       }
-      task={live && s.liveBar ? <div className={look !== null ? 'invisible' : ''}><EvalBar score={now?.score ?? null} /></div> : undefined}
-      board={look !== null ? <Board fen={past?.after ?? startFen} orientation={myColor} lastMove={past ? [past.from, past.to] : null} /> : <Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={withPremoves(pending ? pending.after : fen, queue)} orientation={myColor} movable={waiting || (myTurn && !pending && !queue.length) ? myColor : null} onPremove={waiting ? (from, to) => setQueue((q) => addPremove(pending ? pending.after : fen, q, { from, to })) : undefined} onPremoveCancel={queue.length ? () => setQueue([]) : undefined} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={premarks ?? (help?.kind === 'tipp' && help.step === 1 ? { [help.move.from]: 'hint' } : undefined)} {...player.board} />}
+      task={live && s.liveBar ? <div className={look !== null ? 'invisible' : ''}><EvalBar score={draw ? EVEN : now?.score ?? null} /></div> : undefined}
+      board={look !== null ? <Board fen={past?.after ?? startFen} orientation={myColor} lastMove={past ? [past.from, past.to] : null} /> : <Board badge={live && s.liveFeedback && mine && !pending && last === mine.move ? { square: mine.move.to, cls: mine.cls } : undefined} fen={withPremoves(pending ? pending.after : fen, queue)} orientation={myColor} movable={waiting || (myTurn && !pending && !queue.length) ? myColor : null} onPremove={waiting ? (from, to) => setQueue((q) => addPremove(pending ? pending.after : fen, q, { from, to })) : undefined} onPremoveCancel={queue.length ? () => setQueue([]) : undefined} lastMove={shown ? [shown.from, shown.to] : null} onMove={onMove} arrows={arrows} marks={premarks ?? marks} {...player.board} />}
     >
       {moves.length > 0 && !warning && <MoveStrip moves={moves} ply={at} onSelect={lookAt} />}
       {look !== null && <p className="text-muted">{past ? `${past.color === myColor ? 'Du' : 'Gegner'}: ${moveWords(past)}` : 'So fing es an.'}</p>}
@@ -338,14 +370,15 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       )}
       {player.panel}
       {failed && !over && <Note tone="warn" title="Stockfish antwortet nicht">Verlasse die Partie und öffne sie wieder. Dein Stand ist gespeichert.</Note>}
-      {over && <CoachNote tone={won ? 'good' : draw ? 'info' : 'bad'} title={won ? 'Gewonnen' : draw ? 'Unentschieden' : 'Verloren'} line={rival ? null : won ? 'gewonnen' : draw ? 'remis' : 'verloren'} seed={moves.length}>{rival && <p>{won ? 'Du hast mich besiegt. Gut gespielt.' : draw ? 'Unentschieden. Wir waren gleich stark.' : 'Diesmal habe ich gewonnen.'}</p>}<p>{resigned ? 'Du hast aufgegeben.' : `${end.reason}.`}</p></CoachNote>}
+      {over && <CoachNote tone={won ? 'good' : draw ? 'info' : 'bad'} title={won ? 'Gewonnen' : draw ? 'Unentschieden' : 'Verloren'} line={rival ? null : won ? 'gewonnen' : draw ? 'remis' : 'verloren'} seed={moves.length}>{rival && <p>{won ? 'Du hast mich besiegt. Gut gespielt.' : draw ? 'Diesmal hat keiner gewonnen.' : 'Diesmal habe ich gewonnen.'}</p>}<p>{resigned ? 'Du hast aufgegeben.' : `${end.reason}.`}</p></CoachNote>}
       {over && ending}
-      {!over && !warning && (
-        <>
-          {hint}
+      {/* Bei einer Warnung nur unsichtbar: Sonst würde der Coach danach den vorigen Zug noch einmal loben. */}
+      {!over && (
+        <div className={warning ? 'invisible absolute h-0 overflow-hidden' : 'contents'}>
+          {typeof hint === 'function' ? hint(fen, myTurn && !pending) : hint}
           {live && !help && !player.active && (
-            moves.length === 0 || (!mine && !theirs) ? (
-              <CoachSays line={null} seed={startFen}><p className="font-bold">{moves.length === 0 ? (turnOf(startFen) === myColor ? 'Los geht es. Du fängst an.' : 'Los geht es. Ich fange an.') : initialMoves.length ? 'Weiter geht es. Du bist am Zug.' : 'Los geht es. Ich fange an.'}</p></CoachSays>
+            moves.length === 0 || (!mine && !theirs && myTurn) ? (
+              <CoachSays line={null} seed={startFen}><p className="font-bold">{turnOf(startFen) === myColor && !moves.length ? 'Los geht es. Du fängst an.' : moves.length < 2 && !initialMoves.length && turnOf(startFen) !== myColor ? 'Los geht es. Ich fange an.' : 'Weiter geht es. Du bist am Zug.'}</p></CoachSays>
             ) : (s.liveFeedback || (theirs?.fen === fen && theirs.text.length > 0)) && (
               <CoachNote
                 tone={mine && s.liveFeedback ? ({ top: 'good', good: 'good', warn: 'warn', bad: 'bad', muted: 'info' } as const)[CLASS_INFO[mine.cls].tone] as Tone : 'info'}
@@ -363,10 +396,11 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
           {book && !inBook && !bookNote && moves.length === 0 && <p className="text-muted">Spiele die Eröffnung, wie du sie gelernt hast.</p>}
           {bookNote && <Note tone={bookNote.tone} title={bookNote.title}><p>{bookNote.text}</p></Note>}
           {help?.kind === 'laden' && <p className="text-muted">Ich suche einen guten Zug …</p>}
+          {help?.kind === 'schach' && <Note tone="warn" title="Du stehst im Schach"><p>Darum musst du dich zuerst kümmern: Zieh den König weg, stell etwas dazwischen oder schlag die Figur, die Schach gibt (roter Pfeil).</p></Note>}
           {help?.kind === 'droht' && (
             <Note tone={help.moves.length ? 'warn' : 'good'} title={help.moves.length ? 'Das droht der Gegner' : 'Der Gegner droht gerade nichts Direktes'}>
               {help.moves.map((m) => <p key={uciOf(m)}>{moveWords(m)}</p>)}
-              {!help.moves.length && <p>Er kann nichts mit Gewinn schlagen und nicht sofort mattsetzen.</p>}
+              {!help.moves.length && <p>Er kann nichts mit Gewinn schlagen, nicht sofort mattsetzen und keinen Bauern zur Dame machen.</p>}
             </Note>
           )}
           {help?.kind === 'tipp' && (
@@ -375,15 +409,15 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
               {help.step === 1 ? <p>Diese Figur kann etwas Gutes. Findest du den Zug selbst?</p> : explainGood(fen, help.pv).map((t) => <p key={t}>{t}</p>)}
             </CoachNote>
           )}
-        </>
+        </div>
       )}
       </div>
       {look !== null && <Actions><Button variant="primary" onClick={() => setLook(null)}>{over ? 'Zur Schlussstellung' : 'Zurück zur Partie'}</Button></Actions>}
       {look === null && !over && !warning && (
           <Actions>
-            {canUndo && !(help?.kind === 'tipp' && help.step === 2) && <Button className="px-3!" disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
-            {canUndo && !(live && s.liveThreats) && <Button className="px-3!" disabled={!myTurn || !!pending} onClick={() => setHelp({ kind: 'droht', moves: threatMoves(fen, myColor).map((w) => w.move) })}>Was droht?</Button>}
-            {canUndo && <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Rückgängig</Button>}
+            {!(help?.kind === 'tipp' && help.step === 2) && <Button className="px-3!" disabled={!myTurn || !!pending || help?.kind === 'laden'} onClick={() => void tip()}>{help?.kind === 'tipp' ? 'Zug zeigen' : 'Tipp'}</Button>}
+            {!onHelp && !(live && s.liveThreats) && <Button className="px-3!" disabled={!myTurn || !!pending} onClick={() => setHelp(chess.isCheck() ? { kind: 'schach' } : { kind: 'droht', moves: threats(fen, myColor) })}>Was droht?</Button>}
+            <Button className="px-3!" disabled={!myTurn || moves.length < 2 || !!pending} onClick={undo}>Rückgängig</Button>
             {confirmResign ? (
               <>
                 <Button variant="danger" onClick={() => { setPending(null); setResigned(true) }}>Wirklich aufgeben</Button>

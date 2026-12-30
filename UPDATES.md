@@ -3,6 +3,15 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Geändert:** Die Quadratregel bei den Endspielen ist jetzt viel leichter zu verstehen: Du siehst das Quadrat auf dem Brett, und bei jedem Zug steht dabei, ob dein König noch rechtzeitig kommt. (#39)
+- **Neu:** In allen Endspielen gibt es „Tipp“ und „Rückgängig“. Klappt es nicht, stehen die Schritte gleich da. Mit Hilfe geschafft heißt: Es kommt morgen noch einmal. (#39)
+- **Behoben:** In einer Übung zur Quadratregel stellte sich der gegnerische König dazwischen, dann half die Regel nicht mehr. Jetzt steht er weit weg. (#39)
+- **Behoben:** Der Computergegner sieht ein Matt in einem Zug jetzt etwa so oft wie echte Spieler. Bisher hat er es fast immer übersehen und gewonnene Partien nicht gewonnen. (#39)
+- **Behoben:** Kommt ein Bauer des Computergegners durch, macht er daraus eine Dame. Bisher wurde es oft ein Turm, Läufer oder Springer. (#39)
+- **Behoben:** Mehrere Züge vorziehen klappt jetzt auch durch Antippen. Bisher löschte der zweite den ersten. (#39)
+- **Neu:** Du stehst auf Gewinn und dein Zug würde die Partie unentschieden beenden, zum Beispiel durch Patt? Dann warnt dich der Coach vorher. (#39)
+- **Behoben:** „Was droht?“ sagt jetzt, wenn du im Schach stehst oder ein Bauer gleich zur Dame wird. (#39)
+- **Behoben:** Nach „Rückgängig“ sagt der Coach nicht mehr „Los geht es“, und nach einer Warnung lobt er nicht noch einmal den Zug davor. (#39)
 - **Behoben:** Die Erklärungen zu deinen Zügen versprechen nicht mehr zu viel. Schlägst du nur zurück, steht dort „Du schlägst einfach zurück“ und nicht mehr „Der Zug gewinnt eine Figur“. Auch „droht“, „schützt“ und „verhindert Matt“ stehen nur noch da, wo es stimmt. (#38)
 - **Behoben:** Ein Tausch der Damen heißt nicht mehr manchmal „Du verlierst deine Dame“, und ein Bauer, den man gleich zurückbekommt, gilt nicht mehr als verloren. (#38)
 - **Behoben:** Lässt du dich in einem Zug mattsetzen, gilt das jetzt mindestens als „Ungenau“, und die App sagt es dir. In verlorenen Stellungen stand dort bisher oft „Gut“. (#38)
