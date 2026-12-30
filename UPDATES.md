@@ -3,6 +3,7 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Behoben:** Nach manchen Updates hing die App beim Öffnen lange, wenn schon viele Partien geladen waren. Jetzt ist die Startseite sofort da. (#35)
 - **Geändert:** Bei ungenauen Zügen sagt der Coach jetzt viel öfter, woran es lag, zum Beispiel: Der Gegner greift deinen Springer an, und er muss gleich wieder ziehen. Bisher stand dort oft nur, dass du etwas schlechter stehst. (#34)
 - **Neu:** Auch bei ruhigen guten Zügen steht öfter dabei, was sie bringen, etwa eine offene Linie für den Turm. (#34)
 - **Neu:** Hast du eine Partie bei Chess.com ausgewertet, zeigt die App genau die Genauigkeit von dort. Das gilt auch für ältere Partien und wenn du erst später auswertest. (#33)

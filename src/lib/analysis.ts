@@ -194,25 +194,39 @@ async function knownTheory(): Promise<(key: string) => boolean> {
   }
 }
 
-/** Baut Auswertungen älterer Fassungen neu, ohne noch einmal zu rechnen. Übungskarten bekommen die neuen Erklärungen. */
+/** Baut Auswertungen älterer Fassungen neu, ohne noch einmal zu rechnen, die neuesten Partien zuerst. Übungskarten bekommen die neuen Erklärungen. */
 export async function upgradeReports(): Promise<number> {
-  const old = await db.games.filter((g) => g.state === 'done' && !!g.report && g.report.v !== REPORT_VERSION).primaryKeys()
-  if (!old.length) return 0
+  const rows: { id: string; at: number }[] = []
+  await db.games.each((g) => { if (g.state === 'done' && g.report && g.report.v !== REPORT_VERSION) rows.push({ id: g.id, at: g.at }) })
+  if (!rows.length) return 0
+  const old = rows.sort((a, b) => b.at - a.at).map((r) => r.id)
   const [rep, known] = [await repertoireLines(), await knownTheory()]
+  // In Päckchen speichern: Jedes Speichern lässt offene Seiten neu rechnen
+  let ready: { id: string; report: GameReport; data: Map<string, MistakeData> }[] = []
+  const save = async () => {
+    const list = ready
+    ready = []
+    await db.transaction('rw', db.games, db.cards, async () => {
+      for (const { id, report, data } of list) {
+        await db.games.update(id, { report })
+        await db.cards.where('id').startsWith(`mi:${id}:`).modify((c) => {
+          const d = data.get(c.id)
+          if (d) c.mistake = d
+        })
+      }
+    })
+  }
   for (const id of old) {
     const g = await db.games.get(id)
     if (!g || g.evals.length !== g.moves.length + 1) continue
     const moves = gameMoves(g)
-    const next: GameRow = { ...g, report: buildReport(g, moves, g.evals, rep.lines, known, rep.learned(g.at), await ownLevel(g)) }
-    await db.transaction('rw', db.games, db.cards, async () => {
-      await db.games.update(id, { report: next.report })
-      const data = new Map(mistakesOf(next, moves).map((x) => [x.id, x.data]))
-      await db.cards.where('id').startsWith(`mi:${id}:`).modify((c) => {
-        const d = data.get(c.id)
-        if (d) c.mistake = d
-      })
-    })
+    const report = buildReport(g, moves, g.evals, rep.lines, known, rep.learned(g.at), await ownLevel(g))
+    ready.push({ id, report, data: new Map(mistakesOf({ ...g, report }, moves).map((x) => [x.id, x.data])) })
+    if (ready.length >= 25) await save()
+    // Luft zum Reagieren: Sonst hakt die App nach einem Update, bis alle Partien durch sind
+    await new Promise((go) => setTimeout(go, 20))
   }
+  await save()
   return old.length
 }
 
@@ -302,8 +316,12 @@ export async function resumeAnalysis(): Promise<void> {
   await db.kv.delete('analysis:paused')
   void runQueue()
 }
+const UPGRADE_AFTER = 2500
 /** Beim Start der App weitermachen, falls nicht bewusst pausiert. */
 export async function autoResume(): Promise<void> {
-  await upgradeReports().catch((e) => console.error('Alte Auswertungen konnten nicht erneuert werden', e))
+  // Frisch geladene Partien warten nicht auf alte Auswertungen
   if (!(await db.kv.get('analysis:paused'))) void runQueue()
+  // Erst die Startseite, dann das Aufräumen
+  await new Promise((go) => setTimeout(go, UPGRADE_AFTER))
+  await upgradeReports().catch((e) => console.error('Alte Auswertungen konnten nicht erneuert werden', e))
 }

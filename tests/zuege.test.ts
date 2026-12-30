@@ -109,6 +109,13 @@ describe('Alte Auswertungen', () => {
     expect(card.fsrs).toEqual(before.fsrs)
     expect(await upgradeReports()).toBe(0)
   })
+  it('viele Partien werden in Päckchen gespeichert, keine bleibt liegen', async () => {
+    await db.games.clear()
+    const report = { ...buildReport(g, gameMoves(g), evals, []), v: 1 }
+    await db.games.bulkPut(Array.from({ length: 27 }, (_, i) => ({ ...g, id: `p${i}`, at: i, report })))
+    expect(await upgradeReports()).toBe(27)
+    expect((await db.games.toArray()).every((x) => x.report!.v === REPORT_VERSION)).toBe(true)
+  })
 })
 
 describe('Rochade durch weites Ziehen', () => {

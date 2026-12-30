@@ -30,7 +30,8 @@ export function specialClass(x: Special): 'brilliant' | 'great' | 'miss' | null 
   const c = x.move.color
   const before = winPercent(forColor(scoreOf(x.before), c))
   const after = winPercent(forColor(scoreOf(x.after), c))
-  const choices = new Chess(x.move.before).moves().length
+  // Nur nachzählen, wenn es darauf ankommt
+  const choice = () => new Chess(x.move.before).moves().length > 1
   const isBest = x.before.best === uciOf(x.move)
   // Beste Alternative zum gespielten Zug
   const alts = [
@@ -44,11 +45,11 @@ export function specialClass(x: Special): 'brilliant' | 'great' | 'miss' | null 
 
   // Ein richtiges Opfer muss nicht der einzige Weg sein. Kein Kunststück ist es, wenn man auch ohne Opfer schon klar gewinnt,
   // oder wenn die Figur ohnehin verloren war und ein anderer Zug fast genauso gut ist.
-  if (choices > 1 && x.loss < 2 && second !== null && second < 90 && after >= 50 && !x.move.san.endsWith('#')) {
+  if (x.loss < 2 && second !== null && second < 90 && after >= 50 && !x.move.san.endsWith('#') && choice()) {
     const offer = sacrifices(x.move)
     if (offer === 'neu' || (offer && isBest && before - second >= 5)) return 'brilliant'
   }
-  if (choices > 1 && isBest && second !== null && after >= 40 && before - second >= 10) {
+  if (isBest && second !== null && after >= 40 && before - second >= 10 && choice()) {
     const recapture = !!x.prev?.captured && !!x.move.captured && x.prev.to === x.move.to
     const easyWin = !!x.move.captured && captureGain(x.move) >= 1
     if (!recapture && !easyWin && !x.move.san.endsWith('#')) return 'great'

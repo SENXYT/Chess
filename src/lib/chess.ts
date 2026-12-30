@@ -49,8 +49,20 @@ export function uciOf(m: Pick<Move, 'from' | 'to' | 'promotion'>): string {
   return m.from + m.to + (m.promotion ?? '')
 }
 
+/** Gemerkte Züge: Eine Auswertung spielt dieselben Fortsetzungen viele Male nach. */
+const played = new Map<string, Move | null>()
 /** Spielt einen Zug (UCI oder SAN). Gibt null zurück, wenn er nicht erlaubt ist. */
 export function tryMove(fen: string, move: string): Move | null {
+  const key = `${fen}|${move}`
+  let m = played.get(key)
+  if (m === undefined) {
+    if (played.size >= 3000) played.clear()
+    m = findMove(fen, move)
+    played.set(key, m)
+  }
+  return m
+}
+function findMove(fen: string, move: string): Move | null {
   const c = new Chess(fen)
   try {
     const u = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(move)

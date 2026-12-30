@@ -17,12 +17,21 @@ export function withTurn(fen: string, color: Color): string | null {
   return p.join(' ')
 }
 
+/** Reihenfolge, in der chess.js die Felder durchgeht: von a8 bis h1 */
+const order = (sq: Square) => (8 - Number(sq[1])) * 8 + sq.charCodeAt(0) - 97
+/** Alle erlaubten Züge dieser Figuren. Alle Züge einer Stellung aufzuzählen dauert viel länger. */
+const movesFrom = (c: Chess, from: Iterable<Square>): Move[] => [...from].sort((a, b) => order(a) - order(b)).flatMap((square) => c.moves({ verbose: true, square }))
+
 /** Bester Materialgewinn durch Schlagabtausch auf einem Feld (Seite am Zug schlägt zuerst, darf jederzeit aufhören). */
 function exchange(fen: string, sq: Square): number {
-  const caps = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === sq && m.captured)
-  if (!caps.length) return 0
-  const m = caps.reduce((a, b) => (val(b.piece) < val(a.piece) ? b : a))
-  return Math.max(0, captureGain(m))
+  const c = new Chess(fen)
+  // Die billigste Figur schlägt zuerst
+  const from = c.attackers(sq, c.turn()).sort((a, b) => val(c.get(a)!.type) - val(c.get(b)!.type) || order(a) - order(b))
+  for (const square of from) {
+    const m = c.moves({ verbose: true, square }).find((x) => x.to === sq && x.captured)
+    if (m) return Math.max(0, captureGain(m))
+  }
+  return 0
 }
 
 /** Was bringt dieser Schlagzug, wenn beide auf dem Feld vernünftig weiterschlagen? */
@@ -35,8 +44,11 @@ export interface Win { move: Move; gain: number }
 
 /** Schlagzüge, die sofort Material gewinnen; bester zuerst. */
 export function winningCaptures(fen: string): Win[] {
-  return new Chess(fen)
-    .moves({ verbose: true })
+  const c = new Chess(fen)
+  const me = c.turn(), from = new Set<Square>()
+  for (const sq of SQUARES_ALL) if (c.get(sq)?.color === opposite(me)) for (const x of c.attackers(sq, me)) from.add(x)
+  if (fen.split(' ')[3] !== '-') for (const sq of c.findPiece({ type: 'p', color: me })) from.add(sq)
+  return movesFrom(c, from)
     .filter((m) => m.captured && (!m.promotion || m.promotion === 'q'))
     .map((move) => ({ move, gain: captureGain(move) }))
     .filter((x) => x.gain > 0)
@@ -72,7 +84,9 @@ export function loosePieces(fen: string, color: Color): { square: Square; reach:
 }
 
 export function mateInOne(fen: string): Move | null {
-  return new Chess(fen).moves({ verbose: true }).find((m) => m.san.endsWith('#')) ?? null
+  const c = new Chess(fen)
+  const san = c.moves().find((m) => m.endsWith('#'))
+  return san ? c.move(san) : null
 }
 
 export const isCheckMove = (m: Move) => m.san.endsWith('+') || m.san.endsWith('#')
