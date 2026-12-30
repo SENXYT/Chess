@@ -56,26 +56,32 @@ export function replyText(fen: string, r: Reply, me: Color): string[] {
 }
 
 /** Andere Züge als der gerade gelernte, häufigste zuerst */
-export const otherReplies = (all: Replies, key: string, san: string): Reply[] => (all[key] ?? []).filter((r) => r.san !== san)
+export const otherReplies = (all: Replies, key: string, san: string | null): Reply[] => (all[key] ?? []).filter((r) => r.san !== san)
+
+export interface Turn { key: string; fen: string; /** was der Gegner in der Variante zieht. null = sie ist hier zu Ende */ san: string | null; /** so viele Züge davor */ ply: number }
+/** Alle Stellungen einer Variante, in denen der Gegner am Zug ist, auch die nach dem letzten gelernten Zug. */
+export function opponentTurns(l: Line): Turn[] {
+  const out = l.steps.flatMap((s, i): Turn[] => (s.mine ? [] : [{ key: s.key, fen: s.fenBefore, san: s.san, ply: i }]))
+  const last = l.steps.at(-1)
+  return last?.mine ? [...out, { key: posKey(last.fenAfter), fen: last.fenAfter, san: null, ply: l.steps.length }] : out
+}
 
 /** Gibt es in diesen Varianten etwas zu bestrafen? Hört beim ersten Fehler auf, denn alle zu begründen dauert spürbar. */
 export const canPunish = (lines: Line[], all: Replies): boolean =>
-  lines.some((l) => l.steps.some((s) => !s.mine && otherReplies(all, s.key, s.san).some((r) => r.pv && replyKind(s.fenBefore, r, l.color) === 'fehler')))
+  lines.some((l) => opponentTurns(l).some((s) => otherReplies(all, s.key, s.san).some((r) => r.pv && replyKind(s.fen, r, l.color) === 'fehler')))
 
-/** Übung: Der Gegner macht einen Fehler, ich finde die Strafe. Jede Stellung nur einmal, die häufigsten Fehler zuerst. */
+/** Übung: Der Gegner macht einen Fehler, ich finde die Strafe. Jede Stellung nur einmal, die häufigsten Fehler zuerst, die nach dem Ende einer Variante zuletzt. */
 export function punishItems(lines: Line[], all: Replies, openingName: string): DrillItem[] {
-  const out = new Map<string, { share: number; item: DrillItem }>(), seen = new Set<string>()
+  const out = new Map<string, { late: boolean; share: number; item: DrillItem }>(), seen = new Set<string>()
   for (const l of lines)
-    l.steps.forEach((s, i) => {
-      if (s.mine) return
+    for (const s of opponentTurns(l))
       for (const r of otherReplies(all, s.key, s.san)) {
         if (!r.pv || seen.has(`${s.key}|${r.san}`)) continue
         seen.add(`${s.key}|${r.san}`)
-        if (replyKind(s.fenBefore, r, l.color) !== 'fehler') continue
-        const m = tryMove(s.fenBefore, r.san)!, key = posKey(m.after)
+        if (replyKind(s.fen, r, l.color) !== 'fehler') continue
+        const m = tryMove(s.fen, r.san)!, key = posKey(m.after)
         if (out.has(key)) continue
-        out.set(key, { share: r.share, item: { id: `strafe:${key}`, openingId: l.openingId, openingName, color: l.color, key, fen: m.after, san: tryMove(m.after, r.pv[0]!)!.san, why: reason(s.fenBefore, r, l.color).text.join(' '), before: [...l.steps.slice(0, i).map((x) => x.san), m.san], lineName: l.name, line: r.pv } })
+        out.set(key, { late: !s.san, share: r.share, item: { id: `strafe:${key}`, openingId: l.openingId, openingName, color: l.color, key, fen: m.after, san: tryMove(m.after, r.pv[0]!)!.san, why: reason(s.fen, r, l.color).text.join(' '), before: [...l.steps.slice(0, s.ply).map((x) => x.san), m.san], lineName: l.name, line: r.pv } })
       }
-    })
-  return [...out.values()].sort((a, b) => b.share - a.share).map((x) => x.item)
+  return [...out.values()].sort((a, b) => Number(a.late) - Number(b.late) || b.share - a.share).map((x) => x.item)
 }

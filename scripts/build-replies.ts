@@ -11,7 +11,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { zstdDecompressSync } from 'node:zlib'
 import { OPENINGS } from '../src/data/openings'
-import { replyKind, type Reply } from '../src/lib/antworten'
+import { opponentTurns, replyKind, type Reply } from '../src/lib/antworten'
 import { posKey, START_FEN, tryMove, uciOf, type Color, type Move } from '../src/lib/chess'
 import { openingLines } from '../src/lib/repertoire'
 import { cpOf, evalMany } from './eval-many'
@@ -21,7 +21,7 @@ const GAMES = `.cache/lichess-partien-${month}.pgn.zst`
 const COUNTS = '.cache/antworten-zahlen.json'
 const MAX_ELO = 1300
 /** So viele Halbzüge weit wird eine Partie verfolgt, so viele Stellungen passen in den Speicher */
-const DEPTH = 18, MAX_NODES = 1_500_000, PROCS = 3
+const DEPTH = 22, MAX_NODES = 1_500_000, PROCS = 3
 type Counts = Record<string, Record<string, number>>
 /** `seen` nur für Stellungen aus den Eröffnungen der App */
 interface Node { fen: string; seen: Map<string, number> | null; next: Map<string, string | null> }
@@ -59,7 +59,7 @@ async function download() {
 async function count(part: number): Promise<Counts> {
   // Jeder Zug wird je Stellung nur einmal gerechnet. Partien werden bis zum Ende der Eröffnung verfolgt, so zählen auch Zugumstellungen.
   const nodes = new Map<string, Node>()
-  for (const o of OPENINGS) for (const l of openingLines(o)) for (const s of l.steps) if (!nodes.has(s.key)) nodes.set(s.key, { fen: s.fenBefore, seen: new Map(), next: new Map() })
+  for (const o of OPENINGS) for (const l of openingLines(o)) for (const s of l.steps) for (const x of [{ key: s.key, fen: s.fenBefore }, { key: posKey(s.fenAfter), fen: s.fenAfter }]) if (!nodes.has(x.key)) nodes.set(x.key, { fen: x.fen, seen: new Map(), next: new Map() })
   const start = posKey(START_FEN)
   let games = 0, used = 0, w = 0, b = 0, fine = false
   const line = (x: string) => {
@@ -117,8 +117,9 @@ if (!existsSync(COUNTS)) {
 }
 const counts = JSON.parse(readFileSync(COUNTS, 'utf8')) as Counts
 
-/** Mindestens so oft und in so viel Prozent der Partien gespielt. Fehler, die sich bestrafen lassen, stehen schon früher dabei. */
-const MIN_GAMES = 20, MIN_SHARE = 4, MIN_BAD = 1, MAX_MOVES = 6
+/** Mindestens so oft und in so viel Prozent der Partien gespielt. Fehler, die sich bestrafen lassen, stehen schon früher dabei.
+ * Ist die Variante zu Ende, zählen nur solche Fehler, und es genügen weniger Partien. */
+const MIN_GAMES = 20, MIN_GAMES_END = 8, MIN_SHARE = 4, MIN_BAD = 1, MAX_MOVES = 6
 const NODES = 600_000
 /** So viel (Hundertstel eines Bauern) darf der gelernte Zug schwächer sein als der beste, damit „spiel weiter wie gelernt“ gilt */
 const NORMAL = 35
@@ -128,17 +129,18 @@ const spots = new Map<string, Spot>()
 /** eigene Züge je Farbe und Stellung, für Zugumstellungen */
 const mine = new Map<string, string>()
 for (const o of OPENINGS)
-  for (const l of openingLines(o))
-    l.steps.forEach((s, i) => {
-      if (s.mine) return void mine.set(`${o.color}|${s.key}`, s.san)
-      const spot = spots.get(s.key) ?? { fen: s.fenBefore, me: o.color, own: new Set(), next: new Set(), moves: [] }
-      spot.own.add(s.san)
-      if (l.steps[i + 1]) spot.next.add(l.steps[i + 1]!.san)
+  for (const l of openingLines(o)) {
+    for (const s of l.steps) if (s.mine) mine.set(`${o.color}|${s.key}`, s.san)
+    for (const s of opponentTurns(l)) {
+      const spot = spots.get(s.key) ?? { fen: s.fen, me: o.color, own: new Set(), next: new Set(), moves: [] }
+      if (s.san) spot.own.add(s.san)
+      if (l.steps[s.ply + 1]) spot.next.add(l.steps[s.ply + 1]!.san)
       spots.set(s.key, spot)
-    })
+    }
+  }
 for (const [key, spot] of spots) {
   const seen = Object.entries(counts[key] ?? {}).sort((a, b) => b[1] - a[1]), total = seen.reduce((n, [, x]) => n + x, 0)
-  spot.moves = seen.map(([san, n]) => ({ m: tryMove(spot.fen, san)!, n, share: Math.round((100 * n) / total) })).filter((x) => x.n >= MIN_GAMES && x.share >= MIN_BAD)
+  spot.moves = seen.map(([san, n]) => ({ m: tryMove(spot.fen, san)!, n, share: Math.round((100 * n) / total) })).filter((x) => x.n >= (spot.own.size ? MIN_GAMES : MIN_GAMES_END) && x.share >= MIN_BAD)
 }
 const other = [...spots.values()].flatMap((s) => s.moves.filter((x) => !s.own.has(x.m.san)).map((x) => ({ s, m: x.m })))
 console.log(`${spots.size} Stellungen, ${other.length} andere Züge`)
@@ -159,7 +161,7 @@ for (const [key, s] of spots) {
     // Eine echte Strafe geht vor. Sonst ist der gelernte Zug leichter zu merken als ein neuer.
     if (!normal || replyKind(s.fen, best, s.me) === 'fehler' && uciOf(normal) !== after.pv[0]) return best
     return { ...reply, pv: [uciOf(normal), ...ev2.get(normal.after)!.pv].slice(0, 10), normal: true }
-  }).filter((r) => r.share >= MIN_SHARE || (r.pv && replyKind(s.fen, r, s.me) === 'fehler')).slice(0, MAX_MOVES)
+  }).filter((r) => (r.share >= MIN_SHARE && s.own.size) || (r.pv && replyKind(s.fen, r, s.me) === 'fehler')).slice(0, MAX_MOVES)
   if (list.length) out[key] = list
 }
 writeFileSync('public/data/antworten.json', JSON.stringify(out))
