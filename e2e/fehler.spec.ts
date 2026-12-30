@@ -95,5 +95,5 @@ test('Ernstfall: Die Partie wird danach gleich ausgewertet', async ({ page }) =>
   await page.getByRole('button', { name: 'Aufgeben' }).click()
   await page.getByRole('button', { name: 'Wirklich aufgeben' }).click()
   await page.getByRole('link', { name: 'Partie ansehen und lernen' }).click()
-  await expect(page.getByRole('row', { name: /^Genauigkeit \d+ %/ })).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByRole('row', { name: /^Genauigkeit ?geschätzt \d+ %/ })).toBeVisible({ timeout: 45_000 })
 })

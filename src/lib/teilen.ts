@@ -1,5 +1,5 @@
 import { db } from './db'
-import { get, importPgnText, monthsBack, NotFound, parseGame, saveGames, type ImportResult } from './import'
+import { get, importPgnText, keepAccuracies, monthsBack, NotFound, parseGame, saveGames, type ImportResult } from './import'
 import { splitPgn } from './repertoire'
 
 export interface SharedLink { id: string; names: string[] }
@@ -18,7 +18,7 @@ const head = (pgn: string, tag: string) => new RegExp(`\\[${tag} "([^"]*)"\\]`).
 const start = (pgn: string) => `${head(pgn, 'UTCDate')} ${head(pgn, 'UTCTime')}`
 const list = (name: string, month: string) => `https://api.chess.com/pub/player/${encodeURIComponent(name.toLowerCase())}/games/${month}`
 
-interface Listed { url: string; pgn?: string; end_time: number }
+interface Listed { url: string; rules: string; accuracies?: { white: number; black: number }; pgn?: string; end_time: number }
 const num = (g: Listed) => Number(g.url.split('/').pop())
 
 async function games(name: string, month: string): Promise<Listed[]> {
@@ -41,7 +41,7 @@ async function fromText({ id, names: [a, b] }: SharedLink, name: string, month: 
 }
 
 /** Eine Partie zu ihrem Link. Einzeln gibt Chess.com sie nicht heraus, sie steht aber in den Listen beider Spieler. */
-async function findShared(link: SharedLink, user: string, now: number, wait: () => Promise<unknown>): Promise<{ pgn: string; url?: string; at?: number } | null> {
+async function findShared(link: SharedLink, user: string, now: number, wait: () => Promise<unknown>): Promise<{ pgn: string; url?: string; at?: number; listed?: Listed } | null> {
   const me = user.toLowerCase()
   const other = link.names.filter((n) => n.toLowerCase() !== me)
   // Der Gegner zuerst: Chess.com liefert eine Liste eine Weile unverändert aus, sobald jemand sie abgefragt hat. Die eigene fragt die App ständig ab, die des Gegners fast nie jemand.
@@ -53,7 +53,7 @@ async function findShared(link: SharedLink, user: string, now: number, wait: () 
     for (const n of who) {
       const g = await games(n, month)
       const hit = g.find((x) => num(x) === Number(link.id))
-      if (hit?.pgn) return { pgn: hit.pgn, url: hit.url, at: hit.end_time * 1000 }
+      if (hit?.pgn) return { pgn: hit.pgn, url: hit.url, at: hit.end_time * 1000, listed: hit }
       if (month === months[0]) seen = [...seen, ...g]
       // Nummern steigen mit der Zeit: Gibt es kleinere, liegt die Partie nicht weiter zurück.
       older &&= g.every((x) => num(x) > Number(link.id))
@@ -88,5 +88,7 @@ export async function importCopied(text: string, user: string, analyse: boolean,
   }
   const g = parseGame(found.pgn, user, 'pgn', now)
   if (!g) throw new Error('Diese Partie kann die App nicht auswerten. Sie ist zu kurz oder hat andere Regeln.')
-  return saveGames([{ ...g, id: `chesscom:${link.id}`, source: 'chesscom', url: found.url ?? `https://www.chess.com/game/live/${link.id}`, ...(found.at ? { at: found.at } : {}) }], analyse)
+  const res = await saveGames([{ ...g, id: `chesscom:${link.id}`, source: 'chesscom', url: found.url ?? `https://www.chess.com/game/live/${link.id}`, ...(found.at ? { at: found.at } : {}) }], analyse)
+  if (found.listed) await keepAccuracies([found.listed])
+  return res
 }

@@ -52,6 +52,10 @@ beforeEach(async () => {
 })
 
 describe('Abgleich mit dem Konto', () => {
+  it('behält die echte Genauigkeit von Chess.com, auch wenn sie nur ein Gerät kennt', () => {
+    const real = { ...game('g'), chesscomAccuracy: { w: 70, b: 60 } }
+    for (const [x, y] of [[real, game('g')], [game('g'), real]]) expect(merge('games', x as never, y as never, true)).toMatchObject({ chesscomAccuracy: { w: 70, b: 60 } })
+  })
   it('bringt alles auf das zweite Gerät, auch Datumswerte, und sendet danach nichts mehr', async () => {
     await a.attempts.bulkAdd([attempt(T), attempt(T + 5), attempt(T + 5, 'p2')])
     await a.cards.put(card('pz:1', T))

@@ -48,8 +48,8 @@ describe('Der Coach kommentiert jeden Zug', () => {
   })
   it('rechnet die Genauigkeit mit den verbesserten Zügen neu', () => {
     const g = row('b')
-    expect(improvedAccuracy(g.report, moves, 'b', new Set())).toBeCloseTo(g.report.accuracy)
-    expect(improvedAccuracy(g.report, moves, 'b', new Set([5]))).toBeGreaterThan(g.report.accuracy + 10)
+    expect(improvedAccuracy(g.report, g.evals, moves, 'b', new Set())).toBeCloseTo(g.report.accuracy)
+    expect(improvedAccuracy(g.report, g.evals, moves, 'b', new Set([5]))).toBeGreaterThan(g.report.accuracy + 10)
   })
   it('kann jede Einstufung aussprechen', () => {
     for (const c of CLASS_ORDER) for (const mine of [true, false]) expect(spokenForm(verdictOf(c as MoveClass, mine))).toBeTruthy()

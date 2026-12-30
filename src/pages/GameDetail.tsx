@@ -7,7 +7,7 @@ import { CoachSays, useCoach } from '../components/Coach'
 import { ClassBadge } from '../components/Moves'
 import { TheoryNote } from '../components/Theorie'
 import { BackLink, Button, Fold, LinkButton, Loading, Panel } from '../components/ui'
-import { gameMoves, queueGames } from '../lib/analysis'
+import { gameAccuracy, gameMoves, queueGames } from '../lib/analysis'
 import { colorName } from '../lib/chess'
 import { coachById, gameStory, outcomeText, resultOf } from '../lib/coach'
 import { db, type MoveClass } from '../lib/db'
@@ -29,6 +29,7 @@ export default function GameDetail() {
   if (g === null) return <Navigate to="/partien" replace />
   const r = g.report
   const me = g.myColor
+  const acc = r && gameAccuracy({ ...g, report: r })
   const walk = `/partien/${encodeURIComponent(g.id)}/durchgehen`
   /** Alle Züge dieser Art von einer Seite */
   const hits = (c: MoveClass, mine: boolean) => r!.classes.flatMap((x, i) => (x === c && (moves[i]!.color === me) === mine ? [i] : []))
@@ -66,9 +67,9 @@ export default function GameDetail() {
                   <td className={`${big} text-muted`}>{r.elo?.opponent ?? '–'}</td>
                 </tr>
                 <tr className="border-t border-line">
-                  <th className="py-2.5 text-left font-semibold">Genauigkeit</th>
-                  <td className={big}>{pct(r.accuracy)}</td>
-                  <td className={`${big} text-muted`}>{pct(r.opponentAccuracy)}</td>
+                  <th className="py-2.5 text-left font-semibold">Genauigkeit<span className="block text-sm font-normal text-muted">{acc!.real ? 'von Chess.com' : 'geschätzt'}</span></th>
+                  <td className={big}>{pct(acc!.mine)}</td>
+                  <td className={`${big} text-muted`}>{pct(acc!.opponent)}</td>
                 </tr>
                 {CLASS_ORDER.map((c) => {
                   const both = [hits(c, true), hits(c, false)]
@@ -112,7 +113,7 @@ export default function GameDetail() {
             <ul className="space-y-1">{CLASS_ORDER.filter((c) => r.classes.includes(c)).map((c) => <li key={c}><b>{CLASS_INFO[c].name}:</b> {CLASS_INFO[c].what}</li>)}</ul>
             <p className="mt-3">Was als Fehler zählt, richtet sich nach deiner Spielstärke. Kleinigkeiten zählen am Anfang nicht.</p>
             <p className="mt-3"><b>Gespielt wie Elo:</b> Geschätzt. Ausgangspunkt ist {me === 'w' ? (g.whiteElo ? 'deine Wertung' : 'deine letzte bekannte Wertung') : g.blackElo ? 'deine Wertung' : 'deine letzte bekannte Wertung'}. Warst du genauer als andere auf deinem Niveau, steigt die Zahl, sonst sinkt sie. Verglichen wird mit 12 649 echten Partien von Lichess.</p>
-            <p className="mt-3"><b>Genauigkeit:</b> An echte Partien von Chess.com angepasst, kann dort um einige Punkte abweichen.{r.lichess?.mine !== null && r.lichess ? ` Lichess würde etwa ${pct(r.lichess.mine)} (Gegner ${pct(r.lichess.opponent)}) anzeigen.` : ''}</p>
+            <p className="mt-3"><b>Genauigkeit:</b> {acc!.real ? 'Der echte Wert von Chess.com.' : 'Geschätzt, angepasst an echte Partien von Chess.com. Dort kann der Wert um einige Punkte abweichen, denn die genaue Rechnung ist geheim. Hast du die Partie bei Chess.com ausgewertet, übernehmen wir den Wert von dort von selbst.'}{r.lichess?.mine !== null && r.lichess ? ` Lichess würde etwa ${pct(r.lichess.mine)} (Gegner ${pct(r.lichess.opponent)}) anzeigen.` : ''}</p>
           </Fold>
         )}
         <Fold title="Mehr">

@@ -80,14 +80,17 @@ export function moveAccuracy(loss: number): number {
   return Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * loss) - 3.166924740191411 + 1))
 }
 
+/** Wie stark ein Zug die Verluste einer Partie verdünnt: In einer entschiedenen Stellung (zehn Bauern Vorsprung oder Matt) nur halb, sonst hebt ein langer Schluss die Genauigkeit zu stark. `e` = Bewertung vor dem Zug. */
+export const moveWeight = (e: Score): number => (e.mate !== null || Math.abs(e.cp ?? 0) >= 1000 ? 0.5 : 1)
+
 /**
- * Genauigkeit einer Partie, angelehnt an Chess.com. Deren Formel ist geheim. Diese Kurve ist an 60 echten Chess.com-Partien
- * (120 Werte, Wertung 300 bis 1200) angepasst und liegt bei ungesehenen Partien im Mittel 5,6 Punkte daneben.
- * `losses` = verlorene Gewinnchance je Zug in Prozentpunkten.
+ * Genauigkeit einer Partie, angelehnt an Chess.com. Deren Formel ist geheim, die Kurve ist an echte Werte von dort angepasst
+ * (`tests/chesscom-genauigkeit.json`). `losses` = verlorene Gewinnchance je Zug in Prozentpunkten, `weights` siehe `moveWeight`.
  */
-export function accuracyOf(losses: number[]): number {
-  const d = mean(losses.map((l) => Math.max(0, Math.min(30, l))))
-  return 100 * Math.exp(-0.0749 * d ** 1.1)
+export function accuracyOf(losses: number[], weights: number[] = losses.map(() => 1)): number {
+  const lost = losses.reduce((a, l) => a + Math.max(0, Math.min(20, l)), 0)
+  const d = lost / Math.max(1, weights.reduce((a, w) => a + w, 0))
+  return 100 * Math.exp(-0.059 * d ** 1.3)
 }
 
 /**

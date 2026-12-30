@@ -17,7 +17,7 @@ import { puzzlePicture } from '../lib/picture'
 import { themeStats } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
 import { getSettings } from '../lib/settings'
-import { analysedByDate, byOpening, consistency, ratingByDay } from '../lib/stats'
+import { accuracyShown, analysedByDate, byOpening, consistency, ratingByDay } from '../lib/stats'
 import { formatDate, streak } from '../lib/time'
 import { enoughData, findWeaknesses, MIN_GAMES, MIN_TRIES } from '../lib/weakness'
 
@@ -125,7 +125,7 @@ export default function Progress() {
               </dl>
               <div className="grid grid-cols-1 gap-6 ">
                 <LineChart title="Patzer je Partie" min={0} max={Math.max(4, ...last.map((g) => g.report!.blunders))} points={last.map((g) => ({ label: formatDate(g.at), y: g.report!.blunders }))} format={(y) => String(Math.round(y))} />
-                <LineChart title="Genauigkeit je Partie" min={0} max={100} band={{ from: Math.max(0, c.now.accuracy - c.now.spread), to: Math.min(100, c.now.accuracy + c.now.spread), label: 'übliche Schwankung' }} points={last.map((g) => ({ label: formatDate(g.at), y: g.report!.accuracy }))} format={(y) => `${Math.round(y)} %`} />
+                <LineChart title="Genauigkeit je Partie" min={0} max={100} band={{ from: Math.max(0, c.now.accuracy - c.now.spread), to: Math.min(100, c.now.accuracy + c.now.spread), label: 'übliche Schwankung' }} points={last.map((g) => ({ label: formatDate(g.at), y: accuracyShown(g) }))} format={(y) => `${Math.round(y)} %`} />
               </div>
               <p className="mt-2 text-sm text-muted">Berechnet aus deinen letzten {c.now.games} analysierten Partien. Weniger Patzer und kleinere Schwankungen bringen auf deinem Niveau am meisten.</p>
             </>

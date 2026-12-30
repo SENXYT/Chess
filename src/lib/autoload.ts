@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { runQueue } from './analysis'
 import { db, type GameRow } from './db'
-import { importChesscom, importLichess } from './import'
+import { importChesscom, importLichess, oldAccuracies } from './import'
 import { getSettings } from './settings'
 
 export type Site = 'lichess' | 'chesscom'
@@ -12,7 +12,7 @@ export const SITES = {
 export const SITE_KEYS = Object.keys(SITES) as Site[]
 
 /** Ergebnis der letzten Prüfung. Bleibt auf diesem Gerät (`LOCAL_KV` in sync.ts). */
-export interface Checked { user: string; at: number; added: number; error?: string }
+export interface Checked { user: string; at: number; added: number; error?: string; /** Die echte Genauigkeit älterer Partien ist nachgetragen. */ real?: boolean }
 export const AUTOLOAD_KEY = 'partien:automatisch'
 
 /** Beim ersten Mal so viele wie die Vorgabe beim Laden von Hand, danach alles Neue bis zu dieser Grenze */
@@ -45,15 +45,17 @@ async function run(force: boolean): Promise<void> {
     if (!user || (!force && last?.user === user && Date.now() - last.at < GAP[site])) return
     const newest = await newestGame(site, user)
     let result: Pick<Checked, 'added' | 'error'>
+    let real = last?.user === user && last.real
     try {
       const { added } = await SITES[site].load(user, newest ? MOST : FIRST, s.autoAnalyse, newest && newest.at - OVERLAP)
       result = { added }
       if (added) void runQueue()
+      if (site === 'chesscom' && !real) real = await oldAccuracies(user).then(() => true, () => false)
     } catch (e) {
       result = { added: 0, error: (e as Error).message }
     }
     await db.transaction('rw', db.kv, async () => {
-      await db.kv.put({ key: AUTOLOAD_KEY, value: { ...(await load()), [site]: { user, at: Date.now(), ...result } } })
+      await db.kv.put({ key: AUTOLOAD_KEY, value: { ...(await load()), [site]: { user, at: Date.now(), ...result, ...(real ? { real } : {}) } } })
     })
   }))
 }

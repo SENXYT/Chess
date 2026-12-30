@@ -5,7 +5,7 @@ import { AnalysisStatus } from '../components/AnalysisStatus'
 import { CheckedLine } from '../components/AutoLoad'
 import { JustPlayed } from '../components/JustPlayed'
 import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
-import { queueGames, runQueue } from '../lib/analysis'
+import { gameAccuracy, queueGames, runQueue } from '../lib/analysis'
 import { cleanName, SITES } from '../lib/autoload'
 import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
@@ -147,7 +147,7 @@ export default function Games() {
                     <span className="block truncate text-sm text-muted">{o}, {formatDate(g.at)}{g.openingName ? `, ${g.openingName}` : ''}</span>
                   </span>
                   <span className="shrink-0 text-right text-sm text-muted">
-                    {g.report ? <><b className="text-ink tabular-nums">{Math.round(g.report.accuracy)} %</b><br />{g.report.blunders} Patzer</> : g.state === 'running' ? `${Math.round((g.evals.length / (g.moves.length + 1)) * 100)} %` : 'offen'}
+                    {g.report ? <><b className="text-ink tabular-nums">{Math.round(gameAccuracy({ ...g, report: g.report }).mine)} %</b><br />{g.report.blunders} Patzer</> : g.state === 'running' ? `${Math.round((g.evals.length / (g.moves.length + 1)) * 100)} %` : 'offen'}
                   </span>
                 </>
               )

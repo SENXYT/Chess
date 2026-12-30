@@ -135,6 +135,26 @@ export function monthsBack(from: number, now: number): string[] {
   return list
 }
 
+interface ListedGame { url?: string; pgn?: string; rules: string; end_time: number; /** nur, wenn die Partie dort schon ausgewertet wurde */ accuracies?: { white: number; black: number } }
+const chesscomMonth = async (url: string) => ((await (await get(url, 'application/json', 'Chess.com')).json()) as { games: ListedGame[] }).games
+
+/** Übernimmt die echte Genauigkeit für Partien, die schon hier sind. Oft wird erst nach dem Laden bei Chess.com ausgewertet. */
+export async function keepAccuracies(games: ListedGame[]): Promise<void> {
+  const real = new Map(games.flatMap((g) => (g.accuracies && g.url ? [[g.url.split('/').pop()!, { w: g.accuracies.white, b: g.accuracies.black }] as const] : [])))
+  const rows = await db.games.where('id').anyOf([...real.keys()].flatMap((n) => [`chesscom:${n}`, `pgn:${n}`])).toArray()
+  for (const r of rows) {
+    const x = real.get(r.id.split(':')[1]!)!
+    if (r.chesscomAccuracy?.w !== x.w || r.chesscomAccuracy.b !== x.b) await db.games.update(r.id, { chesscomAccuracy: x })
+  }
+}
+
+/** Einmalig für Partien, die vor dieser Möglichkeit geladen wurden: höchstens die letzten sechs Monate, in denen es welche gibt */
+export async function oldAccuracies(user: string): Promise<void> {
+  const at = (await db.games.where('id').startsWith('chesscom:').toArray()).filter((g) => !g.chesscomAccuracy).map((g) => new Date(g.at))
+  const months = [...new Set(at.map((d) => `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`))].sort().reverse().slice(0, 6)
+  for (const m of months) await keepAccuracies(await chesscomMonth(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/${m}`))
+}
+
 export async function importChesscom(user: string, max: number, analyse: boolean, since = 0): Promise<ImportResult> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}`
   const now = Date.now()
@@ -142,11 +162,13 @@ export async function importChesscom(user: string, max: number, analyse: boolean
   const recent = monthsBack(since || now, now).map((m) => `${base}/games/${m}`)
   const archives = since ? recent.reverse() : [...new Set([...((await (await get(`${base}/games/archives`, 'application/json', 'Chess.com')).json()) as { archives: string[] }).archives, ...recent])]
   const rows: (GameRow | null)[] = []
+  const lists: ListedGame[] = []
   let done = false
   for (const url of [...archives].reverse()) {
     if (done || rows.length >= max) break
     if (!url.startsWith('https://api.chess.com/')) continue
-    const { games } = (await (await get(url, 'application/json', 'Chess.com')).json()) as { games: { pgn?: string; rules: string; end_time: number }[] }
+    const games = await chesscomMonth(url)
+    lists.push(...games)
     for (const g of [...games].reverse()) {
       done = g.end_time * 1000 < since
       if (done || rows.length >= max) break
@@ -155,7 +177,9 @@ export async function importChesscom(user: string, max: number, analyse: boolean
       rows.push(r && { ...r, at: g.end_time * 1000 })
     }
   }
-  return saveGames(rows, analyse)
+  const res = await saveGames(rows, analyse)
+  await keepAccuracies(lists)
+  return res
 }
 
 export async function importPgnText(text: string, user: string, analyse: boolean): Promise<ImportResult> {

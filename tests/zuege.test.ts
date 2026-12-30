@@ -3,7 +3,7 @@ import daten from './chesscom-genauigkeit.json'
 import { buildReport, gameMoves, REPORT_VERSION, upgradeReports } from '../src/lib/analysis'
 import { castleTarget, START_FEN, tryMove } from '../src/lib/chess'
 import { db, type GameRow, type PlyEval } from '../src/lib/db'
-import { accuracyOf, lichessAccuracy, mean } from '../src/lib/eval'
+import { accuracyOf, lichessAccuracy, mean, moveWeight } from '../src/lib/eval'
 import { explainGood, explainMistake } from '../src/lib/explain'
 import { threatMoves } from '../src/lib/facts'
 import { specialClass } from '../src/lib/special'
@@ -56,9 +56,12 @@ describe('Warum ein Zug gut oder schlecht ist', () => {
 
 describe('Genauigkeit', () => {
   it('liegt nah an echten Werten von Chess.com', () => {
-    const d = daten.map((x) => Math.abs(accuracyOf(x.verlust) - x.chesscom))
-    expect(d.length).toBe(120)
-    expect(mean(d)).toBeLessThan(6)
+    // `halb`: Züge in schon entschiedenen Stellungen
+    const d = daten.map((x) => Math.abs(accuracyOf(x.verlust, x.verlust.map((_, i) => ((x.halb as number[]).includes(i) ? 0.5 : 1))) - x.chesscom))
+    expect(d.length).toBe(206)
+    expect(mean(d)).toBeLessThan(3.6)
+    expect(moveWeight({ cp: -1200, mate: null })).toBe(0.5)
+    expect(moveWeight({ cp: 400, mate: null })).toBe(1)
   })
   it('fehlerfrei ist 100, Patzer ziehen stark herunter', () => {
     expect(accuracyOf([0, 0, 0])).toBe(100)

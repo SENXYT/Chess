@@ -29,7 +29,7 @@ test('Partie laden, analysieren, aus dem Fehler lernen', async ({ page }) => {
   // Übersicht zuerst: Zugarten und Genauigkeit beider Seiten. Für eine Elo-Schätzung ist die Partie zu kurz.
   await expect(page.getByText(/Gekippt ist die Partie in Zug 3: Springer nach f6/)).toBeVisible()
   await expect(page.getByRole('row', { name: /^Gespielt wie Elo – –$/ })).toBeVisible()
-  await expect(page.getByRole('row', { name: /^Genauigkeit \d+ % \d+ %$/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /^Genauigkeit ?geschätzt \d+ % \d+ %$/ })).toBeVisible()
   await page.getByRole('button', { name: /Patzer, du: 1/ }).click()
   await expectFen(page, 'r1bqkb1r/pppp1ppp/2n2n2')
   await expect(page.getByText('Du: Springer nach f6')).toBeVisible()
@@ -449,11 +449,12 @@ test('Gerade bei Chess.com gespielt: App nachschauen lassen, oder Link und kopie
   await expect(page.getByRole('link', { name: /gegen Clara/ })).toBeVisible()
   // Der geteilte Link reicht: Die Partie kommt aus der Liste des Gegners
   const copy = (t: string) => page.evaluate((x) => navigator.clipboard.writeText(x), t)
-  await page.route('https://api.chess.com/pub/player/emil/**', (r) => r.fulfill({ json: { games: [{ url: 'https://www.chess.com/game/live/7', pgn: game(7, 'Emil', 'Qxe5+'), rules: 'chess', end_time: Date.parse('2026-03-07T10:20:00Z') / 1000 }] }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.route('https://api.chess.com/pub/player/emil/**', (r) => r.fulfill({ json: { games: [{ url: 'https://www.chess.com/game/live/7', pgn: game(7, 'Emil', 'Qxe5+'), rules: 'chess', end_time: Date.parse('2026-03-07T10:20:00Z') / 1000, accuracies: { white: 71.4, black: 64.8 } }] }, headers: { 'access-control-allow-origin': '*' } }))
   await copy('Schauen Sie sich dieses #Schachspiel an: Emil gegen Bert - https://www.chess.com/game/7')
   await page.getByRole('button', { name: 'Link oder Partie einfügen' }).click()
   await expect(page.getByText('Emil – Bert')).toBeVisible()
-  await expect(page.getByRole('row', { name: /^Genauigkeit/ })).toBeVisible({ timeout: 60_000 })
+  // Dort schon ausgewertet: Es gilt der echte Wert, nicht unsere Schätzung
+  await expect(page.getByRole('row', { name: /^Genauigkeit ?von Chess\.com 65 % 71 %$/ })).toBeVisible({ timeout: 60_000 })
   await page.goto('./#/partien')
   await copy('https://lichess.org/abcdefgh')
   await page.getByRole('button', { name: 'Link oder Partie einfügen' }).click()

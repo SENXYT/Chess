@@ -1,3 +1,4 @@
+import { gameAccuracy } from './analysis'
 import type { GameRow, RatingPoint } from './db'
 import { mean } from './eval'
 import { dayKey } from './time'
@@ -16,12 +17,14 @@ export function consistency(games: GameRow[]): Consistency | null {
   const done = analysedByDate(games)
   if (done.length < MIN_GAMES) return null
   const span = (g: GameRow[]): Span => {
-    const acc = g.map((x) => x.report!.accuracy)
+    const acc = g.map(accuracyShown)
     return { games: g.length, blunders: mean(g.map((x) => x.report!.blunders)), accuracy: mean(acc), spread: deviation(acc) }
   }
   const before = done.slice(-2 * WINDOW, -WINDOW)
   return { now: span(done.slice(-WINDOW)), before: before.length >= MIN_GAMES ? span(before) : null }
 }
+/** eigene Genauigkeit einer ausgewerteten Partie */
+export const accuracyShown = (g: GameRow) => gameAccuracy({ ...g, report: g.report! }).mine
 export const analysedByDate = (games: GameRow[]) => games.filter((g) => g.state === 'done' && g.report).sort((a, b) => a.at - b.at)
 
 /** Ein Wertungspunkt je Trainingstag (der letzte). */
