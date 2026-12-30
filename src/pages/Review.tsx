@@ -275,7 +275,7 @@ export default function Review() {
         {cur && c && !player.active && (
           <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
             <p><b>{c.verdict}</b></p>
-            {!(slip && !c.isError) && main(withoutSolution(c.why))}
+            {!(slip && !c.isError) && main(withoutSolution(c.why, c.cls === 'miss'))}
             {slip && <p>{slip.learned ? 'Gelernt hast du hier' : 'Die Theorie spielt hier'}: <b>{moveWords(tryMove(cur.before, slip.san)!)}</b>. {slip.worse ? slip.why : 'Dein Zug geht aber auch.'}</p>}
           </CoachNote>
         )}

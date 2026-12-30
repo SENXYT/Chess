@@ -1,5 +1,5 @@
 import { Chess, material, opposite, PIECE, playMoves, tryMove, turnOf, uciOf, type Color, type Move, type PieceSymbol, type Square } from './chess'
-import { missedShortMate, type Score } from './eval'
+import { missedShortMate, walksIntoMate, type Score } from './eval'
 import { captureGain, discoveredTarget, forkTargets, hangingSquares, isBackRankMate, lineTactics, mateInOne, winningCaptures, withTurn } from './facts'
 import { quietGood, quietWeak } from './quiet'
 import { cap, inline, list, moveWords, pieceOf, pron, withPiece } from './words'
@@ -17,6 +17,8 @@ export interface ExplainInput {
   after: Score
   /** Wer liest die Erklärung? Standard: die Seite, die gezogen hat */
   me?: Color
+  /** Beste Fortsetzung nur zum Vergleichen, wenn `bestPv` leer ist, damit nichts verraten wird */
+  compare?: string[]
 }
 /** `clear` = der Grund ist handfest: Matt oder Material, keine Frage des Geschmacks. */
 export interface Explanation { motifs: string[]; text: string[]; clear: boolean }
@@ -29,7 +31,17 @@ export function lineSwing(fen: string, pv: string[], color: Color, min = 3, max 
 function untilQuiet(fen: string, pv: string[], min: number, max = 9): Move[] {
   const moves = playMoves(fen, pv.slice(0, max + 1))
   for (let i = min; i < Math.min(moves.length, max); i++) if (!moves[i]!.captured) return moves.slice(0, i)
-  return moves.slice(0, max)
+  return settled(moves.slice(0, max))
+}
+/** Endet die Zugfolge mitten im Schlagabtausch, wird er auf dem Feld noch zu Ende gerechnet. Sonst wäre ein Damentausch ein Damengewinn. */
+function settled(moves: Move[]): Move[] {
+  const out = [...moves]
+  for (let last = out.at(-1); last?.captured && out.length < moves.length + 6; last = out.at(-1)) {
+    const back = winningCaptures(last.after).find((w) => w.move.to === last!.to)
+    if (!back) break
+    out.push(back.move)
+  }
+  return out
 }
 
 const COUNT: Record<PieceSymbol, [string, string]> = { p: ['einen Bauern', 'Bauern'], n: ['einen Springer', 'Springer'], b: ['einen Läufer', 'Läufer'], r: ['einen Turm', 'Türme'], q: ['die Dame', 'Damen'], k: ['', ''] }
@@ -153,7 +165,7 @@ export function explainMistake(x: ExplainInput): Explanation {
 
   const reply = x.replyPv[0] ? tryMove(played.after, x.replyPv[0]) : null
   // 2. Gegner kann jetzt mattsetzen
-  if (reply && x.after.mate !== null && x.after.mate < 0 && !(x.before.mate !== null && x.before.mate < 0)) {
+  if (reply && x.after.mate !== null && x.after.mate < 0 && (!(x.before.mate !== null && x.before.mate < 0) || walksIntoMate(x.before, x.after))) {
     const n = -x.after.mate
     text.push(`Danach ${kann(foe, me)} in ${n === 1 ? 'einem Zug' : `${n} Zügen`} mattsetzen: ${moveWords(reply)}${n === 1 ? '' : ' ist der Anfang'}.`)
     mateMotif(n).forEach((m) => motifs.add(m))
@@ -174,9 +186,12 @@ export function explainMistake(x: ExplainInput): Explanation {
     }
     // Kein Schlag sofort, aber ein paar Züge später: nur sagen, wenn der bessere Zug das vermieden hätte.
     // Der Grund muss auch zur Größe des Fehlers passen: Ein verlorener Bauer erklärt keine Stellung, die ganz gekippt ist.
-    const instead = lineSwing(x.fen, x.bestPv, mover)
+    const instead = lineSwing(x.fen, x.bestPv.length ? x.bestPv : (x.compare ?? []), mover)
     const need = Math.min(3, (cpOf(x.before) - cpOf(x.after)) / 200)
-    const later = [1, 3, 5].map((min) => ({ min, net: lineSwing(played.after, x.replyPv, mover, min) + taken })).filter((s) => s.net <= -1 && instead - s.net >= 1)
+    // Holt er sich das Material in derselben Folge wieder, ist nichts verloren.
+    const end = settled(playMoves(played.after, x.replyPv.slice(0, 10))).at(-1)
+    const stays = !end || material(end.after, mover) - material(played.after, mover) + taken <= -1
+    const later = [1, 3, 5].map((min) => ({ min, net: lineSwing(played.after, x.replyPv, mover, min) + taken })).filter((s) => s.net <= -1 && instead - s.net >= 1 && stays)
     const found = later.find((s) => -s.net >= need) ?? (text.length ? undefined : later[0])
     if (found && (!text.length || (-net < need && net - found.net >= 2))) {
       const line = [played, ...untilQuiet(played.after, x.replyPv, found.min)]
@@ -188,17 +203,18 @@ export function explainMistake(x: ExplainInput): Explanation {
     }
   }
 
-  // 4. Verpasste Gelegenheit
+  // 4. Verpasste Gelegenheit, aber nur, wenn der gespielte Zug nicht genauso viel holt
   if (best && !missedMate && best.san !== played.san && text.length === 0) {
+    const got = lineSwing(x.fen, [uciOf(played), ...x.replyPv], mover, 4)
     const t = tacticOf(best, x.bestPv, me, false)
     // Geht es um mehr als den ersten Schlag, dann sagen, was am Ende herauskommt
     const now = lineSwing(x.fen, x.bestPv, mover, 1)
     const line = [3, 5].map((n) => untilQuiet(x.fen, x.bestPv, n)).find((l) => l.length && material(l.at(-1)!.after, mover) - material(x.fen, mover) - Math.max(0, now) >= 2)
     const more = line && ledger(line, mover)
-    if (more && sum(more.won) > sum(more.lost) && !line.some((m) => m.promotion)) {
+    if (more && sum(more.won) - sum(more.lost) - Math.max(0, got) >= 1 && !line.some((m) => m.promotion)) {
       if (t) motifs.add(t.motif)
       text.push(`Der Zug lässt eine Chance liegen. ${mover === me ? 'Du konntest' : 'Der Gegner konnte'} ${things(more.won)} gewinnen${more.lost.length ? ` und dafür nur ${things(more.lost)} geben` : ''}: ${inline(best)} war der Anfang.`)
-    } else if (t && !(played.captured && best.to === played.to)) {
+    } else if (t && !(played.captured && best.to === played.to) && lineSwing(x.fen, x.bestPv, mover) - got >= 1) {
       motifs.add(t.motif)
       text.push(`Der Zug lässt eine Chance liegen. ${t.text.replace(/^Du kannst/, 'Du konntest').replace(/^Der Gegner kann/, 'Der Gegner konnte')}`)
     }
@@ -217,14 +233,25 @@ export function explainMistake(x: ExplainInput): Explanation {
   } else if (!solid) clear = false
   // 7. Kein Matt und kein Material: ein kleinerer Grund, der sich trotzdem nachzählen lässt
   if (!text.length) {
-    const small = quietWeak(played, x.bestPv, x.replyPv, me, cpOf(x.before) - cpOf(x.after))
+    const small = quietWeak(played, x.bestPv, x.replyPv, me, cpOf(x.before) - cpOf(x.after), x.compare)
     if (small) text.push(small)
   }
   return { motifs: [...motifs], text, clear }
 }
 
+/** Steht die Figur trotzdem noch ein, wenn man nur Angreifer und Verteidiger zählt? Nötig nach einem Schach: Da darf der Gegner gerade nicht schlagen, später aber schon. */
+function stillLoose(fen: string, sq: Square): boolean {
+  const b = board(fen), p = b.get(sq)
+  if (!p) return true
+  const foes = b.attackers(sq, opposite(p.color))
+  return foes.length > 0 && (b.attackers(sq, p.color).length === 0 || foes.some((x) => PIECE[b.get(x)!.type].value < PIECE[p.type].value))
+}
+
+/** Was war vor dem Zug, und wie steht es danach (aus Sicht des Ziehenden)? */
+export interface GoodContext { prev?: Move | null; after?: Score | null }
+
 /** Warum ist dieser Zug gut? Nur nachgerechnete Vorteile, wichtigste zuerst, höchstens drei. `strict` lässt allgemeine Regeln weg. */
-export function explainGood(fen: string, pv: string[], score: Score | null = null, meIn?: Color, strict = false): string[] {
+export function explainGood(fen: string, pv: string[], score: Score | null = null, meIn?: Color, strict = false, { prev = null, after: scoreAfter = null }: GoodContext = {}): string[] {
   const m = pv[0] ? tryMove(fen, pv[0]) : null
   if (!m) return []
   const mover = m.color, foe = opposite(mover), me = meIn ?? mover
@@ -232,23 +259,32 @@ export function explainGood(fen: string, pv: string[], score: Score | null = nul
   const out: string[] = []
   if (score?.mate && score.mate > 0) out.push(`Damit ${mover === me ? 'setzt du' : 'setzt der Gegner'} in ${score.mate} Zügen matt, egal was die andere Seite spielt.`)
 
-  const t = tacticOf(m, pv, me, true)
+  const back = pv[1] ? tryMove(m.after, pv[1]) : null
+  /** Wird die gezogene Figur gleich geschlagen? Dann droht sie nichts mehr. */
+  const gone = !!back?.captured && back.to === m.to
+  // Der Gegner hat hier gerade etwas Gleichwertiges geschlagen: Dann ist es kein Gewinn.
+  const recapture = !!m.captured && !!prev?.captured && prev.to === victim(m) && PIECE[m.captured].value <= PIECE[prev.captured].value
+  const t = recapture ? null : tacticOf(m, pv, me, true)
   if (t) out.push(t.text)
+  else if (recapture) out.push(mover === me ? 'Du schlägst einfach zurück.' : 'Der Gegner schlägt einfach zurück.')
   else if (m.captured) {
-    const back = pv[1] ? tryMove(m.after, pv[1]) : null
     if (captureGain(m) >= 1) out.push(`Der Zug gewinnt ${pieceOf(m.captured, foe, me, 'akk')} auf ${victim(m)}.`)
-    else if (!strict && back?.captured && back.to === m.to && Math.abs(PIECE[m.piece].value - PIECE[m.captured].value) <= 2) out.push(`Hier wird getauscht: ${pieceOf(m.piece, mover, me, 'nom')} gegen ${pieceOf(m.captured, foe, me, 'akk')}.`)
+    else if (!strict && gone && Math.abs(PIECE[m.piece].value - PIECE[m.captured].value) <= 1) out.push(`Hier wird getauscht: ${pieceOf(m.piece, mover, me, 'nom')} gegen ${pieceOf(m.captured, foe, me, 'akk')}.`)
   }
 
   // Matt verhindert?
   const threat = withTurn(m.before, foe)
   const mateThreat = threat ? mateInOne(threat) : null
-  if (mateThreat && !mateInOne(m.after)) out.push(`Der Zug verhindert Matt. ${mover === me ? 'Der Gegner drohte' : 'Du drohtest'}: ${moveWords(mateThreat)}.`)
+  // Ein Schach schiebt die Drohung oft nur auf, und wer trotzdem matt wird, hat nichts verhindert.
+  const later = m.san.endsWith('+') && back ? withTurn(back.after, foe) : null
+  const doomed = [score, scoreAfter].some((s) => s?.mate != null && s.mate < 0) || (!!later && !!mateInOne(later))
+  if (mateThreat && !doomed && !mateInOne(m.after)) out.push(`Der Zug verhindert Matt. ${mover === me ? 'Der Gegner drohte' : 'Du drohtest'}: ${moveWords(mateThreat)}.`)
 
   // Eigene Figur gerettet?
   const before = hangingSquares(m.before, mover) ?? []
   const after = new Set(winningCaptures(m.after).map((w) => victim(w.move)))
-  const saved = before.filter((sq) => !after.has(sq === m.from ? m.to : sq) && at(m.before, sq).type !== 'p')
+  const check = m.san.endsWith('+')
+  const saved = before.filter((sq) => { const now = sq === m.from ? m.to : sq; return !after.has(now) && at(m.before, sq).type !== 'p' && !(check && stillLoose(m.after, now)) })
   if (saved.length) {
     const sq = saved.sort((a, b) => PIECE[at(m.before, b).type].value - PIECE[at(m.before, a).type].value)[0]!
     const p = at(m.before, sq).type
@@ -258,12 +294,12 @@ export function explainGood(fen: string, pv: string[], score: Score | null = nul
 
   // Neue Drohung?
   const again = withTurn(m.after, mover)
-  if (again && !m.san.endsWith('+')) {
+  if (again && !check && !doomed) {
     const mate = mateInOne(again)
-    if (mate) out.push(`Als Nächstes droht Matt: ${moveWords(mate)}.`)
-    else if (!t) {
+    if (mate && !(gone && mate.from === m.to)) out.push(`Als Nächstes droht Matt: ${moveWords(mate)}.`)
+    else if (!mate && !t) {
       const old = new Set(winningCaptures(m.before).map((w) => victim(w.move)))
-      const w = winningCaptures(again).find((c) => !old.has(victim(c.move)) && c.gain >= 2)
+      const w = winningCaptures(again).find((c) => !old.has(victim(c.move)) && c.gain >= 2 && !(back?.captured && back.to === c.move.from))
       if (w) out.push(`Der Zug droht, ${pieceOf(w.move.captured!, foe, me, 'akk')} auf ${victim(w.move)} zu schlagen.`)
     }
   }

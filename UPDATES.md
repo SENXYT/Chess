@@ -3,6 +3,10 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Behoben:** Die Erklärungen zu deinen Zügen versprechen nicht mehr zu viel. Schlägst du nur zurück, steht dort „Du schlägst einfach zurück“ und nicht mehr „Der Zug gewinnt eine Figur“. Auch „droht“, „schützt“ und „verhindert Matt“ stehen nur noch da, wo es stimmt. (#38)
+- **Behoben:** Ein Tausch der Damen heißt nicht mehr manchmal „Du verlierst deine Dame“, und ein Bauer, den man gleich zurückbekommt, gilt nicht mehr als verloren. (#38)
+- **Behoben:** Lässt du dich in einem Zug mattsetzen, gilt das jetzt mindestens als „Ungenau“, und die App sagt es dir. In verlorenen Stellungen stand dort bisher oft „Gut“. (#38)
+- **Behoben:** Haben zwei Geräte im selben Konto verschiedene Versionen der App, rechnen sie die Partien nicht mehr endlos hin und her. (#38)
 - **Neu:** „Fehler des Gegners bestrafen“ gibt es jetzt auch beim Damengambit und bei Königsindisch, bei den meisten anderen Eröffnungen sind Übungen dazugekommen. (#37)
 - **Geändert:** „Und wenn der Gegner anders spielt?“ zeigt mehr Züge. Gezählt wurde jetzt in 1,7 Millionen echten Partien. (#37)
 - **Behoben:** Am iPad im Hochformat verschwand der Text des Coaches manchmal hinter den Knöpfen. Das Brett ist dort jetzt etwas kleiner. (#36)

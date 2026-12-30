@@ -12,7 +12,7 @@ import { ensureCard } from './srs'
 
 const NODES = 300_000
 /** Erhöhen, wenn sich Einstufung, Genauigkeit oder Erklärungen ändern: Alte Auswertungen werden dann neu gebaut. */
-export const REPORT_VERSION = 8
+export const REPORT_VERSION = 9
 
 /** Unter dieser Wertung zählt ein Zug nur als Fehler, wenn sich zeigen lässt, was er kostet. */
 const CLEAR_BELOW = 1400
@@ -194,10 +194,13 @@ async function knownTheory(): Promise<(key: string) => boolean> {
   }
 }
 
+/** Nur wirklich ältere: Baut ein Gerät mit der vorigen App-Version neuere Berichte zurück, überschreiben sich zwei Geräte über das Konto endlos. */
+export const isOldReport = (r: Pick<GameReport, 'v'>) => (r.v ?? 0) < REPORT_VERSION
+
 /** Baut Auswertungen älterer Fassungen neu, ohne noch einmal zu rechnen, die neuesten Partien zuerst. Übungskarten bekommen die neuen Erklärungen. */
 export async function upgradeReports(): Promise<number> {
   const rows: { id: string; at: number }[] = []
-  await db.games.each((g) => { if (g.state === 'done' && g.report && g.report.v !== REPORT_VERSION) rows.push({ id: g.id, at: g.at }) })
+  await db.games.each((g) => { if (g.state === 'done' && g.report && isOldReport(g.report)) rows.push({ id: g.id, at: g.at }) })
   if (!rows.length) return 0
   const old = rows.sort((a, b) => b.at - a.at).map((r) => r.id)
   const [rep, known] = [await repertoireLines(), await knownTheory()]

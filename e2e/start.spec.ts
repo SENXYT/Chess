@@ -11,10 +11,11 @@ const watch = (page: Page) =>
     w.fens = []
     w.moving = 0
     let last: Element | null = null
+    let shown = '' // eigens gemerkt: `seen` leert die Liste, dieselbe Stellung soll danach nicht noch einmal zählen
     new MutationObserver(() => {
       const b = document.querySelector('.board')
       const f = b?.getAttribute('data-fen')
-      if (f && f !== w.fens.at(-1)) w.fens.push(f)
+      if (f && f !== shown) w.fens.push((shown = f))
       // Ein neues Brett steht sofort richtig, ohne dass Figuren an ihren Platz fliegen
       if (!b || b === last) return
       last = b

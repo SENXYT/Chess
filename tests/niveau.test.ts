@@ -34,7 +34,7 @@ describe('Zugarten nach Spielstärke', () => {
     expect(at(500).classes).toEqual(['inaccuracy'])
     expect(at(2000).classes[0]).toBe('blunder')
     expect(at(500).moments).toEqual([])
-    expect(gameComment({ ...g, report: at(500) }, moves, 0).why).toEqual(['Der Gegner antwortet: Springer nach a5. Das greift deine Dame auf b7 an, und sie muss gleich wieder ziehen.'])
+    expect(gameComment({ ...g, report: at(500) }, moves, 0).why).toEqual(['Der Gegner antwortet: Springer nach a5. Das greift deine Dame auf b7 an, und sie muss gleich ziehen.'])
   })
   it('sagt aus Sicht des Lesers, wie sich die Lage ändert', () => {
     expect(standing(cp(0), cp(-400))).toBe('Vorher stand es gleich, jetzt stehst du klar schlechter.')
@@ -60,7 +60,8 @@ describe('Entschiedene Partien: nicht jeder Zug ist der beste', () => {
     expect(at(mate(6), cp(1500))).toBe('good')
     expect(at(mate(1), cp(1500))).toBe('inaccuracy')
     expect(at(mate(-5), mate(-5))).toBe('best')
-    expect(at(mate(-5), mate(-1))).toBe('good')
+    expect(at(mate(-5), mate(-1))).toBe('inaccuracy')
+    expect(at(mate(-2), mate(-1))).toBe('excellent')
   })
   it('In der Auswertung: ein übersehenes Matt in 1 wird genannt, ein gleich guter Zug bleibt der beste', () => {
     const fen = '6k1/5ppp/8/8/8/8/5PPP/R2Q2K1 w - - 0 1'

@@ -23,12 +23,16 @@ type Plain = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder
 export const missedShortMate = (before: Score, after: Score): boolean =>
   before.mate !== null && before.mate > 0 && before.mate <= 2 && !(after.mate !== null && after.mate > 0 && after.mate <= before.mate + 1)
 
+/** Läuft in ein Matt im nächsten Zug, obwohl vorher keines oder nur ein deutlich längeres da war. */
+export const walksIntoMate = (before: Score, after: Score): boolean =>
+  after.mate === -1 && !(before.mate !== null && before.mate < 0 && before.mate >= -2)
+
 /**
  * Ist die Partie schon entschieden, ändert kaum ein Zug noch die Gewinnchance. Dann zählt, wie viel schneller oder klarer es gegangen wäre.
  * Bewertungen aus Sicht des Spielers, der gezogen hat, nicht für den Zug von Stockfish selbst.
  */
 function decidedClass(before: Score, after: Score): 'best' | 'excellent' | 'good' | 'inaccuracy' {
-  if (missedShortMate(before, after)) return 'inaccuracy'
+  if (missedShortMate(before, after) || walksIntoMate(before, after)) return 'inaccuracy'
   const slower = (moves: number) => (moves <= 0 ? 'best' : moves <= 2 ? 'excellent' : 'good')
   if (before.mate !== null && before.mate > 0) {
     if (after.mate !== null && after.mate > 0) return slower(after.mate - (before.mate - 1))
