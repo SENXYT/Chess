@@ -302,6 +302,13 @@ test('Züge vorziehen: werden sofort gespielt, verfallen, wenn sie nicht gehen, 
   await expect(page.getByRole('button', { name: /2 Züge vorgezogen/ })).toBeVisible()
   await expect.poll(() => fenOf(page), { timeout: 20_000 }).toMatch(/^2R\S+ w|^2R\S+ b \S+ \S+ \S+ 3/)
   await page.getByRole('button', { name: 'Aufgeben' }).click({ timeout: 3000 }).then(() => page.getByRole('button', { name: 'Wirklich aufgeben' }).click()).catch(() => {}) // außer es ist schon matt
+  // Zwei hintereinander, beide angetippt: Der zweite löscht den ersten nicht
+  await begin()
+  await move(page, 'b1c1')
+  await page.waitForTimeout(60)
+  await move(page, 'c1c8')
+  await expect(page.getByRole('button', { name: /2 Züge vorgezogen/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Aufgeben' }).click({ timeout: 3000 }).then(() => page.getByRole('button', { name: 'Wirklich aufgeben' }).click()).catch(() => {}) // außer es ist schon matt
   // Geht nicht: König neben König
   await begin()
   await move(page, 'g6h7')
@@ -317,6 +324,40 @@ test('Züge vorziehen: werden sofort gespielt, verfallen, wenn sie nicht gehen, 
   await expect(page.getByRole('button', { name: /vorgezogen/ })).toHaveCount(0)
   await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expectFen(page, '6k1/8/6K1/8/8/8/8/1R6 w')
+})
+
+test('Quadratregel: Das Quadrat steht auf dem Brett, Tipp und Rückgängig helfen, wer aufgibt, sieht die Schritte', async ({ page }) => {
+  await ready(page)
+  await page.goto('./#/endspiele/quadratregel/2')
+  await expect(page.locator('square.mark-zone')).toHaveCount(25)
+  await expect(page.getByText(/Dein König steht in den grünen Feldern/)).toBeVisible()
+  await page.getByRole('button', { name: 'Tipp', exact: true }).click()
+  await page.getByRole('button', { name: 'Zug zeigen' }).click({ timeout: 20_000 })
+  await expect(page.getByText('Das ist mein Vorschlag.')).toBeVisible()
+  await move(page, 'c5b4') // weg vom Bauern
+  await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Rückgängig' }).click()
+  await expectFen(page, '8/8/8/2k5/6P1/8/8/K7 b')
+  await page.getByRole('button', { name: 'Aufgeben' }).click()
+  await page.getByRole('button', { name: 'Wirklich aufgeben' }).click()
+  await expect(page.getByText('Noch nicht geschafft. So geht es:')).toBeVisible()
+  await expect(page.getByText(/wird das Quadrat kleiner/)).toBeVisible()
+})
+
+test('Patt in gewonnener Stellung: Der Coach warnt vorher und lobt danach nicht den alten Zug', async ({ page }) => {
+  await ready(page)
+  await page.goto('./#/partien/computer?fen=' + encodeURIComponent('7k/8/8/6Q1/8/8/8/K7 w - - 0 1'))
+  await page.getByRole('button', { name: 'Partie starten' }).click()
+  await expect(page.getByText('Los geht es. Du fängst an.')).toBeVisible()
+  await move(page, 'g5g6')
+  await expect(page.getByText(/Das heißt Patt/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Los geht es. Du fängst an.')).toBeHidden()
+  await page.getByRole('button', { name: 'Anderen Zug suchen' }).click()
+  await expect(page.getByText(/Das heißt Patt/)).toHaveCount(0)
+  await expectFen(page, '7k/8/8/6Q1/8/8/8/K7 w')
+  await move(page, 'g5g6')
+  await page.getByRole('button', { name: 'Trotzdem spielen' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Patt.' })).toContainText('Unentschieden', { timeout: 20_000 })
 })
 
 test('Gegen den Coach spielen: Er kommentiert Züge, warnt vor Drohungen, und man kann ihn antippen und wechseln', async ({ page }) => {

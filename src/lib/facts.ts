@@ -178,6 +178,20 @@ export function isBackRankMate(m: Move): boolean {
   return king[1] === rank && m.to[1] === rank && (piece === 'r' || piece === 'q')
 }
 
+/** Bauern des Gegners, die im nächsten Zug zur Dame werden, ohne dass man sie gleich schlagen kann */
+export function promotionThreats(fen: string, me: Color): Move[] {
+  const f = withTurn(fen, opposite(me))
+  if (!f) return []
+  const row = me === 'w' ? '2' : '7'
+  return SQUARES_ALL.filter((s) => s[1] === row).flatMap((s) => movesFrom(new Chess(f), [s])).filter((m) => m.piece === 'p' && m.promotion === 'q' && !m.captured && exchange(m.after, m.to) === 0)
+}
+/** Figuren des Gegners, die gerade Schach geben */
+export function checkers(fen: string, me: Color): { from: Square; to: Square }[] {
+  const c = new Chess(fen, { skipValidation: true })
+  const king = c.findPiece({ type: 'k', color: me })[0]
+  return king ? c.attackers(king, opposite(me)).map((from) => ({ from, to: king })) : []
+}
+
 /** Was droht der Gegner von `me`, wenn er jetzt ziehen dürfte? Matt in einem Zug zuerst, dann je Figur der beste Schlagzug. */
 export function threatMoves(fen: string, me: Color): Win[] {
   const f = withTurn(fen, opposite(me))
