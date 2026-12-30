@@ -219,10 +219,10 @@ export function PlayGame({ startFen, initialMoves = [], myColor, level, coach, r
       const a: Score | undefined = reply.lines[0] && negate(reply.lines[0])
       if (a) after.current = { fen: m.after, score: a }
       const theory = startFen === START_FEN && moves.length < 40 && posKey(m.after) in names.current
-      if (rival && a && b) said = liveComment(m, before.best, b, a, before.lines[0]!.pv, reply.lines[0]!.pv, theory, ownElo.current)
+      if (rival && a && b) said = liveComment(m, before.best, b, a, before.lines[0]!.pv, reply.lines[0]!.pv, theory, ownElo.current, last)
       // Nur echte Patzer melden, nicht jede Ungenauigkeit.
       if (coach && a && b && uciOf(m) !== before.best && (winPercent(b) - winPercent(a) >= 15 || givesAway(m, b, a, reply.lines[0]!.pv))) {
-        const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply.lines[0]!.pv, before: b, after: a })
+        const ex = explainMistake({ fen, played: uciOf(m), bestPv: [], compare: before.lines[0]!.pv, replyPv: reply.lines[0]!.pv, before: b, after: a })
         setQueue([])
         setWarning({ move: m, said, text: rival ? asRival(ex.text) : ex.text, reply: tryMove(m.after, reply.lines[0]!.pv[0]!), pv: reply.lines[0]!.pv })
         play('bad')

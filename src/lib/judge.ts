@@ -30,6 +30,6 @@ export async function judgeMove(fen: string, m: Move, me: Color = turnOf(fen), s
   const after: Score = a ? negate(a) : { cp: 0, mate: null }
   const loss = winPercent(b) - winPercent(after)
   const reply = a?.pv ?? []
-  const text = a ? explainMistake({ fen, played: uciOf(m), bestPv: [], replyPv: reply, before: b, after, me }).text : ['Das ist Patt: Der Gegner hat keinen Zug mehr, und die Partie endet unentschieden.']
+  const text = a ? explainMistake({ fen, played: uciOf(m), bestPv: [], compare: b.pv, replyPv: reply, before: b, after, me }).text : ['Das ist Patt: Der Gegner hat keinen Zug mehr, und die Partie endet unentschieden.']
   return { good: loss < 5, loss, reply, best: b.pv, text }
 }

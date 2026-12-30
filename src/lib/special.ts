@@ -49,7 +49,7 @@ export function specialClass(x: Special): 'brilliant' | 'great' | 'miss' | null 
     const offer = sacrifices(x.move)
     if (offer === 'neu' || (offer && isBest && before - second >= 5)) return 'brilliant'
   }
-  if (isBest && second !== null && after >= 40 && before - second >= 10 && choice()) {
+  if (isBest && second !== null && second < 75 && after >= 40 && before - second >= 10 && choice()) {
     const recapture = !!x.prev?.captured && !!x.move.captured && x.prev.to === x.move.to
     const easyWin = !!x.move.captured && captureGain(x.move) >= 1
     if (!recapture && !easyWin && !x.move.san.endsWith('#')) return 'great'

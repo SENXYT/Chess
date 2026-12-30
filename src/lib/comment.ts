@@ -21,9 +21,10 @@ const THEIRS: Partial<Record<MoveClass, string>> = {
 }
 export const verdictOf = (c: MoveClass, mine: boolean) => (mine ? MINE[c] : (THEIRS[c] ?? 'Der Gegner hat gut gespielt.'))
 
-/** Nimmt aus einer Fehlererklärung alles heraus, was den besseren Zug verrät. */
-export function withoutSolution(text: string[]): string[] {
-  return text.map((t) => t.replace(/^(Hier gab es Matt in [^:]+):.*$/, '$1.').replace(/^(Der Zug lässt eine Chance liegen\.).*$/, '$1'))
+/** Nimmt aus einer Fehlererklärung alles heraus, was den besseren Zug verrät. `miss` = dass eine Chance verpasst wurde, steht schon da. */
+export function withoutSolution(text: string[], miss = false): string[] {
+  const out = text.map((t) => t.replace(/^(Hier gab es Matt in [^:]+):.*$/, '$1.').replace(/^(Der Zug lässt eine Chance liegen\.).*$/, '$1'))
+  return miss ? out.filter((t) => t !== 'Der Zug lässt eine Chance liegen.') : out
 }
 
 /** Wie steht es für den Leser? Beide Angaben aus seiner Sicht. Dieser Satz steht da, wenn es keinen einzelnen klaren Grund gibt. */
@@ -31,7 +32,9 @@ export function standing(before: Score, after: Score): string {
   const w = (s: Score) => { const cp = s.mate !== null ? s.mate * 10_000 : (s.cp ?? 0); return cp >= 300 ? 4 : cp >= 80 ? 3 : cp > -80 ? 2 : cp > -300 ? 1 : 0 }
   const words = ['klar schlechter', 'etwas schlechter', 'gleich gut', 'etwas besser', 'klar besser']
   const a = w(before), b = w(after)
-  if (a === b) return winPercent(after) < winPercent(before) ? 'Du stehst danach etwas schlechter als vorher.' : 'Du stehst danach etwas besser als vorher.'
+  // Weit im Rückstand oder Vorsprung sind die Prozente gleich, dann zählt die Bewertung selbst.
+  const raw = (s: Score) => (s.mate !== null ? Math.sign(s.mate) * (100_000 - Math.abs(s.mate)) : (s.cp ?? 0))
+  if (a === b) return raw(after) < raw(before) ? 'Du stehst danach etwas schlechter als vorher.' : 'Du stehst danach etwas besser als vorher.'
   return `Vorher standest du ${words[a]}, jetzt ${b === 2 ? 'steht es gleich' : `stehst du ${words[b]}`}.`.replace('standest du gleich gut', 'stand es gleich')
 }
 
@@ -63,11 +66,11 @@ export function gameComment(g: Pick<GameRow, 'myColor' | 'evals'> & { report: Ga
   const c: [number, number] = [chance(before), chance(now)]
   const why = isError
     ? explainMistake({ fen: m.before, played: uciOf(m), bestPv: before.pv, replyPv: now.pv, before: own(before), after: own(now), me }).text
-    : explainGood(m.before, [uciOf(m), ...now.pv], null, me)
+    : explainGood(m.before, [uciOf(m), ...now.pv], null, me, false, { prev: moves[i - 1], after: own(now) })
   if (isError && !why.length) why.push(standing(forColor(scoreOf(before), me), forColor(scoreOf(now), me)))
   return {
     cls, mine, isError, verdict: verdictOf(cls, mine), why,
-    better: best && best.san !== m.san ? { move: best, why: explainGood(m.before, before.pv, own(before), me), pv: before.pv } : null,
+    better: best && best.san !== m.san ? { move: best, why: explainGood(m.before, before.pv, own(before), me, false, { prev: moves[i - 1] }), pv: before.pv } : null,
     reply: now.best ? tryMove(m.after, now.best) : null, pv: now.pv, chance: c,
   }
 }
@@ -101,17 +104,21 @@ export const asRival = (text: string[]) => text.map((t) => t
   .replace(/^Der Gegner kann /, 'Danach kann ich ')
   .replace(/^Danach kann der Gegner in (.*) mattsetzen/, 'Danach kann ich dich in $1 mattsetzen')
   .replace(/^Der Gegner antwortet: /, 'Stark dagegen ist: ')
-  .replace('Der Gegner drohte: ', 'Ich drohte: '))
+  .replace('Der Gegner drohte: ', 'Ich drohte: ')
+  .replace(/^Der Gegner schlägt /, 'Ich schlage ')
+  .replace('Kurz darauf spielt der Gegner ', 'Kurz darauf spiele ich ')
+  .replace('bekommt der Gegner ', 'bekomme ich ')
+  .replace(/(Damit droht er|Kurz darauf droht der Gegner) Matt/, (x) => (x.startsWith('Damit') ? 'Damit drohe ich Matt' : 'Kurz darauf drohe ich Matt')))
 
 /** Rückmeldung zum eigenen Zug, sobald er gespielt ist. `before`/`after` aus eigener Sicht, `replyPv` = beste Antwort. */
-export function liveComment(m: Move, best: string | null, before: Score, after: Score, bestPv: string[], replyPv: string[], theory: boolean, level = 800): LiveComment {
+export function liveComment(m: Move, best: string | null, before: Score, after: Score, bestPv: string[], replyPv: string[], theory: boolean, level = 800, prev: Move | null = null): LiveComment {
   const isBest = uciOf(m) === best || m.san.endsWith('#')
   const loss = isBest ? 0 : Math.max(0, winPercent(before) - winPercent(after))
   const cls: MoveClass = theory && loss < 10 ? 'book' : classify(isBest ? 0 : Math.max(0, levelWin(before, level) - levelWin(after, level)), isBest, givesAway(m, before, after, replyPv), before, after)
   const bad = isErrorClass(cls) || cls === 'inaccuracy'
   const why = bad
     ? withoutSolution(explainMistake({ fen: m.before, played: uciOf(m), bestPv, replyPv, before, after }).text)
-    : explainGood(m.before, [uciOf(m), ...replyPv])
+    : explainGood(m.before, [uciOf(m), ...replyPv], null, undefined, false, { prev, after })
   if (bad && !why.length) why.push(standing(before, after))
   return { move: m, cls, verdict: verdictOf(cls, true), why: asRival(why.slice(0, 2)), loss }
 }

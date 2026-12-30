@@ -25,8 +25,8 @@ function chased(foeMove: Move | undefined, answer: Move | undefined): boolean {
 }
 
 const rights = (fen: string, c: Color) => fen.split(' ')[2]!.replace(c === 'w' ? /[^KQ]/g : /[^kq]/g, '')
-/** Muss der König ziehen, bevor er rochieren konnte? */
-const kingWalks = (line: Move[], c: Color) => line.some((m) => m.color === c && m.piece === 'k' && !m.san.startsWith('O') && !m.captured && rights(m.before, c) !== '')
+/** Muss der König ziehen, bevor er rochieren konnte? Nur im Schach muss er wirklich. */
+const kingWalks = (line: Move[], c: Color) => line.some((m) => m.color === c && m.piece === 'k' && !m.san.startsWith('O') && !m.captured && rights(m.before, c) !== '' && board(m.before).isCheck())
 
 /** Auf wie vielen Linien stehen zwei eigene Bauern hintereinander? */
 function doubled(fen: string, c: Color): number {
@@ -44,12 +44,16 @@ function doubling(line: Move[], c: Color): Square | null {
 const knightReach = (sq: Square) => [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]
   .filter(([f, r]) => { const x = sq.charCodeAt(0) - 97 + f!, y = Number(sq[1]) - 1 + r!; return x >= 0 && x < 8 && y >= 0 && y < 8 }).length
 const HOME: Record<Color, Partial<Record<string, string[]>>> = { w: { n: ['b1', 'g1'], b: ['c1', 'f1'] }, b: { n: ['b8', 'g8'], b: ['c8', 'f8'] } }
+/** Startfelder der schweren Figuren: Sie sollen gar nicht so früh heraus. */
+const START: Record<Color, Partial<Record<string, string[]>>> = { w: { q: ['d1'], r: ['a1', 'h1'] }, b: { q: ['d8'], r: ['a8', 'h8'] } }
 const atHome = (m: Move) => HOME[m.color][m.piece]?.includes(m.from) ?? false
 
 /** Warum ist dieser ruhige Zug nicht so gut? null = kein nachprüfbarer Grund. Was mit dem besseren Zug genauso käme, zählt nicht. `lost` = Verlust in Hundertstel Bauern: Eine Kleinigkeit erklärt keinen schweren Fehler. */
-export function quietWeak(played: Move, bestPv: string[], replyPv: string[], me: Color, lost = 0): string | null {
+export function quietWeak(played: Move, bestPv: string[], replyPv: string[], me: Color, lost = 0, compare: string[] = []): string | null {
   const mover = played.color, foe = opposite(mover), mine = mover === me
-  const line = playMoves(played.after, replyPv.slice(0, PLIES)), better = playMoves(played.before, bestPv.slice(0, PLIES + 1)), best = better[0]
+  const line = playMoves(played.after, replyPv.slice(0, PLIES)), better = playMoves(played.before, (bestPv.length ? bestPv : compare).slice(0, PLIES + 1))
+  // Zum bloßen Vergleichen gegeben: Dann nichts sagen, was den besseren Zug verrät
+  const best = bestPv.length ? better[0] : undefined
   const reply = line[0]
   const answers = `${foe === me ? 'Du kannst antworten' : 'Der Gegner antwortet'}: ${reply ? moveWords(reply) : ''}.`
 
@@ -64,10 +68,10 @@ export function quietWeak(played: Move, bestPv: string[], replyPv: string[], me:
   if (!chased(better[1], better[2]) && !chased(better[3], better[4])) {
     const i = [0, 2].find((k) => chased(line[k], line[k + 1]))
     const p = i === undefined ? undefined : line[i + 1]!
-    if (p) return `${i === 0 ? answers : `Kurz darauf ${foe === me ? 'spielst du' : 'spielt der Gegner'} ${inline(line[i!]!)}.`} Das greift ${pieceOf(p.piece, mover, me, 'akk')} auf ${p.from} an, und ${pron(p.piece, 'nom')} muss ${i === 0 ? 'gleich wieder ziehen' : 'dort wieder weg'}.`
+    if (p) return `${i === 0 ? answers : `Kurz darauf ${foe === me ? 'spielst du' : 'spielt der Gegner'} ${inline(line[i!]!)}.`} Das greift ${pieceOf(p.piece, mover, me, 'akk')} auf ${p.from} an, und ${pron(p.piece, 'nom')} muss ${i === 0 ? (p.from === played.to ? 'gleich wieder ziehen' : 'gleich ziehen') : (p.from === played.to ? 'dort wieder weg' : 'dort weg')}.`
   }
   // 3. Der König muss laufen
-  if (rights(played.after, mover) && kingWalks(line.slice(0, 4), mover) && best && !kingWalks(better.slice(0, 5), mover))
+  if (rights(played.after, mover) && kingWalks(line.slice(0, 4), mover) && better.length && !kingWalks(better.slice(0, 5), mover))
     return `Kurz darauf muss ${mine ? 'dein König' : 'der gegnerische König'} ziehen. Dann ${mine ? 'darfst du' : 'darf der Gegner'} nicht mehr rochieren.`
   if (lost > SMALL) return null
   // 4. Die Bauern gehen kaputt
@@ -81,8 +85,8 @@ export function quietWeak(played: Move, bestPv: string[], replyPv: string[], me:
   // 6. Eröffnung: Es stehen noch Figuren zu Hause
   if (Number(played.before.split(' ')[5]) <= 12 && (best.san.startsWith('O') || atHome(best)) && !played.san.includes('+') && !played.san.startsWith('O') && !atHome(played)) {
     const what = best.san.startsWith('O') ? 'den König in Sicherheit zu bringen' : 'eine neue Figur ins Spiel zu bringen'
-    if (played.piece === 'p' && /[abgh]/.test(played.to[0]!)) return `Der Bauer am Rand hat Zeit. Wichtiger war es, ${what}.`
-    if (played.piece !== 'p' && played.piece !== 'k') return `${cap(pieceOf(played.piece, mover, me, 'nom'))} war schon im Spiel. Wichtiger war es, ${what}.`
+    if (played.piece === 'p' && /[abgh]/.test(played.to[0]!)) return `${/[ah]/.test(played.to[0]!) ? 'Der Bauer am Rand' : 'Dieser Bauer'} hat Zeit. Wichtiger war es, ${what}.`
+    if (played.piece !== 'p' && played.piece !== 'k') return `${cap(pieceOf(played.piece, mover, me, 'nom'))} ${START[mover][played.piece]?.includes(played.from) ? 'hat noch Zeit' : 'war schon im Spiel'}. Wichtiger war es, ${what}.`
   }
   return null
 }

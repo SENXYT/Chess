@@ -39,8 +39,8 @@ const RULES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
     return `Deine Gewinnchance ist dadurch ${rank(b!) > rank(a!) ? 'gestiegen' : 'gesunken'}.`
   }],
   // Kleinere Gründe (`quiet.ts`) haben keine eigene Aufnahme
-  [/^(?:Damit droht er|Kurz darauf droht der Gegner) Matt/, 'Als Nächstes droht Matt.'],
-  [/^(?:Das greift dein.* muss (?:gleich wieder ziehen|dort wieder weg)|Kurz darauf muss dein König ziehen|Nach dem Tausch auf .. stehen zwei deiner Bauern|Auf .. erreicht der Springer höchstens|Wichtiger war es)/, 'Deine Gewinnchance ist dadurch gesunken.'],
+  [/^(?:Damit droht er|Kurz darauf droht der Gegner|Damit drohe ich|Kurz darauf drohe ich) Matt/, 'Als Nächstes droht Matt.'],
+  [/^(?:Das greift dein.* muss (?:gleich (?:wieder )?ziehen|dort (?:wieder )?weg)|Kurz darauf muss dein König ziehen|Nach dem Tausch auf .. stehen zwei deiner Bauern|Auf .. erreicht der Springer höchstens|Wichtiger war es)/, 'Deine Gewinnchance ist dadurch gesunken.'],
   [/^Deine Gewinnchance steigt/, 'Deine Gewinnchance ist dadurch gestiegen.'],
   [/^Du standest zwischendurch schon klar besser/, 'Du standest zwischendurch schon klar besser.'],
   [/^Du lagst zwischendurch schon deutlich hinten/, 'Du lagst zwischendurch schon deutlich hinten und hast es noch gedreht.'],
