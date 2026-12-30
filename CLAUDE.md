@@ -5,6 +5,7 @@ Persönliche Schach-Trainings-App (PWA), Start bei ca. 500 Elo. Kein eigener Ser
 ## Unverhandelbar
 - **Oberfläche komplett Deutsch**, einfache Sprache, keine unerklärten Fachbegriffe. **Züge nie als Kurzschrift zeigen** (kein „Lxd6“), sondern als Pfeil auf dem Brett und in Worten: `moveWords()`/`plain()` in `src/lib/words.ts`, in Listen `MoveIcon`. Grüner Pfeil = ich oder besser, roter Pfeil = Gegner oder schlecht. Intern und beim PGN-Export immer englische Notation.
 - **Nichts erfinden:** Aufgaben, Partien und Statistiken kommen nur aus echten Quellen (Lichess-Datenbank, eigene Partien). Erklärungen in der Analyse nur aus prüfbaren Fakten (`src/lib/facts.ts`). Ohne klaren Grund: nur die beste Variante zeigen.
+- Ruhige Züge ohne Matt und Material begründet `src/lib/quiet.ts`. Auch dort ist alles nachgezählt, und was mit dem besseren Zug genauso käme, zählt nicht. Solche Gründe setzen nie `clear`.
 - Zu jedem Fehler gehören zwei Antworten: warum der Zug schlecht war (`explainMistake`) und warum der bessere besser ist (`explainGood`), dazu die Folge zum Abspielen (`useLinePlayer`).
 - **Keine Platzhalter**, keine Knöpfe ohne Funktion, kein „kommt bald“.
 - **Offline zuerst:** Nach dem ersten Laden müssen Training und Computergegner im Flugmodus laufen.
