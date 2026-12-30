@@ -5,7 +5,7 @@ import { AnalysisStatus } from '../components/AnalysisStatus'
 import { CheckedLine } from '../components/AutoLoad'
 import { JustPlayed } from '../components/JustPlayed'
 import { Button, inputCls, Loading, Note, Page, Panel, Segmented, Toggle, type Tone } from '../components/ui'
-import { gameAccuracy, queueGames, runQueue } from '../lib/analysis'
+import { gameAccuracy, continueQueue, queueGames } from '../lib/analysis'
 import { cleanName, SITES } from '../lib/autoload'
 import { db, type GameRow } from '../lib/db'
 import { importChesscom, importLichess, importPgnText, type ImportResult } from '../lib/import'
@@ -44,7 +44,7 @@ function ImportPanel({ main }: { main: boolean }) {
         text: [r.known && (r.known === 1 ? 'Eine war schon da.' : `${r.known} waren schon da.`), r.skipped && `${r.skipped === 1 ? 'Eine wurde' : `${r.skipped} wurden`} übersprungen (zu kurz, andere Regeln oder nicht lesbar).`, r.deleted.length && (r.deleted.length === 1 ? 'Eine hattest du gelöscht, sie bleibt draußen.' : `${r.deleted.length} hattest du gelöscht, die bleiben draußen.`)].filter(Boolean).join(' ') || undefined,
         ...(r.deleted.length ? { again: () => void forgetDeleted(db, r.deleted).then(() => run(job)) } : {}),
       })
-      void runQueue()
+      void continueQueue()
     } catch (e) {
       setMsg({ tone: 'bad', title: 'Laden fehlgeschlagen', text: (e as Error).message })
     }
@@ -116,7 +116,7 @@ export default function Games() {
     <Page title="Partien" back="/spielen">
       <div className="mb-6"><JustPlayed /></div>
       <div className="grid grid-cols-1 gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-8 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
+        <Panel title="Deine Partien" aside={data.total ? <>{data.total} gespeichert{!picked && <> · <button className="min-h-11 px-1 font-semibold text-accent underline" onClick={() => { setGone(0); pick([]) }}>Aufräumen</button></>}</> : undefined}>
           {data.games.length === 0 && <p className="text-muted">Noch keine Partien. Lade welche von Lichess oder Chess.com, oder spiele gegen den Computer.</p>}
           {gone > 0 && !picked && <div className="mb-3"><Note tone="good" title={gone === 1 ? 'Eine Partie gelöscht' : `${gone} Partien gelöscht`} /></div>}
           {picked && (

@@ -17,7 +17,7 @@ import { useKeys } from './useKeys'
 
 type Feedback = { kind: 'right'; move: Move } | { kind: 'wrong'; move: Move | null; verdict?: Verdict } | { kind: 'other'; move: Move; text: string } | { kind: 'checking' } | null
 
-type Others = (key: string, color: string) => { san: string; name: string }[]
+type Others = (key: string, color: string) => { san: string; name: string; openingId: string; line: string }[]
 
 /** Fragt einzelne Stellungen ab. Fehler werden in derselben Einheit noch einmal gefragt. */
 export function OpeningDrill({ items, others, title, punish, onItem, onDone, onExit }: { items: DrillItem[]; others: Others; /** Fehler des Gegners bestrafen: freies Üben ohne spätere Abfrage */ punish?: boolean; title: string; onItem?: () => void; onDone: (s: RunSummary) => void; onExit: () => void }) {
@@ -74,6 +74,8 @@ export function OpeningDrill({ items, others, title, punish, onItem, onDone, onE
   )
 }
 
+/** Beim Bestrafen gilt ein anderer Zug nur als richtig, wenn er fast genauso viel bringt (Prozentpunkte Gewinnchance). */
+const SAME = 1.5
 /** So lange ist „Richtig“ zu sehen, dann geht es von allein weiter (Millisekunden). */
 const RIGHT_FOR = 900
 
@@ -110,7 +112,7 @@ function DrillCard({ it, again, jump, others, punish, top, onGrade, onNext }: { 
     }
     const known = others(it.key, it.color).find((o) => o.san === m.san)
     if (known) {
-      setFb({ kind: 'other', move: m, text: `Das spielst du in „${known.name}“. Gefragt ist hier „${it.openingName}“.` })
+      setFb({ kind: 'other', move: m, text: known.openingId === it.openingId ? `Das spielst du in der Variante „${known.line}“. Gefragt ist hier „${it.lineName}“.` : `Das spielst du in „${known.name}“. Gefragt ist hier „${it.openingName}“.` })
       return
     }
     setFb({ kind: 'checking' })
@@ -121,11 +123,11 @@ function DrillCard({ it, again, jump, others, punish, top, onGrade, onNext }: { 
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
     }
-    if (verdict?.good && punish) {
+    if (verdict?.good && punish && verdict.loss < SAME) {
       if (!failed.current) grade(true)
       play('good')
       setFb({ kind: 'right', move: m })
-    } else if (verdict?.good) setFb({ kind: 'other', move: m, text: 'Auch gut, aber nicht in deinem Repertoire.' })
+    } else if (verdict?.good) setFb({ kind: 'other', move: m, text: punish ? 'Auch gut, aber ein anderer Zug bringt hier mehr.' : 'Auch gut. In dieser Eröffnung spielst du hier aber einen anderen Zug.' })
     else {
       failed.current = true
       grade(false)
@@ -183,6 +185,7 @@ function DrillCard({ it, again, jump, others, punish, top, onGrade, onNext }: { 
       )}
       {explain && !player.active && (
         <CoachNote tone="good" title={`Richtig: ${moveWords(played)}`} line="richtig">
+          {played.san !== it.san && <p>Genauso gut ist: {words}.</p>}
           <p>{it.why}</p>
         </CoachNote>
       )}

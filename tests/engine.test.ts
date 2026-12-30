@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { finalLines, parseInfo, UciEngine, type EngineIO } from '../src/lib/engine'
+import { describe, expect, it, vi } from 'vitest'
+import { EngineDown, finalLines, parseInfo, START_WAIT, UciEngine, type EngineIO } from '../src/lib/engine'
 
 /** Schein-Engine: antwortet nur auf „finish“ von außen oder auf „stop“. */
 function fake() {
@@ -48,6 +48,20 @@ describe('Engine-Warteschlange', () => {
     await bg
     expect(order).toEqual(['fg:e2e4', 'bg:d2d4'])
     expect(f.log.filter((l) => l.startsWith('position'))).toEqual(['position fen BG', 'position fen FG', 'position fen BG'])
+  })
+  it('wartet nicht ewig, wenn Stockfish nicht startet, und versucht es beim nächsten Mal neu', async () => {
+    vi.useFakeTimers()
+    const f = fake()
+    let tries = 0
+    const e = new UciEngine(() => (tries++ ? f.io : { onLine: () => {}, post: () => {}, terminate: () => {} }))
+    const a = e.analyse({ fen: 'A' }).catch((x: unknown) => x)
+    await vi.advanceTimersByTimeAsync(START_WAIT + 1)
+    expect(await a).toBeInstanceOf(EngineDown)
+    vi.useRealTimers()
+    const b = e.analyse({ fen: 'B' })
+    await tick()
+    f.finish('e2e4')
+    expect((await b).best).toBe('e2e4')
   })
   it('bricht Aufträge ab, ohne die Schlange zu blockieren', async () => {
     const f = fake()

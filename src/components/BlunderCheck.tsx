@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Chess, PIECE, tryMove, type Move, type Square } from '../lib/chess'
 import { explainGood } from '../lib/explain'
 import { loosePieces } from '../lib/facts'
@@ -26,7 +26,7 @@ export function suitsCheck(p: Puzzle): boolean {
 }
 
 /** Die drei Fragen vor jedem Zug – jede Antwort wird auf dem Brett gegeben und nachgerechnet. */
-export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle; top: React.ReactNode; onResult: (r: { correct: boolean; ms: number }) => void; onNext: () => void }) {
+export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle; top: React.ReactNode; onResult: (r: { correct: boolean; ms: number }, /** richtig beantwortete Fragen vor dem Zug */ asked: number) => void; onNext: () => void }) {
   const start = useMemo(() => puzzleStart(puzzle), [puzzle])
   const fen = start.after
   const me = start.color === 'w' ? 'b' : 'w'
@@ -39,6 +39,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const [final, setFinal] = useState<Move | null>(null)
   const ref = useRefutation(me)
   const player = useLinePlayer(me, step)
+  const asks = useRef(0)
   const [t0] = useState(() => performance.now())
 
   const solution = step === 0 ? danger.map((d) => d.square) : loose.filter((x) => x.reach !== 'eingebaut').map((x) => x.square)
@@ -48,6 +49,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   const missed = solution.filter((s) => !picked.includes(s))
   const right = !wrongPicks.length && !missed.length
   const advance = () => {
+    window.scrollTo(0, 0)
     setStep(step + 1)
     setPicked([])
     setOther(false)
@@ -55,6 +57,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
   }
   const check = () => {
     setChecked(true)
+    if (right) asks.current++
     play(right ? 'good' : 'bad')
   }
   const onMove = (m: Move) => {
@@ -62,7 +65,7 @@ export function BlunderCheck({ puzzle, top, onResult, onNext }: { puzzle: Puzzle
       setFinal(m)
       const ok = isSolution(puzzle, 1, m)
       play(ok ? 'good' : 'bad')
-      onResult({ correct: ok, ms: performance.now() - t0 })
+      onResult({ correct: ok, ms: performance.now() - t0 }, asks.current)
       setStep(3)
       if (!ok) void ref.show(fen, m)
     }

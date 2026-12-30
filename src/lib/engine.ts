@@ -51,6 +51,11 @@ export class AbortedError extends Error {
   }
 }
 
+/** Stockfish selbst startet nicht, zum Beispiel weil die Datei ohne Internet fehlt. Dann hilft es nicht, mit dem nächsten Auftrag weiterzumachen. */
+export class EngineDown extends Error {}
+/** So lange darf der Start dauern. Fehlt die Rechen-Datei, meldet sich der Worker nie. */
+export const START_WAIT = 45_000
+
 export function parseInfo(line: string): (EngineLine & { index: number }) | null {
   if (!line.startsWith('info ') || !line.includes(' score ') || !line.includes(' pv ')) return null
   if (/ (lowerbound|upperbound) /.test(line)) return null
@@ -92,17 +97,24 @@ export class UciEngine {
     this.io = io
     this.ready = new Promise<void>((resolve, reject) => {
       let up = false
+      const fail = (e: unknown) => {
+        clearTimeout(slow)
+        if (this.io !== io) return
+        const why = up ? e : new EngineDown('Stockfish konnte nicht starten')
+        reject(why)
+        this.crash(why)
+      }
+      const slow = setTimeout(() => fail(null), START_WAIT)
       io.onLine((line) => {
+        if (this.io !== io) return
         if (line === 'uciok') io.post('isready')
         else if (line === 'readyok' && !up) {
           up = true
+          clearTimeout(slow)
           resolve()
         } else this.handle(line)
       })
-      io.onError?.((e) => {
-        reject(e)
-        this.crash(e)
-      })
+      io.onError?.(fail)
       io.post('uci')
     })
     return this.ready

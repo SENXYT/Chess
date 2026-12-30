@@ -20,7 +20,7 @@ import type { Block } from '../lib/plan'
 import { findPuzzles, mixedSet, recentIds, shuffle } from '../lib/puzzles'
 import { currentRating } from '../lib/rating'
 import type { DrillItem } from '../lib/repertoire'
-import { bumpProgress, finishBlock, isComplete, loadSession, type Session } from '../lib/session'
+import { bumpProgress, finishBlock, isSkipped, isComplete, loadSession, type Session } from '../lib/session'
 import { getSettings } from '../lib/settings'
 import { dueCards } from '../lib/srs'
 import { dayKey } from '../lib/time'
@@ -54,17 +54,18 @@ export default function Training() {
   if (session === undefined) return <Loading />
   if (session === null) return <Navigate to="/" replace />
 
-  const done = async (r: RunSummary | null) => {
-    await finishBlock(session.day, block!.id)
+  const done = async (r: RunSummary | null, skipped = false) => {
+    await finishBlock(session.day, block!.id, skipped)
     setLast(r)
     setRunning(false)
     window.scrollTo(0, 0)
     await refresh()
   }
-  if (running && block) return <BlockRun key={block.id} block={block} already={session.plan.progress[block.id] ?? 0} day={session.day} onDone={(r) => void done(r)} onExit={home} />
+  if (running && block) return <BlockRun key={block.id} block={block} already={session.plan.progress[block.id] ?? 0} day={session.day} onDone={(r) => void done(r)} onSkip={() => void done(null, true)} onExit={home} />
 
   const total = session.plan.blocks.length
-  const n = session.done.length
+  const n = session.plan.blocks.filter((b) => session.done.includes(b.id)).length
+  const practised = session.plan.blocks.some((b) => session.done.includes(b.id) && !isSkipped(session, b.id))
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-6 pt-3">
       <div className="flex items-center gap-2">
@@ -75,10 +76,10 @@ export default function Training() {
       </div>
       {isComplete(session) || !block ? (
         <div className="flex flex-1 flex-col justify-center gap-4">
-          <h1 className="text-4xl font-bold leading-tight">Training geschafft</h1>
-          <CoachSays line="geschafft" seed={session.day + session.plan.round} mood="froh" />
-          <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}Was noch nicht saß, kommt von allein wieder.</p>
-          <ul className="space-y-1">{session.plan.blocks.map((b) => <li key={b.id}><span aria-hidden className="mr-2 font-bold text-good">✓</span>{b.title}</li>)}</ul>
+          <h1 className="text-4xl font-bold leading-tight">{practised ? 'Training geschafft' : 'Heute alles ausgelassen'}</h1>
+          {practised && <CoachSays line="geschafft" seed={session.day + session.plan.round} mood="froh" />}
+          <p className="text-lg text-muted">{minutes >= 1 ? `Heute ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} geübt. ` : ''}{practised ? 'Was noch nicht saß, kommt von allein wieder.' : 'Auf „Heute“ kannst du jederzeit eine neue Runde starten.'}</p>
+          <ul className="space-y-1">{session.plan.blocks.map((b) => isSkipped(session, b.id) ? <li key={b.id} className="text-muted"><span aria-hidden className="mr-2 font-bold">–</span>{b.title} (ausgelassen)</li> : <li key={b.id}><span aria-hidden className="mr-2 font-bold text-good">✓</span>{b.title}</li>)}</ul>
           <Button variant="primary" className="min-h-14" onClick={home}>Fertig</Button>
         </div>
       ) : (
@@ -89,22 +90,26 @@ export default function Training() {
           <h1 className="text-4xl font-bold leading-tight">{block.title}</h1>
           <p className="text-lg"><b>Warum heute:</b> {block.why}</p>
           <Button variant="primary" className="mt-auto min-h-14 !text-lg" onClick={start}>Los geht’s</Button>
-          <Button onClick={() => void done(null)}>Diesen Block auslassen</Button>
+          <Button onClick={() => void done(null, true)}>Diesen Block auslassen</Button>
         </div>
       )}
     </div>
   )
 }
 
-function BlockRun({ block, already, day, onDone, onExit }: { block: Block; already: number; day: string; onDone: (r: RunSummary | null) => void; onExit: () => void }) {
+function BlockRun({ block, already, day, onDone, onSkip: skip, onExit }: { block: Block; already: number; day: string; onDone: (r: RunSummary | null) => void; onSkip: () => void; onExit: () => void }) {
   const left = useRef((block.count ?? 0) - already).current
-  const bump = () => void bumpProgress(day, block.id)
-  const skip = () => onDone(null)
   /** Steht schon als erledigt fest, auch wenn man die Seite verlässt, ohne auf „Weiter“ zu tippen */
   const settle = () => void finishBlock(day, block.id)
+  const solved = useRef(already)
+  const bump = () => {
+    solved.current++
+    void bumpProgress(day, block.id)
+    if (block.count && solved.current >= block.count) settle()
+  }
   // Alles war schon gelöst, nur das letzte „Weiter“ fehlte
   const full = !!block.count && left <= 0
-  useEffect(() => { if (full) skip() }, [])
+  useEffect(() => { if (full) onDone(null) }, [])
   if (full) return <Loading />
   const loadPuzzles = async (): Promise<Puzzle[]> => {
     if (block.kind === 'puzzle-review') return (await dueCards(['puzzle'])).slice(0, left).map((c) => c.puzzle!)

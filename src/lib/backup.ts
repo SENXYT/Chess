@@ -59,9 +59,10 @@ export function download(name: string, content: string, type = 'application/json
 
 export async function saveBackupFile() {
   const now = Date.now()
-  await saveSettings({ lastBackup: now })
-  const data = await exportAll()
+  const data = await exportAll(db, now)
   download(`schach-trainer-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data))
+  // Erst die Datei, dann der Vermerk: Ist der Speicher voll, geht nur der Vermerk schief.
+  await saveSettings({ lastBackup: now })
 }
 
 const DAY = 86_400_000

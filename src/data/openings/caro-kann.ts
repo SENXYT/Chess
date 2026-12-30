@@ -5,7 +5,7 @@ export const caroKann: OpeningDef = {
   name: 'Caro-Kann',
   color: 'b',
   group: 'start',
-  short: '1. e4 c6, dann 2…d5',
+  short: 'Bauer nach c6, dann Bauer nach d5',
   idea: 'Du greifst mit d7-d5 die Mitte an und stützt den Bauern mit c6. Deine Stellung ist sehr stabil, und dein weißfeldriger Läufer kommt meistens gut ins Spiel.',
   myPlans: [
     'Den Läufer nach f5 oder g4 bringen, bevor du e6 spielst. Sonst sperrt ihn dein eigener Bauer ein.',
@@ -22,7 +22,7 @@ export const caroKann: OpeningDef = {
     text: 'Deine Bauern auf c6, d5 und e6 bilden eine feste Kette. Der Läufer steht außerhalb der Kette auf f5, das ist der große Vorteil gegenüber Französisch. Dein Hebel gegen die weiße Mitte ist der Zug c6-c5.',
   },
   traps: [
-    { title: 'Ersticktes Matt auf d6', text: 'Achtung, Falle gegen dich: Steht die weiße Dame auf e2, ist dein Bauer e7 gefesselt. Spielst du jetzt Sgf6, setzt der Springer auf d6 matt. Spiele zuerst e6 oder tausche auf e4.', moves: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Qe2 Ngf6 Nd6#' },
+    { title: 'Ersticktes Matt auf d6', text: 'Achtung, Falle gegen dich: Steht die weiße Dame auf e2, ist dein Bauer e7 gefesselt. Spielst du jetzt Sgf6, setzt der Springer auf d6 matt. Spiele zuerst e6 oder ziehe den Springer von d7 nach f6.', moves: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Qe2 Ngf6 Nd6#' },
     { title: 'Dame zu früh auf d5', text: 'Weiß tauscht und stellt die Dame auf d5 ein, wenn er zu gierig ist.', moves: 'e4 c6 Qf3 d5 exd5 cxd5 Bb5+ Nc6 Qxd5 Qxd5' },
   ],
   lines: [
@@ -34,11 +34,11 @@ export const caroKann: OpeningDef = {
         Nf3 e6 {Jetzt steht die Kette, und der Läufer ist nicht eingesperrt.}
         Be2 c5 {Greift die weiße Mitte an ihrem Fuß d4 an.}
         Be3 cxd4 {Tauschen, damit deine Springer gute Felder bekommen.}
-        Nxd4 Ne7 {Deckt den Läufer f5 und macht den Weg zur Rochade frei.}
+        Nxd4 Ne7 {Deckt den Läufer f5 noch einmal und lässt c6 für den anderen Springer frei.}
         O-O Nbc6 {Beide Springer drücken auf die Mitte.}`,
     },
     {
-      id: 'car-2', name: 'Weiß tauscht (3. exd5)', section: 'haupt', when: 'Weiß schlägt auf d5. Bei Anfängern die häufigste Antwort.',
+      id: 'car-2', name: 'Weiß tauscht (3. exd5)', section: 'haupt', when: 'Weiß schlägt auf d5. Das kommt oft vor.',
       moves: `e4 c6 d4 d5 exd5 cxd5 {Immer mit dem c-Bauern zurückschlagen. So hältst du die Mitte.}
         Bd3 Nc6 {Entwickeln und d4 angreifen.}
         c3 Nf6 {Der zweite Springer kommt, die Rochade rückt näher.}
@@ -62,7 +62,7 @@ export const caroKann: OpeningDef = {
       id: 'car-4', name: 'Weiß spielt 2. Sf3', section: 'haupt', when: 'Weiß entwickelt zuerst beide Springer.',
       moves: `e4 c6 Nf3 d5 {Wie immer: die Mitte angreifen.}
         Nc3 Bg4 {Fesselt den Springer an die Dame.}
-        h3 Bxf3 {Tauschen ist hier gut. Danach stehen deine Bauern auf weißen Feldern, wo kein Läufer mehr fehlt.}
+        h3 Bxf3 {Tauschen ist hier gut. Deine Bauern stehen auf weißen Feldern und sind deinem anderen Läufer nicht im Weg.}
         Qxf3 e6 {Feste Kette. Du hast keine Schwächen.}
         d4 Nf6 {Entwickeln und e4 angreifen.}
         Bd3 dxe4 {Löst die Spannung in der Mitte auf.}

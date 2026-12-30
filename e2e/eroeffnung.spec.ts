@@ -31,7 +31,7 @@ test('Variante lernen, abfragen, Fehler wird erneut gefragt', async ({ page }) =
   await expect(page.getByText('Das spielst du in „Londoner System“')).toBeVisible()
   // 1. c4 ist gut, aber nicht im Repertoire
   await move(page, 'c2c4')
-  await expect(page.getByText('Auch gut, aber nicht in deinem Repertoire.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Auch gut. In dieser Eröffnung spielst du hier aber einen anderen Zug.')).toBeVisible({ timeout: 20_000 })
   // 1. g4 ist schlecht
   await move(page, 'g2g4')
   await expect(page.getByText('Passt hier nicht: Bauer nach g4')).toBeVisible({ timeout: 20_000 })

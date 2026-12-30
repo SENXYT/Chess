@@ -21,6 +21,8 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 17. ☑ **Partien automatisch laden** – Namen bei Lichess und Chess.com einmal eintragen, neue Partien kommen dann von allein
 
 ## Entscheidungen
+- Fehlersuche im Training (Fassung vom 30. Dezember 2026): Ein Zug ist beim Üben nie „gut“, wenn er Material verschenkt oder in ein kurzes Matt läuft, auch wenn die Gewinnchance kaum fällt (`judgeMove`). „Hängende Figuren“ zählt für die Schwächen nicht mit, weil es kein Lösen einer Aufgabe ist.
+- Ausgelassene Blöcke stehen mit dem Zusatz `aus:` in der Liste der erledigten (`isSkipped` in `session.ts`). So brauchen Datenbank und Abgleich keine Änderung.
 - Computergegner bis 1100: Ein Matt in einem Zug spielte er nur in 10 bis 23 % der Fälle, weil in gewonnenen Stellungen alle Züge fast gleich viel wert sind. Echte Spieler unter 700 finden es in gut der Hälfte (140 Stellungen aus echten Partien). Jetzt hat jede Stufe dafür eine eigene Zahl (`mate` in `bot.ts`), und nahe Matts zählen mehr als ferne.
 - Endspiele: „Tipp“ und „Rückgängig“ sind erlaubt, dann zählt der Versuch aber nicht als gekonnt. Zur Quadratregel stehen nur Stellungen, in denen der König des Bauern nicht rechtzeitig helfen kann; sonst geht es um die Opposition. Das Quadrat rechnet `src/lib/quadrat.ts` aus.
 - Stimmen werden einmal vorab aufgenommen (Qwen3-TTS) statt live über ElevenLabs: kostenlos, offline, kein geheimer Schlüssel auf der Seite. Wer eine andere Quelle will, ersetzt nur die Aufnahmen.

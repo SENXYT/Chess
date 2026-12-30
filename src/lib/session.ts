@@ -63,14 +63,18 @@ export async function refreshOpeningBlock(now = Date.now()): Promise<void> {
   const block = (await makePlan(row.plan.round, now)).blocks.find((x) => x.kind === 'opening-new')
   const blocks = row.plan.blocks.flatMap((x, i) => (i !== at ? [x] : block ? [{ ...block, id: b.id }] : []))
   await db.sessions.update(row.day, { plan: { ...row.plan, blocks } })
-  if (isComplete({ ...row, plan: { ...row.plan, blocks } })) await markPlanDone(now)
+  if (isComplete({ ...row, plan: { ...row.plan, blocks } })) await markPlanDone(row.day)
 }
-export async function finishBlock(day: string, id: string, now = Date.now()): Promise<void> {
+/** Ausgelassen: Der Block ist weg, zählt aber nicht als geübt. Steht in `done`, weil diese Liste zwischen Geräten zusammengelegt wird. */
+const SKIP = 'aus:'
+export const isSkipped = (s: Pick<Session, 'done'>, id: string) => s.done.includes(SKIP + id)
+export async function finishBlock(day: string, id: string, skipped = false): Promise<void> {
   await db.sessions.where('day').equals(day).modify((r) => {
-    if (!r.done.includes(id)) r.done.push(id)
+    if (r.done.includes(id)) return
+    r.done.push(id, ...(skipped ? [SKIP + id] : []))
   })
   const s = (await db.sessions.get(day)) as Session | undefined
-  if (s && isComplete(s)) await markPlanDone(now)
+  if (s && isComplete(s) && !s.plan.blocks.every((b) => isSkipped(s, b.id))) await markPlanDone(day)
 }
 /** Merkt sich erledigte Aufgaben im laufenden Block, damit nach dem Neuladen nichts von vorn beginnt. */
 export async function bumpProgress(day: string, id: string): Promise<void> {

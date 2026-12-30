@@ -5,7 +5,7 @@ export const dgAbgelehnt: OpeningDef = {
   name: 'Abgelehntes Damengambit',
   color: 'b',
   group: 'start',
-  short: '1. d4 d5 2. c4 e6',
+  short: 'Bauern nach d5 und e6',
   idea: 'Du hältst deinen Bauern auf d5 fest und stützt ihn mit e6. Deine Stellung ist sicher, und du entwickelst dich mit einfachen, natürlichen Zügen.',
   myPlans: [
     'Springer f6, Läufer e7, kurze Rochade. Fertig ist die Grundstellung.',
@@ -65,10 +65,10 @@ export const dgAbgelehnt: OpeningDef = {
         O-O Bd6 {Der Läufer zielt auf h2 und kontrolliert e5.}
         Nbd2 O-O {König in Sicherheit.}
         dxc5 Bxc5 {Zurückschlagen. Der Läufer steht weiter aktiv.}
-        e4 Qc7 {Verhindert e5 mit Bauerngabel und kontrolliert die Mitte.}`,
+        e4 Qc7 {Deckt das Feld e5. So kann Weiß deinen Springer nicht mit e5 vertreiben.}`,
     },
     {
-      id: 'dga-5', name: 'Zu frühes c4-c5 bestrafen', section: 'strafe', when: 'Weiß schiebt den Bauern gleich weiter nach c5.',
+      id: 'dga-5', name: 'Weiß zieht den Bauern zu früh nach c5', section: 'strafe', when: 'Weiß schiebt den Bauern gleich weiter nach c5.',
       moves: `d4 d5 c4 e6 c5 b6 {Greif die Spitze der Kette sofort an.}
         b4 a5 {Und jetzt den Stützbauern. Die Kette fällt auseinander.}
         a3 axb4 {Weiß kann nicht mit dem a-Bauern zurückschlagen: Dann nimmst du den Turm a1.}

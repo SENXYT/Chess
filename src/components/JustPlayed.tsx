@@ -16,6 +16,7 @@ export function JustPlayed() {
   if (!s) return null
   const names = !!(s.lichessUser || s.chesscomUser)
   const look = async () => {
+    if (navigator.onLine === false) return setError('Du bist gerade offline.')
     setError('')
     setBusy('suchen')
     await checkGames(true)

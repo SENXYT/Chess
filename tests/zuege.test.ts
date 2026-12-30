@@ -22,6 +22,7 @@ describe('Züge in Worten', () => {
     expect(w('4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'O-O')).toBe('Kurze Rochade (König nach g1)')
   })
   it('übersetzt Kurzschrift in Texten', () => {
+    expect(plain('Später c6-c5. Schwarz greift d4 mit c7-c5 an.')).toBe('Später Bauer nach c5. Schwarz greift d4 mit dem Bauernzug nach c5 an.')
     expect(plain('Droht Sxc7+ und Lf4, dann O-O. Der Bauer d5 bleibt.')).toBe('Droht Springer schlägt c7 mit Schach und Läufer f4, dann kurze Rochade. Der Bauer d5 bleibt.')
   })
 })

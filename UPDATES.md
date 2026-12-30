@@ -3,6 +3,20 @@
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
 ## 30. Dezember 2026
+- **Behoben:** Auf kleinen Handys verdeckt das Brett nicht mehr den Text des Coaches. Bei einer Warnung stehen die Knöpfe immer sichtbar unten. (#40)
+- **Behoben:** Eine neue Aufgabe und jede Vorführung beginnt wieder oben, mit dem ganzen Brett. (#40)
+- **Geändert:** Lässt du im Training Blöcke aus, stehen sie dort als ausgelassen. Lässt du alles aus, zählt der Tag nicht als geschafft. (#40)
+- **Behoben:** Ein geschaffter Block zählt sofort. Übst du über 4 Uhr nachts hinaus, zählt noch der Tag, an dem du angefangen hast. (#40)
+- **Behoben:** „Gut“ steht beim Üben eigener Fehler nicht mehr, wenn du dabei eine Figur verschenkst oder dich mattsetzen lässt. (#40)
+- **Behoben:** Die Erklärungen bei „Hängende Figuren“ zählen nur noch Figuren mit, die wirklich schlagen dürfen. (#40)
+- **Neu:** Kann die App nichts speichern, zum Beispiel weil der Speicher voll ist, sagt sie es dir. Die Einstufung am Anfang kannst du jetzt jederzeit beenden. (#40)
+- **Behoben:** Einige Erklärungen in den Eröffnungen stimmten nicht ganz, zum Beispiel beim Schäfermatt und bei der Falle im Drachen. Züge stehen dort jetzt überall in Worten. (#40)
+- **Geändert:** „Prüfen, ob es sitzt“ fragt höchstens 15 Stellungen auf einmal, danach kannst du eine weitere Runde starten. (#40)
+- **Behoben:** Entfernst du eine Variante, behalten die anderen ihre Erklärungen. Entfernte Varianten kannst du zurückholen. Dieselbe Datei zweimal geladen ergibt keine doppelten Varianten. (#40)
+- **Behoben:** Machst du am Tag des Lernens einen Fehler, fragt die App den Zug morgen wieder. Beim Bestrafen von Fehlern gilt auch ein anderer Zug, wenn er genauso gut ist. (#40)
+- **Behoben:** Eine kaputte Partie hält die Auswertung der anderen nicht mehr auf, und die App wartet nicht mehr ewig, wenn Stockfish nicht startet. (#40)
+- **Behoben:** Der geteilte Link von Chess.com findet ältere Partien auch, wenn du dort Fernpartien spielst. Beim Einfügen von Hand erkennt die App deine Farbe an beiden gespeicherten Namen. (#40)
+- **Geändert:** Aus „Ausprobieren“ führt „Zurück“ wieder genau zu der Stelle in deiner Partie. (#40)
 - **Geändert:** Die Quadratregel bei den Endspielen ist jetzt viel leichter zu verstehen: Du siehst das Quadrat auf dem Brett, und bei jedem Zug steht dabei, ob dein König noch rechtzeitig kommt. (#39)
 - **Neu:** In allen Endspielen gibt es „Tipp“ und „Rückgängig“. Klappt es nicht, stehen die Schritte gleich da. Mit Hilfe geschafft heißt: Es kommt morgen noch einmal. (#39)
 - **Behoben:** In einer Übung zur Quadratregel stellte sich der gegnerische König dazwischen, dann half die Regel nicht mehr. Jetzt steht er weit weg. (#39)

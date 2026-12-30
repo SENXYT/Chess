@@ -12,7 +12,8 @@ import { describeScore } from '../lib/eval'
 import { db } from '../lib/db'
 import { useRepertoire } from '../lib/openings-store'
 import { moveWords } from '../lib/words'
-import { buildSteps, openingLines } from '../lib/repertoire'
+import { buildSteps, cardId, openingLines } from '../lib/repertoire'
+import { ensureCard } from '../lib/srs'
 
 export default function LineEditor() {
   const { id, line } = useParams()
@@ -23,6 +24,7 @@ export default function LineEditor() {
   const [ply, setPly] = useState(0)
   const [name, setName] = useState('')
   const [confirm, setConfirm] = useState(false)
+  const [saving, setSaving] = useState(false)
   const existing = rep?.byId.get(id ?? '')?.find((l) => l.line.id === line)?.line
   const builtin = def?.lines.some((l) => l.id === line) ?? false
   useEffect(() => {
@@ -41,9 +43,13 @@ export default function LineEditor() {
   const back = () => nav(`/eroeffnungen/${def.id}`)
 
   const save = async () => {
+    setSaving(true) // sonst legt ein Doppeltipp zwei an
     const trimmed = moves.map((m) => ({ san: m.san, ...(m.why?.trim() ? { why: m.why.trim() } : {}) }))
     const rowId = existing ? existing.id : `eigene-${Date.now()}`
-    await db.userLines.put({ id: rowId, openingId: def.id, color: def.color, name: name.trim() || 'Eigene Variante', moves: trimmed, createdAt: Date.now(), override: builtin })
+    await db.userLines.put({ id: rowId, openingId: def.id, color: def.color, name: name.trim() || 'Eigene Variante', moves: trimmed, createdAt: Date.now(), override: builtin && !!existing })
+    // Schon gelernt und jetzt geändert: Die neuen eigenen Züge kommen beim nächsten Abfragen dran.
+    if (existing && (await db.lineStates.get(existing.id))?.learnedAt)
+      for (const s of steps) if (s.mine) await ensureCard(cardId(def.color, s.key, s.san), 'opening', { opening: { color: def.color, openingId: def.id, key: s.key, san: s.san } })
     back()
   }
   const remove = async () => {
@@ -96,7 +102,7 @@ export default function LineEditor() {
         </label>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!steps.some((s) => s.mine)} onClick={() => void save()}>Speichern</Button>
+        <Button variant="primary" disabled={saving || !steps.some((s) => s.mine)} onClick={() => void save()}>Speichern</Button>
         <Button disabled={ply === 0} onClick={() => { setMoves(moves.slice(0, ply - 1)); setPly(ply - 1) }}>Ab hier löschen</Button>
         {builtin && existing?.custom && <Button onClick={() => void reset()}>Original wiederherstellen</Button>}
         {existing && (confirm ? <Button variant="danger" onClick={() => void remove()}>Wirklich entfernen</Button> : <Button variant="ghost" onClick={() => setConfirm(true)}>Variante entfernen</Button>)}

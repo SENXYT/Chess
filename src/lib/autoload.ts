@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { runQueue } from './analysis'
+import { continueQueue } from './analysis'
 import { db, type GameRow } from './db'
 import { importChesscom, importLichess, oldAccuracies } from './import'
 import { getSettings } from './settings'
@@ -49,7 +49,7 @@ async function run(force: boolean): Promise<void> {
     try {
       const { added } = await SITES[site].load(user, newest ? MOST : FIRST, s.autoAnalyse, newest && newest.at - OVERLAP)
       result = { added }
-      if (added) void runQueue()
+      if (added) await continueQueue()
       if (site === 'chesscom' && !real) real = await oldAccuracies(user).then(() => true, () => false)
     } catch (e) {
       result = { added: 0, error: (e as Error).message }

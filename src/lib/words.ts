@@ -40,6 +40,7 @@ export function plain(text: string): string {
   return text
     .replace(/(\d+)…\s*(?=[KDTLS]?x?[a-h])/g, '')
     .replace(/\b([KDTLS])([a-h1-8])?(x)?([a-h][1-8])([+#])?/g, (_, p: string, _from, x, sq: string, end) => `${NAME[p]}${x ? ' schlägt' : ''} ${sq}${end === '#' ? ' matt' : end ? ' mit Schach' : ''}`)
+    .replace(/\b([Mm]it )?[a-h][1-8]-([a-h][1-8])/g, (_, mit, sq: string) => `${mit ? `${mit}dem Bauernzug` : 'Bauer'} nach ${sq}`)
     .replace(/\b[a-h]x([a-h][1-8])/g, 'Bauer schlägt $1')
     .replace(/\bO-O-O\b/g, 'lange Rochade')
     .replace(/\bO-O\b/g, 'kurze Rochade')

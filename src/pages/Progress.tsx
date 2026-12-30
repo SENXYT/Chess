@@ -53,11 +53,11 @@ export default function Progress() {
   const reps = d.rep.openings.filter((o) => o.mode === 'lernen' || o.lines.some((l) => l.solid > 0)).map((o) => ({ name: o.def.name, solid: o.lines.reduce((n, l) => n + l.solid, 0), total: o.lines.reduce((n, l) => n + l.total, 0) }))
   const last = done.slice(-30)
   const n = streak(active, now)
-  const compare = (a: number, b: number, unit: string) => (Math.abs(a - b) < 0.05 ? 'gleich wie in den 10 davor' : `${a < b ? '↓ besser' : '↑ schlechter'} als in den 10 davor (${de(b)}${unit})`)
+  const compare = (a: number, b: number, unit: string) => (Math.abs(a - b) < 0.05 ? `gleich wie in den ${c?.before?.games} davor` : `${a < b ? '↓ besser' : '↑ schlechter'} als in den ${c?.before?.games} davor (${de(b)}${unit})`)
 
   const trend: Say = !c ? 'wenig' : !c.before ? 'stand' : Math.abs(c.now.blunders - c.before.blunders) < 0.3 ? 'gleich' : c.now.blunders < c.before.blunders ? 'besser' : 'schlechter'
   const top = weak?.[0]
-  const first = rating[0]?.rating
+  const first = d.ratings[0]?.rating
   const gain = first === undefined ? 0 : Math.round(d.rating) - Math.round(first)
   const figure = (value: string, label: string, note?: string) => (
     <div>

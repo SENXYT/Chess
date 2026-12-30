@@ -95,7 +95,7 @@ export default function Review() {
   /** Zum nächsten wichtigen Moment vorspulen */
   const skip = () => { track(); clean(); setTarget(upcoming!.ply + 1) }
   // Es geht mit dem ersten Zug los, oder mit dem, der in der Übersicht angetippt wurde
-  useEffect(() => { if (report && ply === null) { if (wanted === null) next(); else go(Number(wanted) || 0) } }, [report, ply])
+  useEffect(() => { if (report && ply === null) { if (wanted === null) next(); else go(Math.trunc(Number(wanted)) || 0) } }, [report, ply])
   const exit = () => nav(`/partien/${encodeURIComponent(id)}`)
   const free = !!report && !ended && !player.active
   const solved = retry?.fb?.kind === 'richtig'
@@ -146,7 +146,8 @@ export default function Review() {
   const bar = cost === undefined ? before : { white: Math.max(0, Math.min(100, before.white + (me === 'w' ? -cost : cost))), short: '', words: cost < 5 ? 'Der Zug ändert kaum etwas' : 'Nach diesem Zug stehst du schlechter' }
 
   const onRetry = async (m: Move) => {
-    let ok = !!card?.accepted.includes(uciOf(m)) || m.san.endsWith('#')
+    // Der Zug, den die App selbst als besten nennt, gilt immer: Nachgerechnet wird kürzer, das kann abweichen.
+    let ok = !!card?.accepted.includes(uciOf(m)) || m.san.endsWith('#') || m.san === c?.better?.move.san
     let verdict: Verdict | undefined
     const same = m.san === cur!.san
     if (!ok && !same) {
@@ -176,7 +177,8 @@ export default function Review() {
 
   if (ended) {
     const lesson = lessonOf(report)
-    const errors = stops.filter((x) => x.kind === 'fehler').length
+    const wrongs = stops.filter((x) => x.kind === 'fehler'), errors = wrongs.length
+    const fixed = wrongs.filter((x) => improved.has(x.ply)).length // `improved` enthält auch ungenaue Züge
     const acc = gameAccuracy({ ...g, report }).mine
     const better = Math.min(100, acc + improvedAccuracy(report, g.evals, moves, me, improved) - report.accuracy)
     const gain = Math.round(better) > Math.round(acc)
@@ -184,7 +186,7 @@ export default function Review() {
     body = (
       <>
         <CoachSays line={report.moments.length ? 'abschied' : 'fehlerfrei'} seed={id} mood="froh" also={lesson ? [lesson.theme.tip] : undefined}>
-          {improved.size > 0 && errors > 0 && <p>{improved.size >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${improved.size} von ${errors} besseren Zügen selbst gefunden.`}</p>}
+          {fixed > 0 && <p>{fixed >= errors ? (errors === 1 ? 'Den besseren Zug hast du selbst gefunden.' : `Du hast alle ${errors} besseren Züge selbst gefunden.`) : `Du hast ${fixed} von ${errors} besseren Zügen selbst gefunden.`}</p>}
         </CoachSays>
         <dl className={`grid border-t border-line pt-5 ${gain ? 'grid-cols-2' : ''}`}>
           <div><dd className="text-4xl font-bold tabular-nums">{Math.round(acc)} %</dd><dt className="text-sm text-muted">deine Genauigkeit</dt></div>
@@ -204,6 +206,8 @@ export default function Review() {
     const fb = retry.fb
     const wrong = fb?.kind === 'falsch'
     const best = c.better?.move
+    const line = g.evals[at - 1]!
+    const asGood = (m: Move) => line.alts.some((a) => a.move === uciOf(m) && a.cp === line.cp && a.mate === line.mate)
     board = (
       <Board
         fen={fb?.kind === 'richtig' ? fb.move.after : cur.before}
@@ -234,7 +238,7 @@ export default function Review() {
         )}
         {fb?.kind === 'richtig' && !player.active && (
           <CoachNote tone="good" title={`Gut: ${moveWords(fb.move)}`} line={retry.hint ? 'hilfe' : 'richtig'} seed={`${id}:${at}`}>
-            {best && fb.move.san !== best.san && <p>Noch etwas besser: {moveWords(best)}</p>}
+            {best && fb.move.san !== best.san && !fb.move.san.endsWith('#') && !asGood(fb.move) && <p>Noch etwas besser: {moveWords(best)}</p>}
             {main(c.better?.why ?? [])}
           </CoachNote>
         )}
@@ -274,7 +278,7 @@ export default function Review() {
         {!cur && !walking && <CoachSays line={null} seed={id}><p className="font-bold">Das ist der Anfang der Partie.</p></CoachSays>}
         {cur && c && !player.active && (
           <CoachNote tone={tone} icon={CLASS_INFO[c.cls].mark} title={`${c.mine ? 'Du' : 'Gegner'}: ${moveWords(cur)}`} seed={`${id}:${at}`} mood={c.mine ? undefined : 'normal'}>
-            <p><b>{c.verdict}</b></p>
+            <p><b>{slip?.worse && c.cls === 'book' ? 'Das war etwas ungenau.' : c.verdict}</b></p>
             {!(slip && !c.isError) && main(withoutSolution(c.why, c.cls === 'miss'))}
             {slip && <p>{slip.learned ? 'Gelernt hast du hier' : 'Die Theorie spielt hier'}: <b>{moveWords(tryMove(cur.before, slip.san)!)}</b>. {slip.worse ? slip.why : 'Dein Zug geht aber auch.'}</p>}
           </CoachNote>
@@ -289,7 +293,7 @@ export default function Review() {
               {!slip && c?.better && c.mine && <Button className={small} onClick={() => { hush(); setRetry({ hint: false, fb: null }) }}>↻ Noch einmal</Button>}
               {c && (c.isError || stop?.kind === 'glanz') && c.pv.length > 0 && <Button className={small} onClick={() => player.start({ title: c.isError ? 'Darum war der Zug schlecht' : 'So geht es wahrscheinlich weiter', fen, moves: c.pv })}>▶ Warum?</Button>}
               {slip && <LinkButton className={small} to={practiceLink(id)}>Üben</LinkButton>}
-              {!c?.better && stop?.kind !== 'glanz' && !slip && <LinkButton className={small} to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${me}`}>Ausprobieren</LinkButton>}
+              {!c?.better && stop?.kind !== 'glanz' && !slip && <LinkButton className={small} to={`/analyse?fen=${encodeURIComponent(fen)}&seite=${me}&partie=${encodeURIComponent(id)}&zug=${at}`}>Ausprobieren</LinkButton>}
             </div>
             <Button aria-label="Zug zurück" className="max-w-16 px-0! text-xl!" disabled={at === 0 || walking} onClick={() => go(at - 1)}>◀</Button>
             <Button variant="primary" className="text-lg!" onClick={next}>{at < moves.length ? 'Weiter' : 'Zum Abschluss'}</Button>

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -117,7 +117,8 @@ export function BoardLayout({ top, task, board, children }: { top?: ReactNode; /
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col has-[[data-actions]]:min-h-dvh sm:max-lg:max-w-[max(24rem,calc(100dvh-27rem))] lg:grid lg:min-h-0! lg:grid-cols-[minmax(0,min(calc(100dvh-9rem),42rem))_minmax(18rem,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:px-8 lg:py-4">
       <div className={`flex min-h-15 shrink-0 items-center gap-2 px-4 py-2 lg:col-start-1 lg:px-0 ${top ? '' : 'hidden lg:flex'}`}>{top}</div>
-      <div className="shrink-0 lg:col-start-1 lg:row-start-2">{board}</div>
+      {/* Niedriges Handy: Das Brett wird kleiner, damit der Text zwischen Brett und Knöpfen Platz hat */}
+      <div className="shrink-0 max-sm:mx-auto max-sm:w-full max-sm:max-w-[max(17rem,calc(100dvh-22rem))] lg:col-start-1 lg:row-start-2">{board}</div>
       <div className="flex flex-1 flex-col gap-3.5 px-6 pb-5 pt-4 lg:col-start-2 lg:gap-4 lg:row-start-2 lg:px-0 lg:pt-0">
         {task}
         {children}
@@ -137,6 +138,8 @@ export function Actions({ steady, children }: { steady?: boolean; children: Reac
 
 /** Kopf einer Übungsrunde: beenden, Fortschritt in Abschnitten, Zähler. */
 export function RunTop({ title, i, total, onExit }: { title: string; i: number; total: number; onExit?: () => void }) {
+  // Neue Aufgabe: wieder oben anfangen, sonst fehlt nach dem Lesen das halbe Brett
+  useEffect(() => { window.scrollTo(0, 0) }, [i])
   return (
     <>
       {onExit && <CloseButton onClick={onExit} />}

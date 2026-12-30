@@ -1,6 +1,6 @@
 import { Chess, playMoves, posKey, START_FEN, turnOf, uciOf, type Move } from './chess'
 import { db, type GameReport, type GameRow, type MistakeData, type MoveClass, type PlyEval } from './db'
-import { engine, type EngineResult, type UciEngine } from './engine'
+import { EngineDown, engine, type EngineResult, type UciEngine } from './engine'
 import { accuracyOf, classify, forColor, isErrorClass, lichessAccuracy, moveWeight, scoreOf, winPercent, type Score } from './eval'
 import { explainMistake, givesAway } from './explain'
 import { OPENINGS } from '../data/openings'
@@ -158,7 +158,8 @@ export function mistakesOf(g: GameRow, moves: Move[]): { id: string; data: Mista
       const m = moves[mo.ply]!
       const e = g.evals[mo.ply]!
       const best: Score = forColor(scoreOf(e), g.myColor)
-      const accepted = [e.best!, ...e.alts.filter((a) => winPercent(best) - winPercent(forColor(a, g.myColor)) < 4).map((a) => a.move)]
+      // Der Zug aus der Partie ist nie die Lösung, auch wenn er knapp dahinter liegt
+      const accepted = [e.best!, ...e.alts.filter((a) => a.move !== uciOf(m) && winPercent(best) - winPercent(forColor(a, g.myColor)) < 4).map((a) => a.move)]
       return {
         id: `mi:${g.id}:${mo.ply}`,
         data: {
@@ -281,11 +282,19 @@ export async function runQueue(): Promise<void> {
   const ac = new AbortController()
   running = ac
   notify()
+  /** Partien, an denen die Rechnung abgestürzt ist: Sie halten die anderen nicht auf. */
+  const broken = new Set<string>()
   try {
     for (;;) {
-      const next = (await db.games.where('state').equals('running').sortBy('at')).at(-1)
+      const next = (await db.games.where('state').equals('running').sortBy('at')).filter((g) => !broken.has(g.id)).at(-1)
       if (!next || ac.signal.aborted) break
-      await analyseGame(next.id, ac.signal)
+      try {
+        await analyseGame(next.id, ac.signal)
+      } catch (e) {
+        if (ac.signal.aborted || e instanceof EngineDown || (e as Error).name === 'AbortError') throw e
+        console.error('Partie lässt sich nicht auswerten', next.id, e)
+        broken.add(next.id)
+      }
       notify()
     }
   } catch (e) {
@@ -294,6 +303,10 @@ export async function runQueue(): Promise<void> {
     if (running === ac) running = null
     notify()
   }
+}
+/** Rechnet weiter, außer der Nutzer hat bewusst pausiert. */
+export async function continueQueue(): Promise<void> {
+  if (!(await db.kv.get('analysis:paused'))) void runQueue()
 }
 /** Merkt eine Partie vor und startet den Lauf. */
 export async function queueGames(ids: string[]): Promise<void> {
@@ -323,7 +336,7 @@ const UPGRADE_AFTER = 2500
 /** Beim Start der App weitermachen, falls nicht bewusst pausiert. */
 export async function autoResume(): Promise<void> {
   // Frisch geladene Partien warten nicht auf alte Auswertungen
-  if (!(await db.kv.get('analysis:paused'))) void runQueue()
+  await continueQueue()
   // Erst die Startseite, dann das Aufräumen
   await new Promise((go) => setTimeout(go, UPGRADE_AFTER))
   await upgradeReports().catch((e) => console.error('Alte Auswertungen konnten nicht erneuert werden', e))

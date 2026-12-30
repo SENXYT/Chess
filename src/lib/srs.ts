@@ -28,13 +28,13 @@ export function newCard(id: string, kind: CardKind, payload: Payload, now: numbe
  */
 const PUZZLE_DAYS: Record<Answer, number> = { again: 3, hard: 10, good: 30, easy: 30 }
 
-/** Wertet eine Antwort. Weitere Antworten am selben Trainingstag ändern die Planung nicht. */
+/** Wertet eine Antwort. Weitere Antworten am selben Trainingstag ändern die Planung nicht, nur ein Fehler holt die Karte früher zurück. */
 export function schedule(card: SrsCard, answer: Answer, now: number): SrsCard {
   const today = dayKey(now)
-  if (card.lastDay === today) return card
-  const next = scheduler.next(card.fsrs, new Date(now), GRADE[answer]).card
   // Nach einem Fehler immer gleich wieder: morgen, Taktikaufgaben in drei Tagen.
   const least = card.kind === 'puzzle' ? PUZZLE_DAYS[answer] : 1
+  if (card.lastDay === today) return answer === 'again' ? { ...card, due: Math.min(card.due, addDays(dayStart(now), least)) } : card
+  const next = scheduler.next(card.fsrs, new Date(now), GRADE[answer]).card
   const days = answer === 'again' ? least : Math.max(least, Math.round(next.scheduled_days))
   return { ...card, fsrs: next, due: addDays(dayStart(now), days), lastDay: today }
 }

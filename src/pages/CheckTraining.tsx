@@ -36,6 +36,7 @@ export function CheckRun({ kind, count, onDone, onExit, onItem, onSkip }: { kind
   const [error, setError] = useState('')
   const [i, setI] = useState(0)
   const solved = useRef(0)
+  const asked = useRef(0)
   const t0 = useRef(performance.now())
   useEffect(() => {
     loadItems(kind, count).then(setItems).catch((e: Error) => setError(e.message))
@@ -45,14 +46,14 @@ export function CheckRun({ kind, count, onDone, onExit, onItem, onSkip }: { kind
   }, [i, items])
   if (error) return <div className="space-y-3 p-4"><Note tone="warn" title="Aufgaben nicht verfügbar">{error}</Note><div className="flex gap-2">{onSkip && <Button variant="primary" onClick={onSkip}>Diesen Block auslassen</Button>}<Button onClick={onExit}>Zurück</Button></div></div>
   if (!items) return <Loading text="Stellungen werden ausgesucht …" />
-  const next = () => (i + 1 < items.length ? setI(i + 1) : onDone({ solved: solved.current, total: items.length }))
+  const next = () => (i + 1 < items.length ? setI(i + 1) : onDone({ solved: solved.current, total: items.length, ...(kind === 'check' ? { asked: { right: asked.current, total: items.length * 2 } } : {}) }))
   if (!items.length) return <div className="space-y-3 p-4"><Note tone="info" title="Gerade keine passenden Stellungen" /><Button variant="primary" onClick={next}>Weiter</Button></div>
   const it = items[i]!
   const top = (
     <RunTop title={kind === 'check' ? 'Patzer-Check' : 'Hängende Figuren'} i={i} total={items.length} onExit={onExit} />
   )
   return kind === 'check' ? (
-    <BlunderCheck key={i} puzzle={it.p} top={top} onNext={next} onResult={(r) => { onItem?.(); if (r.correct) solved.current++; void recordAttempt(it.p, { ...r, hints: 0, mode: 'check' }) }} />
+    <BlunderCheck key={i} puzzle={it.p} top={top} onNext={next} onResult={(r, n) => { onItem?.(); asked.current += n; if (r.correct) solved.current++; void recordAttempt(it.p, { ...r, hints: 0, mode: 'check' }) }} />
   ) : (
     <HangingDrill key={i} puzzle={it.p} side={it.side} top={top} onNext={next} onResult={(ok) => { onItem?.(); if (ok) solved.current++; void recordHanging(it.p, ok, performance.now() - t0.current) }} />
   )

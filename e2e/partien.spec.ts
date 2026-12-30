@@ -89,7 +89,7 @@ test('Partie gegen den Computer: Coach warnt, Stand bleibt nach dem Neuladen, au
   await page.getByRole('button', { name: 'Partie starten' }).click()
   await expect(page.getByText('Du bist am Zug', { exact: true })).toBeVisible()
   await move(page, 'h5h7')
-  await expect(page.getByText('Moment, das ist gefährlich: Dame schlägt Bauer auf h7')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Vorsicht: Dame schlägt Bauer auf h7')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Danach kann ich deine Dame auf h7 mit dem Turm schlagen.')).toBeVisible()
   await page.getByRole('button', { name: 'Anderen Zug suchen' }).click()
   await move(page, 'f1c4')

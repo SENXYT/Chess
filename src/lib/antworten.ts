@@ -19,8 +19,8 @@ export interface Reply {
   normal?: boolean
 }
 export type Replies = Record<string, Reply[]>
-/** fehler = lässt sich handfest bestrafen, schwach = ich stehe danach besser, gut = geht genauso */
-export type ReplyKind = 'fehler' | 'schwach' | 'gut'
+/** fehler = lässt sich handfest bestrafen, schwach = ich stehe danach besser, verloren = verliert auch, wie alles an dieser Stelle, gut = geht genauso */
+export type ReplyKind = 'fehler' | 'schwach' | 'verloren' | 'gut'
 
 let data: Promise<Replies> | null = null
 export function loadReplies(): Promise<Replies> {
@@ -37,11 +37,13 @@ export function loadReplies(): Promise<Replies> {
 const cp = (s: Score) => (s.mate !== null ? Math.sign(s.mate) * 2000 : (s.cp ?? 0))
 /** Ab diesem Verlust (Hundertstel eines Bauern) ist der Zug ein Fehler, wenn sich auch zeigen lässt, was er kostet */
 const BAD = 80
+/** Ab hier steht der Gegner schon vor seinem Zug klar auf Verlust */
+const LOST = -300
 const reason = (fen: string, r: Reply, me: Color) => explainMistake({ fen, played: r.san, bestPv: [], replyPv: r.pv!, before: r.before!, after: r.after!, me })
 
 export function replyKind(fen: string, r: Reply, me: Color): ReplyKind {
   const loss = cp(r.before!) - cp(r.after!)
-  if (loss < BAD) return 'gut'
+  if (loss < BAD) return cp(r.before!) <= LOST ? 'verloren' : 'gut'
   return reason(fen, r, me).clear ? 'fehler' : cp(r.after!) <= -BAD ? 'schwach' : 'gut'
 }
 
