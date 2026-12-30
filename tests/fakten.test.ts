@@ -17,6 +17,9 @@ describe('Fakten', () => {
     const fen = '3rk3/8/8/4n3/5B2/8/8/3RK3 w - - 0 1'
     expect(hangingSquares(fen, 'b')).toEqual(['e5'])
     expect(winningCaptures(fen)[0]!.move.san).toBe('Bxe5')
+    // Im Vorbeigehen zählt auch, eine gefesselte Figur schlägt nicht
+    expect(winningCaptures('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2').map((w) => w.move.san)).toEqual(['exd6'])
+    expect(winningCaptures('4r1k1/8/8/3p4/8/4N3/8/4K3 w - - 0 1')).toEqual([])
   })
   it('zählt Schlagfolgen: gedeckter Bauer kostet die Dame', () => {
     expect(hangingSquares('4k3/2p5/3p4/8/8/8/3Q4/4K3 w - - 0 1', 'b')).toEqual([])
