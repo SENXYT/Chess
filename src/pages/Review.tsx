@@ -63,7 +63,7 @@ export default function Review() {
   const player = useLinePlayer(g?.myColor ?? 'w', `${at}:${showBest}:${retry?.fb?.kind ?? retry}`)
   const ref = useRefutation(g?.myColor ?? 'w')
 
-  useEffect(() => { if (coach && s?.voice !== 'tippen') void prepareVoice(coach) }, [coach, s?.voice])
+  useEffect(() => { if (coach && s?.voice === 'immer') void prepareVoice(coach) }, [coach, s?.voice])
   useEffect(() => { if (g && g.state === 'pending') void queueGames([g.id]) }, [g?.id])
   // Das Brett läuft zum nächsten wichtigen Moment, höchstens etwa zwei Sekunden lang
   useEffect(() => {
@@ -119,8 +119,8 @@ export default function Review() {
         </div>
       </div>
       {coach && (
-        <button type="button" role="switch" aria-checked={s.voice !== 'tippen'} aria-label="Coach spricht" onClick={() => { hush(); void saveSettings({ voice: s.voice === 'tippen' ? 'immer' : 'tippen' }) }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-sunken">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={s.voice === 'tippen' ? 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5' : 'M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8.500 8.500 0 0 1 0 11'} /></svg>
+        <button type="button" role="switch" aria-checked={s.voice === 'immer'} aria-label="Coach spricht" onClick={() => { hush(); void saveSettings({ voice: s.voice === 'immer' ? 'aus' : 'immer' }) }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-sunken">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={s.voice !== 'immer' ? 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5' : 'M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8.500 8.500 0 0 1 0 11'} /></svg>
         </button>
       )}
     </>

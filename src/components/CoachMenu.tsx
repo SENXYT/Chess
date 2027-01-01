@@ -4,7 +4,7 @@ import { saveSettings, useSettings } from '../lib/settings'
 import { hush } from '../lib/stimme'
 import { CoachPortrait } from './CoachFace'
 import { CoachPicker } from './CoachPicker'
-import { Button, CloseButton, Segmented } from './ui'
+import { Button, CloseButton, Segmented, Toggle } from './ui'
 
 /** Gesicht des Coaches zum Antippen: Wo immer er auftaucht, kann man ihn wechseln oder stumm schalten. */
 export function CoachButton({ id, mood, className = 'h-11 w-11' }: { id: CoachId; mood?: Mood; className?: string }) {
@@ -31,7 +31,9 @@ export function CoachDialog({ onClose }: { onClose: () => void }) {
       </div>
       {s && (
         <div className="mb-4">
-          <Segmented label="Wann soll der Coach sprechen?" value={s.voice} onChange={(voice) => { hush(); void saveSettings({ voice }) }} options={[{ value: 'immer', label: 'Spricht sofort' }, { value: 'tippen', label: 'Erst auf Tippen' }]} />
+          <p className="mb-2 font-semibold">Stimme</p>
+          <Segmented label="Stimme des Coaches" value={s.voice} onChange={(voice) => { hush(); void saveSettings({ voice }) }} options={[{ value: 'immer', label: 'Sofort' }, { value: 'tippen', label: 'Erst auf Tippen' }, { value: 'aus', label: 'Aus' }]} />
+          <div className="mt-1"><Toggle label="Töne beim Ziehen" checked={s.sound} onChange={(sound) => void saveSettings({ sound })} /></div>
         </div>
       )}
       <CoachPicker />

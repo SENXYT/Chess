@@ -135,10 +135,10 @@ function useApplySettings() {
   // Auch die Stimme des Coaches (rund 3 MB), damit er im Flugmodus sprechen kann
   const coach = s?.onboarded && s.coachId !== 'aus' ? coachById(s.coachId || 'merlin').id : null
   useEffect(() => {
-    if (!coach) return
+    if (!coach || s?.voice === 'aus') return
     const t = setTimeout(() => void prepareVoice(coach).catch(() => {}), 5000)
     return () => clearTimeout(t)
-  }, [coach])
+  }, [coach, s?.voice])
   useEffect(() => {
     if (!s) return
     setSound(s.sound)

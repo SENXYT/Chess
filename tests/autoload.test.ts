@@ -17,11 +17,13 @@ const answer = (f: (url: string) => Response) => vi.stubGlobal('fetch', async (u
   return f(url)
 })
 beforeEach(async () => {
+  // Feste Uhr: Welche Monate Chess.com gefragt wird, hängt vom heutigen Datum ab
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-28T12:00:00Z') })
   calls = []
   await Promise.all(db.tables.map((t) => t.clear()))
   await saveSettings({ onboarded: true, autoAnalyse: false })
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('Namen', () => {
   it('nimmt auch @Name und die Adresse der Profilseite', () => {

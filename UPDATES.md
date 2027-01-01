@@ -2,6 +2,10 @@
 
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
+## 1. Januar 2027
+- **Neu:** Du kannst die Stimme des Coaches ganz ausschalten. Tippe dafür auf sein Gesicht oder geh in die Einstellungen zu „Ton“. Dort schaltest du auch die Töne beim Ziehen aus. (#41)
+- **Geändert:** Der Lautsprecher oben in „Partie durchgehen“ schaltet die Stimme jetzt ganz aus und wieder an. (#41)
+
 ## 30. Dezember 2026
 - **Behoben:** Auf kleinen Handys verdeckt das Brett nicht mehr den Text des Coaches. Bei einer Warnung stehen die Knöpfe immer sichtbar unten. (#40)
 - **Behoben:** Eine neue Aufgabe und jede Vorführung beginnt wieder oben, mit dem ganzen Brett. (#40)
