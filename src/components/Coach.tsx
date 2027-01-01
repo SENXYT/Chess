@@ -22,7 +22,7 @@ const saidOnce = new Set<string>()
 
 /** Spricht von selbst, wenn das eingeschaltet ist und sich der Text ändert. `once` = beim Zurückkommen auf die Seite nicht noch einmal. */
 export function useAutoSpeak(id: CoachId | null, text: () => string, once = false) {
-  const on = useSettings()?.voice !== 'tippen'
+  const on = useSettings()?.voice === 'immer'
   const loaded = !!useSettings()
   const last = useRef('')
   useEffect(() => {

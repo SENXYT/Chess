@@ -18,8 +18,8 @@ export interface Settings {
   explorerToken: string
   /** '' = noch nicht gewählt */
   coachId: '' | 'aus' | CoachId
-  /** Spricht der Coach von selbst oder erst nach dem Antippen? */
-  voice: 'immer' | 'tippen'
+  /** Spricht der Coach von selbst, erst nach dem Antippen oder gar nicht? */
+  voice: 'immer' | 'tippen' | 'aus'
   /** Partien gegen den Coach, der jeden Zug kommentiert, oder gegen den stillen Computer */
   playWith: 'coach' | 'computer'
   /** Hilfen beim Spielen gegen den Coach: Rückmeldung zu jedem Zug, Balken, Drohungen (rot), Vorschläge (grün) */
@@ -82,7 +82,7 @@ export async function getSettings(): Promise<Settings> {
   // Einmalig auf das neue Holzbrett umstellen. Wer Schiefer lieber mag, wählt es danach wieder und behält es.
   if (!old.look && old.board === 'schiefer') s.board = 'holz'
   // Frühere Fassung kannte auch „nur bei Partien“
-  return s.voice === 'tippen' ? s : { ...s, voice: 'immer' }
+  return s.voice === 'tippen' || s.voice === 'aus' ? s : { ...s, voice: 'immer' }
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {

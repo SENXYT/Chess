@@ -11,7 +11,7 @@ export function CoachPicker() {
   if (!s) return null
   const chosen = s.coachId && s.coachId !== 'aus' ? coachById(s.coachId) : null
   const pick = (coachId: CoachId | 'aus') => {
-    if (coachId === 'aus') hush()
+    if (coachId === 'aus' || s.voice === 'aus') hush()
     else void speak(coachId, say(coachId, 'vorstellung', 0))
     void saveSettings({ coachId })
   }

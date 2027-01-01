@@ -9,6 +9,7 @@ import { Button, inputCls, LinkButton, Loading, Note, Page, Panel, Segmented, To
 import { importAll, saveBackupFile } from '../lib/backup'
 import { kontoEnabled, useKonto } from '../lib/konto'
 import { saveSettings, useSettings } from '../lib/settings'
+import { hush } from '../lib/stimme'
 import { formatDate } from '../lib/time'
 
 const DEMO = 'r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4'
@@ -68,19 +69,22 @@ export default function SettingsPage() {
             <Toggle label="Vor Patzern warnen" hint="In Partien gegen den Computer." checked={s.coach} onChange={(coach) => void saveSettings({ coach })} />
             <Toggle label="Ziel der Aufgabe nennen" hint="Zum Beispiel „Setze in zwei Zügen matt“." checked={s.puzzleGoals} onChange={(puzzleGoals) => void saveSettings({ puzzleGoals })} />
             <Toggle label="Neue Partien gleich analysieren" checked={s.autoAnalyse} onChange={(autoAnalyse) => void saveSettings({ autoAnalyse })} />
-            <Toggle label="Töne" checked={s.sound} onChange={(sound) => void saveSettings({ sound })} />
           </div>
         </Panel>
 
         <Panel title="Dein Coach">
           <CoachPicker />
+        </Panel>
+
+        <Panel title="Ton">
           {s.coachId !== 'aus' && (
             <>
-              <p className="mb-2 mt-4 font-semibold">Wann soll der Coach sprechen?</p>
-              <Segmented label="Wann soll der Coach sprechen?" value={s.voice} onChange={(voice) => void saveSettings({ voice })} options={[{ value: 'immer', label: 'Immer sofort' }, { value: 'tippen', label: 'Erst auf Tippen' }]} />
-              <p className="mt-2 text-sm text-muted">{s.voice === 'immer' ? 'Der Coach spricht überall von selbst. Nach dem Öffnen der App braucht der Browser manchmal ein erstes Antippen, bevor er Ton erlaubt.' : 'Du hörst den Coach nur, wenn du auf den Lautsprecher tippst.'}</p>
+              <p className="mb-2 font-semibold">Stimme des Coaches</p>
+              <Segmented label="Stimme des Coaches" value={s.voice} onChange={(voice) => { hush(); void saveSettings({ voice }) }} options={[{ value: 'immer', label: 'Sofort' }, { value: 'tippen', label: 'Erst auf Tippen' }, { value: 'aus', label: 'Aus' }]} />
+              <p className="mb-3 mt-2 text-sm text-muted">{{ immer: 'Der Coach spricht von selbst.', tippen: 'Du hörst den Coach nur, wenn du auf den Lautsprecher tippst.', aus: 'Der Coach schreibt nur.' }[s.voice]}</p>
             </>
           )}
+          <Toggle label="Töne beim Ziehen" hint="Auch für richtig und falsch." checked={s.sound} onChange={(sound) => void saveSettings({ sound })} />
         </Panel>
 
         <Panel title="Aussehen">

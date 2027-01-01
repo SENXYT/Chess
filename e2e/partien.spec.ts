@@ -415,6 +415,49 @@ test('Der Coach spricht von selbst, auch im täglichen Training, und lässt sich
   await expect.poll(played, { timeout: 15_000 }).toBeGreaterThan(n)
 })
 
+test('Stimme und Töne lassen sich ganz ausschalten', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { stimme: number; toene: number }
+    w.stimme = 0
+    w.toene = 0
+    const voice = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && this.buffer.duration > 0.6) w.stimme++; return voice.apply(this, a) }
+    const beep = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (...a) { w.toene++; return beep.apply(this, a) }
+  })
+  const heard = () => page.evaluate(() => { const w = window as unknown as { stimme: number; toene: number }; return [w.stimme, w.toene] })
+  const wrong = async (uci: string) => {
+    await page.goto('./#/')
+    await page.goto('./#/eroeffnungen/schottisch/lernen/sco-1')
+    await expect(page.getByText('Spiele: Bauer nach e4')).toBeVisible()
+    await page.waitForTimeout(400)
+    await move(page, uci)
+    await expect(page.getByRole('button', { name: /dein Coach/ }).first()).toBeVisible()
+  }
+  await ready(page)
+  // Erst die Gegenprobe: Mit Ton hört man beides
+  await wrong('a2a3')
+  await expect.poll(async () => (await heard()).every((n) => n > 0), { timeout: 15_000 }).toBe(true)
+  await page.getByRole('button', { name: /dein Coach/ }).first().click()
+  await page.getByRole('radio', { name: 'Aus', exact: true }).click()
+  await page.getByRole('switch', { name: 'Töne beim Ziehen' }).click()
+  await expect(page.getByRole('switch', { name: 'Töne beim Ziehen' })).not.toBeChecked()
+  await page.getByRole('radio', { name: /Sherlock/ }).click() // stellt sich sonst vor
+  await page.getByRole('button', { name: 'Fertig' }).click()
+  await page.reload()
+  const before = await heard()
+  await wrong('h2h3')
+  await page.waitForTimeout(1500)
+  expect(await heard()).toEqual(before)
+  await expect(page.getByRole('button', { name: 'Anhören' })).toHaveCount(0)
+  // In den Einstellungen geht es wieder an
+  await page.goto('./#/einstellungen')
+  await expect(page.getByRole('radio', { name: 'Aus', exact: true })).toBeChecked()
+  await page.getByRole('radio', { name: 'Sofort' }).click()
+  await wrong('a2a3')
+  await expect.poll(async () => (await heard())[0], { timeout: 15_000 }).toBeGreaterThan(before[0])
+})
+
 test('Der Coach spricht mit seiner Aufnahme, auch ohne Internet', async ({ page, context }) => {
   // Mitzählen, was wirklich abgespielt wird
   await page.addInitScript(() => {
