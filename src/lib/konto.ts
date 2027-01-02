@@ -5,7 +5,7 @@ import { autoResume, stopAnalysis } from './analysis'
 import { dataTables, db } from './db'
 import type { Cloud } from './konto-firebase'
 import { saveSettings } from './settings'
-import { getLink, hasLocalData, link, LinkChanged, localChanges, syncOnce, unlink, wipe } from './sync'
+import { AccountGone, getLink, hasLocalData, link, LinkChanged, localChanges, syncOnce, unlink, wipe } from './sync'
 
 /** Nur für die Browsertests (`npm run e2e:konto`): Konten gegen den Firebase-Emulator auf diesem Rechner */
 const emulator = import.meta.env.MODE === 'emulator'
@@ -23,8 +23,10 @@ export interface KontoState {
   sync: 'laeuft' | 'fertig' | 'offline' | 'fehler'
   last: number
   error: string
+  /** Das Konto wurde auf einem anderen Gerät gelöscht */
+  gone: boolean
 }
-let state: KontoState = { status: 'aus', email: '', sync: 'fertig', last: 0, error: '' }
+let state: KontoState = { status: 'aus', email: '', sync: 'fertig', last: 0, error: '', gone: false }
 const listeners = new Set<() => void>()
 const set = (p: Partial<KontoState>) => {
   state = { ...state, ...p }
@@ -75,7 +77,7 @@ async function onUser(u: { uid: string; email: string } | null): Promise<void> {
   }
   localStorage.setItem(FLAG, '1')
   uid = u.uid
-  set({ email: u.email, error: '' })
+  set({ email: u.email, error: '', gone: false })
   if (l?.uid === u.uid) return ready()
   if (l) return set({ status: 'fremd' })
   if (await hasLocalData(db)) {
@@ -113,24 +115,27 @@ export function syncNow(): Promise<boolean> {
     return current
   }
   const run = (async () => {
+    let me = uid
     try {
       do {
         again = false
-        const me = uid
+        me = uid
         if (!cloud || !me || state.status !== 'angemeldet') return false
         if (!navigator.onLine) {
           set({ sync: 'offline' })
           return false
         }
         set({ sync: 'laeuft' })
-        const once = () => syncOnce(db, cloud!.remote(me), me)
+        const id = me
+        const once = () => syncOnce(db, cloud!.remote(id), id)
         const r = await (navigator.locks ? navigator.locks.request('schach-konto', once) : once())
         set({ sync: 'fertig', last: Date.now(), error: '' })
         if (r.pulled) void autoResume()
       } while (again)
       return true
     } catch (e) {
-      if (!(e instanceof LinkChanged)) set(isOffline(e) ? { sync: 'offline' } : { sync: 'fehler', error: message(e) })
+      if (e instanceof AccountGone) await leaveGone(me) // nicht `uid`: Firebase hat das Gerät dann schon selbst abgemeldet
+      else if (!(e instanceof LinkChanged)) set(isOffline(e) ? { sync: 'offline' } : { sync: 'fehler', error: message(e) })
       return false
     }
   })()
@@ -141,6 +146,16 @@ export function syncNow(): Promise<boolean> {
     if (again) void syncNow()
   })
   return run
+}
+
+/** Das Konto wurde woanders gelöscht: Dieses Gerät arbeitet ohne Konto weiter, sein Stand bleibt. */
+async function leaveGone(me: string | null): Promise<void> {
+  if ((await getLink(db))?.uid !== me) return
+  await unlink(db)
+  localStorage.removeItem(FLAG)
+  uid = null
+  await cloud?.logout().catch(() => {})
+  set({ status: 'abgemeldet', email: '', sync: 'fertig', error: '', gone: true })
 }
 
 // ---- Von selbst speichern ----

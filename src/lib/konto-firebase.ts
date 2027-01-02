@@ -37,6 +37,17 @@ export function connect(config: KontoConfig, emulator: boolean) {
         last = s.docs.at(-1)
       }
     },
+    exists: async () => {
+      // Wird das Konto gerade erst gelöscht, ist die Anmeldung einen Moment länger gültig als die Daten.
+      await new Promise((r) => setTimeout(r, 8000))
+      try {
+        await auth.currentUser?.reload() // fragt bei der Anmeldung nach, ob es den Nutzer noch gibt
+      } catch (e) {
+        if (/user-token-expired|user-not-found|user-disabled/.test((e as { code?: string }).code ?? '')) return false
+        throw e
+      }
+      return auth.currentUser?.uid === uid
+    },
     push: async (base, docs: RemoteDoc[]) => {
       const packed = await Promise.all(docs.map(async (x) => ({ ...x, d: x.d && (await pack(x.d)) })))
       return runTransaction(store, async (tx) => {
@@ -68,14 +79,18 @@ export function connect(config: KontoConfig, emulator: boolean) {
     /** Löscht erst alle Daten, dann das Konto selbst. */
     remove: async () => {
       const u = auth.currentUser!
-      for (;;) {
-        const s = await getDocs(query(data(u.uid), limit(400)))
-        if (s.empty) break
-        const b = writeBatch(store)
-        s.docs.forEach((x) => b.delete(x.ref))
-        await b.commit()
+      const empty = async () => {
+        for (;;) {
+          const s = await getDocs(query(data(u.uid), limit(400)))
+          if (s.empty) return
+          const b = writeBatch(store)
+          s.docs.forEach((x) => b.delete(x.ref))
+          await b.commit()
+        }
       }
+      await empty()
       await deleteDoc(head(u.uid))
+      await empty() // was ein anderes Gerät währenddessen noch gespeichert hat
       await deleteUser(u)
     },
   }

@@ -1,5 +1,6 @@
 import { reviveDates } from './backup'
 import { dataTables, type DayRow, type GameRow, type LineState, type OpeningState, type SessionRow, type SrsCard, type SyncRow, type TrainerDb } from './db'
+import { mergeDoubles } from './doppelt'
 import type { CurrentGame } from './games-store'
 import type { Settings } from './settings'
 
@@ -24,6 +25,8 @@ export interface Remote {
   changes(since: number, onPage: (docs: RemoteDoc[]) => Promise<void>): Promise<void>
   /** Schreibt alles oder nichts. null = ein anderes Gerät war schneller. */
   push(base: number, docs: RemoteDoc[]): Promise<number | null>
+  /** Gibt es das Konto noch? Gefragt wird nur, wenn es plötzlich leer ist. */
+  exists?(): Promise<boolean>
 }
 
 type Row = Record<string, unknown>
@@ -39,6 +42,9 @@ const MAX_DOC = 900_000
 /** 2 = gepackt und Protokolle je Tag gebündelt */
 const FORMAT = 2
 export const DELETED_GAMES = 'games:deleted'
+/** Gelöschte Partien, die man doch wieder geladen hat: wann (+), oder wann danach erneut gelöscht (−). Gilt vor der Liste. */
+const RESTORED_GAMES = 'games:zurueck'
+const SETTINGS = 'kv:settings'
 const DAY = 86_400_000
 
 const omit = (o: Row, keys: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
@@ -89,8 +95,8 @@ function fingerprint(t: TableName, out: Row): string {
   return hash(canonical(t === 'games' ? { ...out, evals: (out.evals as unknown[]).length } : out))
 }
 
-/** Beide Seiten haben geändert. `known`: Das Gerät war schon verbunden, seine Änderung ist also neuer als der letzte Abgleich. */
-export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row {
+/** Beide Seiten haben geändert. `known`: Das Gerät war schon verbunden, seine Änderung ist also neuer als der letzte Abgleich. `base`: Einstellungen beim letzten Abgleich. */
+export function merge(t: TableName, mine: Row, theirs: Row, known: boolean, base?: Row): Row {
   const fallback = known ? mine : theirs
   switch (t) {
     case 'cards': {
@@ -133,7 +139,16 @@ export function merge(t: TableName, mine: Row, theirs: Row, known: boolean): Row
       const key = mine.key as string
       if (key === 'settings') {
         const [a, b] = [mine.value, theirs.value] as [Settings, Settings]
-        return a.onboarded === b.onboarded ? fallback : a.onboarded ? mine : theirs
+        // Jede Einstellung für sich: Was hier geändert wurde, gilt. Alles andere kommt aus dem Konto.
+        if (base) return { ...mine, value: { ...b, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => canonical(v) !== canonical(base[k]))) } }
+        const row = a.onboarded === b.onboarded ? fallback : a.onboarded ? mine : theirs
+        const names = Object.fromEntries((['lichessUser', 'chesscomUser'] as const).flatMap((k) => (a[k] || b[k] ? [[k, (row.value as Settings)[k] || a[k] || b[k]]] : [])))
+        return { ...row, value: { ...(row.value as Row), ...names } }
+      }
+      if (key === RESTORED_GAMES) {
+        const all: Record<string, number> = { ...(theirs.value as Record<string, number>) }
+        for (const [id, at] of Object.entries(mine.value as Record<string, number>)) if (Math.abs(at) > Math.abs(all[id] ?? 0)) all[id] = at
+        return { ...mine, value: all }
       }
       if (key === DELETED_GAMES) return { ...mine, value: [...new Set([...(theirs.value as string[]), ...(mine.value as string[])])] }
       if (key.startsWith('felder:')) {
@@ -206,29 +221,48 @@ function units(t: TableName, rows: Row[]): Map<string, Row> {
 // ---- Gelöschte Partien ----
 // Eine gemeinsame Liste ersetzt einen Löschvermerk je Partie und Übung. Sie verhindert auch, dass Gelöschtes beim nächsten Laden zurückkommt.
 export async function deletedGames(d: TrainerDb): Promise<Set<string>> {
-  return new Set(((await d.kv.get(DELETED_GAMES))?.value as string[] | undefined) ?? [])
+  const back = await restoredGames(d)
+  return new Set((((await d.kv.get(DELETED_GAMES))?.value as string[] | undefined) ?? []).filter((id) => !(back[id]! > 0)))
 }
+const restoredGames = async (d: TrainerDb) => ((await d.kv.get(RESTORED_GAMES))?.value as Record<string, number> | undefined) ?? {}
 /** Gehört dieser Datensatz zu einer gelöschten Partie? */
 function ofDeleted(id: string, gone: Set<string>): boolean {
   if (id.startsWith('games:')) return gone.has(id.slice(6))
   return id.startsWith('cards:mi:') && gone.has(id.slice(9, id.lastIndexOf(':')))
 }
-async function dropGames(d: TrainerDb, ids: string[]): Promise<void> {
-  const gone = new Set(ids)
-  await d.games.bulkDelete(ids)
-  await d.cards.where('id').startsWith('mi:').filter((c) => ofDeleted(`cards:${c.id}`, gone)).delete()
+async function dropGames(d: TrainerDb, gone: Set<string>): Promise<void> {
+  const games = (await d.games.toCollection().primaryKeys()).filter((id) => gone.has(id))
+  const cards = (await d.cards.where('id').startsWith('mi:').primaryKeys()).filter((id) => ofDeleted(`cards:${id}`, gone))
+  await d.games.bulkDelete(games)
+  await d.cards.bulkDelete(cards)
 }
-export async function deleteGames(d: TrainerDb, ids: string[]): Promise<void> {
-  await d.transaction('rw', d.games, d.cards, d.kv, async () => {
-    await dropGames(d, ids)
-    await d.kv.put({ key: DELETED_GAMES, value: [...(await deletedGames(d)), ...ids].slice(-5000) })
+/**
+ * Nach dem Holen, wenn alles da ist: Gelöschte Partien bleiben weg, auch wenn ein anderes Gerät sie inzwischen geändert hat,
+ * und doppelte werden zu einer. Der Merkzettel bleibt stehen, so wird auch im Konto aufgeräumt.
+ */
+async function tidy(d: TrainerDb, uid: string): Promise<void> {
+  await d.transaction('rw', d.games, d.cards, d.kv, d.sync, async () => {
+    await requireLink(d, uid)
+    await dropGames(d, await deletedGames(d))
+    await mergeDoubles(d)
   })
 }
-export async function forgetDeleted(d: TrainerDb, ids: string[]): Promise<void> {
+export async function deleteGames(d: TrainerDb, ids: string[], now = Date.now()): Promise<void> {
+  await d.transaction('rw', d.games, d.cards, d.kv, async () => {
+    await dropGames(d, new Set(ids))
+    await d.kv.put({ key: DELETED_GAMES, value: [...new Set([...(await deletedGames(d)), ...ids])].slice(-5000) })
+    const back = await restoredGames(d)
+    const again = ids.filter((id) => id in back)
+    if (again.length) await d.kv.put({ key: RESTORED_GAMES, value: { ...back, ...Object.fromEntries(again.map((id) => [id, -now])) } })
+  })
+}
+/** Gelöschte Partien dürfen wieder geladen werden, auf allen Geräten. */
+export async function forgetDeleted(d: TrainerDb, ids: string[], now = Date.now()): Promise<void> {
   await d.transaction('rw', d.kv, async () => {
     const list = await deletedGames(d)
     ids.forEach((x) => list.delete(x))
     await d.kv.put({ key: DELETED_GAMES, value: [...list] })
+    await d.kv.put({ key: RESTORED_GAMES, value: { ...(await restoredGames(d)), ...Object.fromEntries(ids.map((id) => [id, now])) } })
   })
 }
 
@@ -260,6 +294,8 @@ export async function hasLocalData(d: TrainerDb): Promise<boolean> {
 }
 
 export class LinkChanged extends Error {}
+/** Das Konto wurde auf einem anderen Gerät gelöscht. */
+export class AccountGone extends Error {}
 async function requireLink(d: TrainerDb, uid: string): Promise<Link> {
   const l = await getLink(d)
   if (l?.uid !== uid) throw new LinkChanged('Das Gerät ist nicht mehr mit diesem Konto verbunden.')
@@ -315,31 +351,28 @@ export async function applyRemote(d: TrainerDb, uid: string, docs: RemoteDoc[]):
       const local = (await d.table(t).get(key)) as Row | undefined
       const mine = local ? (JSON.parse(canonical(outgoing(t, local))) as Row) : null
       const mineH = mine && fingerprint(t, mine)
-      const base = (await d.sync.get(doc.id))?.h
+      const note = await d.sync.get(doc.id)
+      const base = note?.h
+      const mistake = doc.id.startsWith('cards:mi:')
       if (doc.d === null) {
-        // Gelöscht wird nur, was hier unverändert ist.
-        if (local && base === mineH) await d.table(t).delete(key)
+        // Gelöscht wird nur, was hier unverändert ist. Eigene Fehler ändern sich auch ohne den Nutzer
+        // (neue Erklärungen nach einem Update), da gilt das Löschen trotzdem.
+        if (local && (base === mineH || (mistake && (base !== undefined || !local.lastDay)))) await d.table(t).delete(key)
         await d.sync.delete(doc.id)
         continue
       }
       const theirs = JSON.parse(doc.d) as Row
       const h = fingerprint(t, theirs)
       const save = (r: Row) => d.table(t).put(incoming(t, r, local))
-      const remember = () => d.sync.put({ id: doc.id, h } satisfies SyncRow)
+      const remember = () => d.sync.put({ id: doc.id, h, ...(doc.id === SETTINGS ? { v: theirs.value } : {}) } satisfies SyncRow)
       if (!mine) {
         if (base === h) continue // hier gelöscht, dort unverändert: Löschen wird noch gesendet
-        await save(theirs)
+        if (!(mistake && base !== undefined)) await save(theirs) // weggeworfene Fehler bleiben weg, das Löschen wird noch gesendet
       } else if (mineH !== h) {
         if (base === h) continue // nur hier geändert, wird noch gesendet
-        await save(base === mineH ? theirs : merge(t, mine, theirs, base !== undefined))
+        await save(base === mineH ? theirs : merge(t, mine, theirs, base !== undefined, note?.v as Row | undefined))
       }
       await remember()
-      if (doc.id === `kv:${DELETED_GAMES}`) {
-        const list = theirs.value as string[]
-        const gone = new Set(list)
-        await dropGames(d, list)
-        await d.sync.filter((s) => ofDeleted(s.id, gone)).delete()
-      }
     }
   })
 }
@@ -360,6 +393,16 @@ function* batches(changes: Change[]): Generator<Change[]> {
   if (cur.length) yield cur
 }
 
+/** Merkt sich den Inhalt der Einstellungen, solange sie noch dem letzten Abgleich entsprechen. Ältere Fassungen kannten nur den Fingerabdruck. */
+async function noteSettings(d: TrainerDb): Promise<void> {
+  await d.transaction('rw', d.kv, d.sync, async () => {
+    const [row, note] = [await d.kv.get('settings'), await d.sync.get(SETTINGS)]
+    if (!row || !note || note.v) return
+    const out = outgoing('kv', row as unknown as Row)!
+    if (fingerprint('kv', out) === note.h) await d.sync.put({ ...note, v: out.value })
+  })
+}
+
 /** Holt, was im Konto neu ist, und sendet, was hier neu ist. */
 export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promise<{ pulled: number; pushed: number }> {
   let pulled = 0, pushed = 0
@@ -374,11 +417,13 @@ export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promi
       await d.sync.filter((s) => /^(games|cards):/.test(s.id)).modify({ p: 1 })
       await d.sync.put({ id: META, uid, rev, fmt: FORMAT })
     })
+  await noteSettings(d)
   for (let round = 0; round < 8; round++) {
     let { rev } = await requireLink(d, uid)
     const head = await remote.head()
     if (head < rev) {
-      // Das Konto wurde geleert: alles noch einmal senden
+      // Leer, weil das Konto gelöscht wurde? Dann darf hier nichts mehr gesendet werden. Sonst alles noch einmal.
+      if (remote.exists && !(await remote.exists())) throw new AccountGone('Das Konto gibt es nicht mehr.')
       await link(d, uid, true)
       rev = 0
     }
@@ -387,6 +432,7 @@ export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promi
         pulled += docs.length
         await applyRemote(d, uid, docs)
       })
+      await tidy(d, uid)
       await setRev(head)
       rev = head
     }
@@ -401,7 +447,7 @@ export async function syncOnce(d: TrainerDb, remote: Remote, uid: string): Promi
       pushed += batch.length
       await d.transaction('rw', d.sync, async () => {
         await requireLink(d, uid)
-        for (const c of batch) await (c.h ? d.sync.put({ id: c.doc.id, h: c.h }) : d.sync.delete(c.doc.id))
+        for (const c of batch) await (c.h ? d.sync.put({ id: c.doc.id, h: c.h, ...(c.doc.id === SETTINGS ? { v: (JSON.parse(c.doc.d!) as Row).value } : {}) }) : d.sync.delete(c.doc.id))
         await d.sync.put({ id: META, uid, rev: next, fmt: FORMAT })
       })
     }

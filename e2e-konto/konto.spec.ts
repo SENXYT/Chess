@@ -160,6 +160,44 @@ test('Fehler werden erklärt, Konto löschen entfernt die Daten im Internet, nic
   await expect(b.getByText('E-Mail oder Passwort stimmt nicht.')).toBeVisible()
 })
 
+test('Konto löschen gilt auch, wenn ein zweites Gerät noch offen ist', async ({ browser, request }, info) => {
+  const email = mail(info)
+  const [a, b] = [await device(browser, info), await device(browser, info)]
+  await begin(a)
+  await a.goto('./#/konto')
+  await enter(a, email, true)
+  await today(a)
+  await saved(a)
+  await b.goto('./#/konto')
+  await enter(b, email, false)
+  await today(b)
+  await saved(b)
+  const uid = await b.evaluate(() => new Promise<string>((ok) => {
+    const r = indexedDB.open('schach-trainer')
+    r.onsuccess = () => { const q = r.result.transaction('sync').objectStore('sync').get('#konto'); q.onsuccess = () => { ok(q.result.uid); r.result.close() } }
+  }))
+  const inCloud = async () => {
+    const at = `http://127.0.0.1:8085/v1/projects/demo-schach/databases/(default)/documents/konten/${uid}`
+    const headers = { Authorization: 'Bearer owner' }
+    const list = (await (await request.get(`${at}/daten`, { headers })).json()) as { documents?: unknown[] }
+    return [(await request.get(at, { headers })).status(), list.documents?.length ?? 0]
+  }
+  expect((await inCloud())[0]).toBe(200)
+  expect((await inCloud())[1]).toBeGreaterThan(0)
+  await a.getByRole('button', { name: 'Konto löschen' }).click()
+  await a.getByLabel('Dein Passwort zur Bestätigung').fill(PW)
+  await a.getByRole('button', { name: 'Endgültig löschen' }).click()
+  await expect(a.getByRole('radio', { name: 'Neues Konto' })).toBeVisible()
+  expect(await inCloud()).toEqual([404, 0])
+  // Das zweite Gerät meldet sich wieder beim Konto
+  await b.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(b.getByText('Dein Konto wurde gelöscht')).toBeVisible({ timeout: 25_000 })
+  expect(await inCloud()).toEqual([404, 0])
+  await b.goto('./#/')
+  await expect(b.getByRole('button', { name: 'Training starten' })).toBeVisible()
+  await expect(a.getByText('Dein Konto wurde gelöscht')).toHaveCount(0)
+})
+
 test('Regeln: Fremde und nicht Angemeldete kommen nicht an die Daten', async ({ request }, info) => {
   const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo'
   const DB = 'http://127.0.0.1:8085/v1/projects/demo-schach/databases/(default)/documents'

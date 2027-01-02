@@ -69,6 +69,7 @@ function SignIn({ expired, onDone }: { expired: boolean; onDone: () => void }) {
   }
   return (
     <Panel title={expired ? 'Bitte neu anmelden' : undefined}>
+      {k.gone && <div className="mb-4"><Note tone="info" title="Dein Konto wurde gelöscht">Das war auf einem anderen Gerät. Dein Stand auf diesem Gerät ist noch da.</Note></div>}
       <p className="mb-4 text-muted">
         {expired
           ? 'Deine Anmeldung gilt nicht mehr. Dein Stand auf diesem Gerät ist noch da und wird nach dem Anmelden gespeichert.'

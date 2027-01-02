@@ -1,5 +1,6 @@
 import { Chess, legalPosition, START_FEN, type Color } from './chess'
 import { db, type GameRow } from './db'
+import { sameGame } from './doppelt'
 import { nameOpening } from './opening-names'
 import { splitPgn } from './repertoire'
 import { getSettings } from './settings'
@@ -55,13 +56,6 @@ export function timeClass(tc: string): string {
   return t < 180 ? 'Bullet' : t < 600 ? 'Blitz' : t < 1800 ? 'Schnell' : 'Klassisch'
 }
 
-/** Kopierte Partien haben manchmal keinen Link. Dann zählen Spieler, Züge und der Tag. */
-async function sameGame(g: GameRow): Promise<GameRow | undefined> {
-  const key = (x: GameRow) => `${x.white}|${x.black}|${x.moves.join(' ')}`.toLowerCase()
-  return db.games.where('at').between(g.at - DAY, g.at + DAY).filter((x) => x.source !== 'computer' && !(x.url && g.url) && key(x) === key(g)).first()
-}
-const DAY = 86_400_000
-
 export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Promise<ImportResult> {
   const good = rows.filter((r): r is GameRow => r !== null)
   const res: ImportResult = { added: 0, known: 0, skipped: rows.length - good.length, deleted: [], ids: [] }
@@ -69,7 +63,7 @@ export async function saveGames(rows: (GameRow | null)[], analyse: boolean): Pro
   for (const g of good) {
     // Dieselbe Partie kann schon aus einer anderen Quelle stammen: eingefügt oder automatisch geladen.
     const ids = [g.id, ...(g.url ? ['pgn', g.url.includes('lichess.org') ? 'lichess' : 'chesscom'].map((k) => `${k}:${gameNumber(g.url!)}`) : [])]
-    const twin = (await db.games.bulkGet(ids)).find((x) => !!x) ?? (await sameGame(g))
+    const twin = (await db.games.bulkGet(ids)).find((x) => !!x) ?? (await sameGame(db, g))
     if (twin) {
       res.known++
       res.ids.push(twin.id)

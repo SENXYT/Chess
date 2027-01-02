@@ -3,7 +3,7 @@ import { createEmptyCard } from 'ts-fsrs'
 import { exportAll, importAll } from '../src/lib/backup'
 import { TrainerDb, type GameRow, type SrsCard } from '../src/lib/db'
 import { pack, unpack } from '../src/lib/pack'
-import { applyRemote, canonical, deleteGames, forgetDeleted, getLink, hasLocalData, link, localChanges, merge, syncOnce, unlink, wipe, type Remote, type RemoteDoc } from '../src/lib/sync'
+import { AccountGone, applyRemote, canonical, deleteGames, forgetDeleted, getLink, hasLocalData, link, localChanges, merge, syncOnce, unlink, wipe, type Remote, type RemoteDoc } from '../src/lib/sync'
 
 /** Konto im Speicher mit denselben Regeln wie das echte */
 class Konto implements Remote {
@@ -257,6 +257,109 @@ describe('Abgleich mit dem Konto', () => {
     await sync(b, a, b)
     expect(await a.games.count()).toBe(2)
     expect(await b.games.count()).toBe(2)
+  })
+
+  const mi = (g: string, ply: number, more: Partial<SrsCard> = {}): SrsCard => ({ ...card(`mi:${g}:${ply}`), kind: 'mistake', mistake: { gameId: g, ply, explanation: ['alt'] } as unknown as SrsCard['mistake'], ...more })
+  const games = async (d: TrainerDb) => (await d.games.toCollection().primaryKeys()).sort()
+  const cards = async (d: TrainerDb) => (await d.cards.toCollection().primaryKeys()).sort()
+
+  it('gelöschte Partie bleibt weg, auch wenn das andere Gerät sie vorher geändert hat', async () => {
+    await a.games.bulkPut([game('lichess:x'), game('lichess:y')])
+    await a.cards.put(mi('lichess:x', 3))
+    await sync(a, b)
+    await deleteGames(a, ['lichess:x'])
+    await b.games.update('lichess:x', { reviewedAt: T })
+    await b.cards.put(mi('lichess:x', 3, { lastDay: '2023-11-14' }))
+    await sync(b, a, b)
+    for (const d of [a, b]) expect([await games(d), await cards(d)]).toEqual([['lichess:y'], []])
+    expect([...konto.docs.keys()].filter((k) => k.includes('lichess:x'))).toEqual([])
+    const writes = konto.writes
+    await sync(a, b, a)
+    expect(konto.writes).toBe(writes) // danach ist Ruhe
+  })
+
+  it('wieder geladene Partie bleibt, auch wenn das andere Gerät gleichzeitig etwas löscht; erneutes Löschen gilt', async () => {
+    await a.games.bulkPut([game('lichess:x'), game('lichess:y'), game('lichess:z')])
+    await sync(a, b)
+    await deleteGames(a, ['lichess:x'], T)
+    await sync(a, b)
+    await forgetDeleted(a, ['lichess:x'], T + 1)
+    await a.games.put(game('lichess:x'))
+    await deleteGames(b, ['lichess:y'], T + 2)
+    await sync(b, a, b, a)
+    for (const d of [a, b]) expect(await games(d)).toEqual(['lichess:x', 'lichess:z'])
+    await deleteGames(b, ['lichess:x'], T + 3)
+    await deleteGames(a, ['lichess:z'], T + 4)
+    await sync(a, b, a)
+    for (const d of [a, b]) expect(await games(d)).toEqual([])
+  })
+
+  it('weggeworfene Übungen kommen nicht zurück, wenn ein Update sie auf dem anderen Gerät neu beschreibt', async () => {
+    const neu = { mistake: { gameId: 'g', ply: 3, explanation: ['neu'] } as unknown as SrsCard['mistake'] }
+    for (const order of [[a, b], [b, a]]) {
+      await a.cards.bulkPut([mi('g', 3), mi('g', 5)])
+      await sync(a, b)
+      await a.cards.bulkDelete(['mi:g:3', 'mi:g:5'])
+      await b.cards.update('mi:g:3', neu)
+      await sync(...order, ...order)
+      for (const d of [a, b]) expect(await cards(d)).toEqual([])
+    }
+    // Hat ein Gerät dieselbe Partie erst jetzt selbst ausgewertet, gilt das Wegwerfen auch. Geübtes bleibt.
+    const c = new TrainerDb(`c${n}`)
+    await link(c, 'u1', true)
+    await c.cards.bulkPut([mi('g', 3), mi('g', 5, { lastDay: '2023-11-14' })])
+    await sync(c)
+    expect(await cards(c)).toEqual(['mi:g:5'])
+  })
+
+  it('dieselbe Partie aus zwei Quellen wird auf beiden Geräten zu einer, Auswertung und Übungen bleiben', async () => {
+    const url = 'https://lichess.org/abcdefgh'
+    const day = card('mi:pgn:abcdefgh:0', T).fsrs
+    await a.games.put({ ...game('pgn:abcdefgh'), url, reviewedAt: T })
+    await a.cards.put(mi('pgn:abcdefgh', 0, { fsrs: day, lastDay: '2023-11-14' }))
+    await a.games.put(game('pgn:kurz')) // ohne Link kopiert
+    await b.games.put({ ...game('lichess:abcdefgh', 'pending'), source: 'lichess', url, white: 'Anna' })
+    await b.games.put({ ...game('chesscom:77'), source: 'chesscom', url: 'https://www.chess.com/game/live/77', at: T + 60_000 })
+    await sync(a, b, a, b)
+    for (const d of [a, b]) {
+      expect(await games(d)).toEqual(['chesscom:77', 'lichess:abcdefgh'])
+      expect(await d.games.get('lichess:abcdefgh')).toMatchObject({ state: 'done', report: { accuracy: 80 }, reviewedAt: T, white: 'Anna' })
+      expect(await cards(d)).toEqual(['mi:lichess:abcdefgh:0'])
+      expect(await d.cards.get('mi:lichess:abcdefgh:0')).toMatchObject({ lastDay: '2023-11-14', mistake: { gameId: 'lichess:abcdefgh' } })
+    }
+    const writes = konto.writes
+    await sync(a, b, a)
+    expect(konto.writes).toBe(writes)
+  })
+
+  it('Einstellungen: Jedes Gerät behält, was dort geändert wurde, kein Name geht verloren', async () => {
+    const put = async (d: TrainerDb, x: object) => d.kv.put({ key: 'settings', value: { ...(await settings(d)), ...x } })
+    await put(a, { onboarded: true, minutes: 20, sound: true, lichessUser: '', chesscomUser: 'alt' })
+    await sync(a, b)
+    await put(a, { lichessUser: 'anna', sound: false })
+    await put(b, { minutes: 40, chesscomUser: '' })
+    await sync(a, b, a)
+    for (const d of [a, b]) expect(await settings(d)).toEqual({ onboarded: true, minutes: 40, sound: false, lichessUser: 'anna', chesscomUser: '' })
+    // Verbunden mit einer früheren Fassung: Der Inhalt wird nachgetragen, solange er noch stimmt
+    await a.sync.update('kv:settings', { v: undefined })
+    await sync(a)
+    expect((await a.sync.get('kv:settings'))?.v).toMatchObject({ minutes: 40 })
+    // Neu dazu: Das Konto bestimmt, aber ein Name, den nur dieses Gerät kennt, bleibt
+    const c = new TrainerDb(`c${n}`)
+    await link(c, 'u1', true)
+    await put(c, { onboarded: true, minutes: 10, lichessUser: 'carl', chesscomUser: 'carla' })
+    await sync(c, a)
+    for (const d of [a, c]) expect(await settings(d)).toMatchObject({ minutes: 40, lichessUser: 'anna', chesscomUser: 'carla' })
+  })
+
+  it('gelöschtes Konto: Das zweite Gerät füllt es nicht wieder auf und behält seinen Stand', async () => {
+    await a.games.put(game('g'))
+    await sync(a, b)
+    konto.rev = 0
+    konto.docs.clear()
+    const gone = Object.assign(Object.create(konto) as Konto, { exists: async () => false })
+    await expect(syncOnce(b, gone, 'u1')).rejects.toBeInstanceOf(AccountGone)
+    expect([konto.docs.size, await b.games.count(), (await getLink(b))?.rev]).toEqual([0, 1, expect.any(Number)])
   })
 
   it('packt und entpackt ohne Verlust, alte Einträge bleiben lesbar', async () => {
