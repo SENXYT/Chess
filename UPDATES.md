@@ -2,6 +2,13 @@
 
 Was sich in der App geändert hat, das Neueste zuerst. Es steht nur hier, was man beim Benutzen merkt.
 
+## 2. Januar 2027
+- **Behoben:** Gelöschte Partien kommen nicht mehr zurück, wenn du sie vorher auf einem anderen Gerät angesehen hast. Lädst du eine gelöschte Partie doch wieder, bleibt sie auch. (#42)
+- **Behoben:** Dieselbe Partie steht nicht mehr doppelt da, wenn du sie auf einem Gerät eingefügt und auf dem anderen automatisch geladen hast. Deine Auswertung und Übungen bleiben. (#42)
+- **Behoben:** Übungen aus eigenen Fehlern, die du gelöscht hast, kommen nach einem Update nicht mehr zurück. (#42)
+- **Behoben:** Änderst du auf zwei Geräten verschiedene Einstellungen, gelten beide. Dein Name bei Lichess oder Chess.com geht dabei nicht mehr verloren. (#42)
+- **Behoben:** „Konto löschen“ gilt jetzt auch, wenn die App noch auf einem zweiten Gerät offen ist. Das Gerät sagt dir dann Bescheid und behält seinen Stand. (#42)
+
 ## 1. Januar 2027
 - **Neu:** Du kannst die Stimme des Coaches ganz ausschalten. Tippe dafür auf sein Gesicht oder geh in die Einstellungen zu „Ton“. Dort schaltest du auch die Töne beim Ziehen aus. (#41)
 - **Geändert:** Der Lautsprecher oben in „Partie durchgehen“ schaltet die Stimme jetzt ganz aus und wieder an. (#41)

@@ -21,6 +21,7 @@ Status: ☐ offen · ◐ in Arbeit · ☑ fertig
 17. ☑ **Partien automatisch laden** – Namen bei Lichess und Chess.com einmal eintragen, neue Partien kommen dann von allein
 
 ## Entscheidungen
+- Abgleich: Wieder geladene Partien stehen mit Zeitpunkt in `games:zurueck`, die Liste `games:deleted` bleibt für ältere App-Fassungen, wie sie ist. Datenbank-Version und Firebase-Regeln blieben unverändert (#42).
 - Fehlersuche im Training (Fassung vom 30. Dezember 2026): Ein Zug ist beim Üben nie „gut“, wenn er Material verschenkt oder in ein kurzes Matt läuft, auch wenn die Gewinnchance kaum fällt (`judgeMove`). „Hängende Figuren“ zählt für die Schwächen nicht mit, weil es kein Lösen einer Aufgabe ist.
 - Ausgelassene Blöcke stehen mit dem Zusatz `aus:` in der Liste der erledigten (`isSkipped` in `session.ts`). So brauchen Datenbank und Abgleich keine Änderung.
 - Computergegner bis 1100: Ein Matt in einem Zug spielte er nur in 10 bis 23 % der Fälle, weil in gewonnenen Stellungen alle Züge fast gleich viel wert sind. Echte Spieler unter 700 finden es in gut der Hälfte (140 Stellungen aus echten Partien). Jetzt hat jede Stufe dafür eine eigene Zahl (`mate` in `bot.ts`), und nahe Matts zählen mehr als ferne.

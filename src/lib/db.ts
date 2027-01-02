@@ -166,6 +166,8 @@ export interface SyncRow {
   h?: string
   /** 1 = im Konto noch ungepackt, einmal neu senden */
   p?: 1
+  /** nur bei den Einstellungen: ihr Inhalt beim letzten Abgleich, um zu sehen, was sich seitdem geändert hat */
+  v?: unknown
   uid?: string
   rev?: number
   fmt?: number
